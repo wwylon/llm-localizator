@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "engines": [
+    {
+      "id": "claude-haiku",
+      "file": "claude-haiku.toml",
+      "sha256": "2a0fe025d12fc81f3e4f7d7a590e40d1906fc90f30b9836fd1ee9ee073ee2bde"
+    },
+    {
+      "id": "deepseek",
+      "file": "deepseek.toml",
+      "sha256": "3639c863f621d43dbebce27961b7d9bd200c1933fd377a6f300c6c1aafc53c9b"
+    },
+    {
+      "id": "hybrid-local-haiku",
+      "file": "hybrid-local-haiku.toml",
+      "sha256": "da1f45594997979ca66d7b313c71d8602ffec3759994539cd2c82e9c865391c4"
+    },
+    {
+      "id": "local-16gb",
+      "file": "local-16gb.toml",
+      "sha256": "02fb063ac3be8acd245fb324b5aa26f43198dfad60fb6c850f85ff7bd2c332f4"
+    },
+    {
+      "id": "local-4gb",
+      "file": "local-4gb.toml",
+      "sha256": "5a609ff8331ed41e21b59b1c2293480c7b4331960a7fc5e40495cc95105b3584"
+    },
+    {
+      "id": "local-8gb",
+      "file": "local-8gb.toml",
+      "sha256": "bf15e4470860361937ea0caa3995834c904eea7c7601b35dbf3d05c8a4e4549e"
+    },
+    {
+      "id": "local-hy-mt3-1.8b",
+      "file": "local-hy-mt3-1.8b.toml",
+      "sha256": "6bfd5cd651143d73a406e0f525cabb1f81e8a1d4657cae1f981cc29c51bbbd63"
+    },
+    {
+      "id": "openai",
+      "file": "openai.toml",
+      "sha256": "8ab5300477ac0c0703dc57a51f5033f907786f238a5ecdcabd7dfbf2230e9099"
+    }
+  ]
+}

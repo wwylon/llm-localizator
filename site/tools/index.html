@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Free tools — llm-localizator</title><meta name="description" content="Open-source localisation engine: finds hardcoded UI strings, translates with Claude, GPT, DeepSeek or a local Ollama model, validates placeholders and plurals, and gives you a review UI. MIT licensed."><link rel="canonical" href="https://llm-localizator.dev/tools/"><link rel="icon" type="image/svg+xml" href="https://llm-localizator.dev/docs/assets/favicon.svg"><link rel="apple-touch-icon" href="https://llm-localizator.dev/docs/assets/apple-touch-icon.png"><meta property="og:type" content="website"><meta property="og:site_name" content="llm-localizator"><meta property="og:title" content="Free tools — llm-localizator"><meta property="og:description" content="Open-source localisation engine: finds hardcoded UI strings, translates with Claude, GPT, DeepSeek or a local Ollama model, validates placeholders and plurals, and gives you a review UI. MIT licensed."><meta property="og:url" content="https://llm-localizator.dev/tools/"><meta property="og:image" content="https://llm-localizator.dev/docs/assets/social.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Free tools — llm-localizator"><meta name="twitter:description" content="Open-source localisation engine: finds hardcoded UI strings, translates with Claude, GPT, DeepSeek or a local Ollama model, validates placeholders and plurals, and gives you a review UI. MIT licensed."><meta name="twitter:image" content="https://llm-localizator.dev/docs/assets/social.png"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "llm-localizator", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, macOS, Linux", "softwareVersion": "0.3.0", "license": "https://opensource.org/licenses/MIT", "url": "https://llm-localizator.dev/", "codeRepository": "https://github.com/wwylon/llm_localizator", "description": "Open-source localisation engine: finds hardcoded UI strings, translates with Claude, GPT, DeepSeek or a local Ollama model, validates placeholders and plurals, and gives you a review UI. MIT licensed.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script><link rel="stylesheet" href="/site.css"></head><body class="public-body mkt-body"><header class="public-header mkt-header"><a class="brand" href="/">llm-localizator</a><nav class="public-nav" aria-label="On this page"><a class="public-nav-link" href="/#features">Features</a><a class="public-nav-link" href="/#engines">Engines</a><a class="public-nav-link" href="/#benchmark">Benchmark</a><a class="public-nav-link" href="/#formats">Formats</a><a class="public-nav-link" href="/#install">Install</a></nav><a class="btn btn-ghost mkt-gh" href="https://github.com/wwylon/llm_localizator" target="_blank" rel="noopener">GitHub</a><a class="btn btn-primary public-open" href="https://github.com/wwylon/llm_localizator/blob/main/docs/getting-started.md">Read the docs →</a></header><main class="public-main" id="tools" data-page="tools"><h1>Free tools</h1><p class="lede">Both run in your browser. Nothing is sent anywhere.</p><section class="card"><h2>Placeholder check</h2><label for="tool-src">Source</label><textarea id="tool-src" rows="3"></textarea><label for="tool-tgt">Translation</label><textarea id="tool-tgt" rows="3"></textarea><p id="tool-ph-result" role="status"></p></section><section class="card"><h2>Cloud cost estimate</h2><label for="tool-chars">Characters to translate</label><input id="tool-chars" type="number" min="0" value="10000"><label for="tool-model">Model</label><select id="tool-model"></select><p id="tool-cost" role="status"></p><p>Rough estimate (4 characters per token). Prices as of 2026-11-01.</p></section><script>
+(function () {
+  var PRICES = {"claude-fable-5-1": [10.0, 50.0], "claude-haiku-4-5": [1.0, 5.0], "claude-haiku-4-5-20251001": [1.0, 5.0], "claude-haiku-5-5": [0.1, 0.5], "claude-opus-5": [5.0, 25.0], "claude-sonnet-4-5": [3.0, 15.0], "claude-sonnet-5": [2.0, 10.0], "deepseek-flash": [0.3, 1.2], "deepseek-v4-pro": [1.32, 3.96], "gpt-5.6-luna": [0.2, 1.2], "gpt-5.6-sol": [4.0, 20.0], "gpt-5.6-terra": [2.0, 12.0], "gpt-6-astra": [10.0, 50.0]};
+  var PH = /\{\{?\s*[\w.]+\s*\}\}?|%(?:\d+\$)?[sdif@]|\$\{[^}]+\}/g;
+  function toks(t) { return (t.match(PH) || []).slice().sort(); }
+  function diff(a, b) {
+    var left = b.slice(), out = [];
+    a.forEach(function (x) {
+      var i = left.indexOf(x);
+      if (i < 0) out.push(x); else left.splice(i, 1);
+    });
+    return { missing: out, extra: left };
+  }
+  var src = document.getElementById("tool-src"),
+      tgt = document.getElementById("tool-tgt"),
+      res = document.getElementById("tool-ph-result");
+  function check() {
+    var d = diff(toks(src.value), toks(tgt.value));
+    if (!src.value && !tgt.value) { res.textContent = ""; return; }
+    res.textContent = (d.missing.length || d.extra.length)
+      ? "Missing: " + (d.missing.join(" ") || "none") +
+        " | Unexpected: " + (d.extra.join(" ") || "none")
+      : "Placeholders match.";
+  }
+  src.addEventListener("input", check);
+  tgt.addEventListener("input", check);
+  var chars = document.getElementById("tool-chars"),
+      model = document.getElementById("tool-model"),
+      cost = document.getElementById("tool-cost");
+  Object.keys(PRICES).forEach(function (m) {
+    var o = document.createElement("option");
+    o.value = m; o.textContent = m; model.appendChild(o);
+  });
+  function price() {
+    var p = PRICES[model.value], n = Math.max(0, +chars.value || 0);
+    if (!p) { cost.textContent = ""; return; }
+    var tok = n / 4;
+    var usd = (tok * p[0] + tok * p[1]) / 1e6;
+    cost.textContent = "About $" + usd.toFixed(usd < 1 ? 4 : 2) +
+      " (" + Math.round(tok) + " tokens in, same out)";
+  }
+  chars.addEventListener("input", price);
+  model.addEventListener("change", price);
+  price();
+})();
+</script></main><footer class="mkt-footer"><div class="mkt-wrap mkt-footer-grid"><div><div class="mkt-footer-brand">llm-localizator</div><p class="mkt-footer-lede">Open-source localisation engine: find hardcoded strings, translate with a local or cloud engine, validate, review. MIT licensed.</p><code class="mkt-footer-cmd">pip install llm_localizator</code></div><div><div class="mkt-footer-head">Product</div><div class="mkt-footer-links"><a href="/#features">Features</a><a href="/#how">How it works</a><a href="/#engines">Engines</a><a href="/#benchmark">Benchmark</a><a href="/#formats">Formats</a><a href="/how-it-works/">How it works</a></div></div><div><div class="mkt-footer-head">Links</div><div class="mkt-footer-links"><a href="https://github.com/wwylon/llm_localizator" target="_blank" rel="noopener">GitHub</a><a href="/roadmap/">Roadmap</a><a href="/api-docs/">API docs</a><a href="/tools/">Free tools</a><a href="https://github.com/wwylon/llm_localizator/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></div></div></div><div class="mkt-wrap mkt-footer-bar"><span>© 2026 llm-localizator contributors. MIT License.</span><a href="https://github.com/wwylon/llm_localizator/blob/main/docs/getting-started.md">Read the docs →</a></div></footer></body></html>

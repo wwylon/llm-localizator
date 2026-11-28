@@ -1166,7 +1166,7 @@ that would hide the engine; per-locale overrides stay. Cloud engines never turn 
 `[privacy]` / `[budget]` lines to add yourself.
 
 `fetch` downloads engine files from the project site (`--from URL` for another host; default
-`https://wwylon.github.io/llm_localizator/engines/`). It is a dry run until `--write`: each file is fetched without following
+`https://llm-localizator.dev/engines/`). It is a dry run until `--write`: each file is fetched without following
 redirects, capped at 64 KB, hash-checked against `index.json`, and refused if it sets anything an engine may not
 (privacy, budget, URLs, keys). A file whose hash this release ships is `verified`; anything newer is `UNVERIFIED`
 and is saved only with `--accept-unverified`, after you have read it. Fetched engines live in

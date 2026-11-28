@@ -25,10 +25,7 @@ def run_submit(args: argparse.Namespace) -> int:
         keys=keys,
         tags=parse_csv_list(getattr(args, "tags", None)),
     ))
-    if result.summary:
-        print(result.summary)
-    for line in result.lines:
-        print(line)
+    _print_improve_result(result)
     return result.exit_code
 
 
@@ -45,4 +42,13 @@ def run_execute(args: argparse.Namespace) -> int:
         tags=parse_csv_list(getattr(args, "tags", None)),
         inline=True,
     ))
+    _print_improve_result(result)
     return result.exit_code
+
+
+def _print_improve_result(result) -> None:
+    if result.summary:
+        print(result.summary)
+    for line in result.lines:
+        if line != result.summary:
+            print(line)

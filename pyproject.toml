@@ -49,7 +49,7 @@ xlsx = ["openpyxl>=3.1"]
 e2e = ["playwright>=1.45", "pillow>=10"]
 
 [project.urls]
-Homepage = "https://wwylon.github.io/llm_localizator/"
+Homepage = "https://llm-localizator.dev/"
 Repository = "https://github.com/wwylon/llm_localizator"
 Issues = "https://github.com/wwylon/llm_localizator/issues"
 Changelog = "https://github.com/wwylon/llm_localizator/blob/main/CHANGELOG.md"

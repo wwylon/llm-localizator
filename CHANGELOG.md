@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Public homepage and `engine fetch` default URL are **`https://llm-localizator.dev/`**
+  (GitHub Pages custom domain). PyPI package / import / GitHub repo stay `llm_localizator`.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
