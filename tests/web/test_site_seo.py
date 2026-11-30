@@ -53,7 +53,7 @@ def test_json_ld_software_application(built) -> None:
     data = json.loads(match.group(1))
     assert data["@type"] == "SoftwareApplication"
     assert data["name"] == "llm-localizator"
-    assert data["codeRepository"] == "https://github.com/wwylon/llm_localizator"
+    assert data["codeRepository"] == "https://github.com/wwylon/llm-localizator"
 
 
 def test_heading_order_and_alt_text(built) -> None:

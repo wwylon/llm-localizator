@@ -1,21 +1,23 @@
-# llm_localizator
+# llm-localizator
 
 > Localisation engine for app message catalogues: finds hardcoded UI strings, translates with
 > local (Ollama) or cloud LLMs (Claude Haiku, DeepSeek, OpenAI), validates placeholders and
 > plurals, and gives human reviewers a local web UI. CLI `llm-localizator`, PyPI `llm_localizator`.
-> Prefer `llm-localizator help agent`: it prints the guide that matches the installed version.
+> Site: https://llm-localizator.dev/
+> Agents: prefer `llm-localizator help agent` (matches the installed version).
+> People: `llm-localizator help human`, or ask their coding agent to follow the agent guide.
 
 ## Start here
 
-- README: https://github.com/wwylon/llm_localizator/blob/main/README.md
-- Agents bootstrap: https://github.com/wwylon/llm_localizator/blob/main/AGENTS.md
-- Getting started: https://github.com/wwylon/llm_localizator/blob/main/docs/getting-started.md
-- CLI reference: https://github.com/wwylon/llm_localizator/blob/main/docs/cli.md
-- Configuration (`.llm-localize.toml`): https://github.com/wwylon/llm_localizator/blob/main/docs/configuration.md
-- Agent workflow: https://github.com/wwylon/llm_localizator/blob/main/docs/agents.md
-- Agent contract (JSON envelope, exit codes, safe vs ask-first commands): https://github.com/wwylon/llm_localizator/blob/main/docs/agent-contract.md
-- Troubleshooting (by error message): https://github.com/wwylon/llm_localizator/blob/main/docs/troubleshooting.md
-- Hardcoded-string scanner: https://github.com/wwylon/llm_localizator/blob/main/docs/scanners.md
+- README: https://github.com/wwylon/llm-localizator/blob/main/README.md
+- For people: https://github.com/wwylon/llm-localizator/blob/main/docs/operator-guide.md
+- For agents: https://github.com/wwylon/llm-localizator/blob/main/docs/agents.md
+- Getting started: https://github.com/wwylon/llm-localizator/blob/main/docs/getting-started.md
+- CLI reference: https://github.com/wwylon/llm-localizator/blob/main/docs/cli.md
+- Configuration (`.llm-localize.toml`): https://github.com/wwylon/llm-localizator/blob/main/docs/configuration.md
+- Agent contract (JSON envelope, exit codes, safe vs ask-first commands): https://github.com/wwylon/llm-localizator/blob/main/docs/agent-contract.md
+- Troubleshooting (by error message): https://github.com/wwylon/llm-localizator/blob/main/docs/troubleshooting.md
+- Hardcoded-string scanner: https://github.com/wwylon/llm-localizator/blob/main/docs/scanners.md
 
 ## Hard rules for agents
 
@@ -29,8 +31,8 @@
 
 ## Optional deeper
 
-- Catalogue formats: https://github.com/wwylon/llm_localizator/blob/main/docs/catalog-adapters.md
-- Validation rules: https://github.com/wwylon/llm_localizator/blob/main/docs/validation-rules.md
-- Providers and engines: https://github.com/wwylon/llm_localizator/blob/main/docs/providers.md
-- Web UI: https://github.com/wwylon/llm_localizator/blob/main/docs/web.md
-- Design decisions: https://github.com/wwylon/llm_localizator/tree/main/docs/decisions
+- Catalogue formats: https://github.com/wwylon/llm-localizator/blob/main/docs/catalog-adapters.md
+- Validation rules: https://github.com/wwylon/llm-localizator/blob/main/docs/validation-rules.md
+- Providers and engines: https://github.com/wwylon/llm-localizator/blob/main/docs/providers.md
+- Web UI: https://github.com/wwylon/llm-localizator/blob/main/docs/web.md
+- Design decisions: https://github.com/wwylon/llm-localizator/tree/main/docs/decisions

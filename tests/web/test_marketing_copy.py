@@ -81,7 +81,7 @@ def test_local_only_messaging_is_gone() -> None:
 
 def test_brand_and_repo_constants() -> None:
     assert BRAND == "llm-localizator"
-    assert GITHUB_URL == "https://github.com/wwylon/llm_localizator"
+    assert GITHUB_URL == "https://github.com/wwylon/llm-localizator"
     html = render_landing()
     assert f'class="brand" href="/">{BRAND}</a>' in html
     assert "github.com/<owner>" not in html

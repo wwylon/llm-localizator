@@ -1,32 +1,59 @@
-# Coding agents
+# For agents
 
-The guide for AI agents is packaged with llm-localizator so it is the same everywhere:
+Rules and recipes for AI coding agents. **Do not invent a parallel workflow** —
+print the packaged guide and follow it.
 
-- `llm-localizator help agent` prints it. The source is [`llm_localizator/help/agent.md`](../llm_localizator/help/agent.md).
-- MCP clients read the resource `llm-localizator://help/agent`. The tools `check_keys`,
-  `hardcoded_status` and `list_approaches` sit next to the older ones.
-- `llm-localizator skill install <project>` writes a set of short Claude skills into the
-  project under `.claude/skills/` (ADR-162). Run it only when the project's owner agrees.
-  `skill check` reports drift per skill.
+**Packaged guide (always current):**
 
-  | Skill | Use when |
-  |---|---|
-  | `llm-localizator` | Always: the hard rules (ask-first, stamps, cost) and which task skill to use |
-  | `l10n-wire-strings` | UI text was added or changed: find hardcoded strings, wire keys, `check-keys` |
-  | `l10n-add-language` | A new language, or filling gaps: approach, dry run and cost first, then translate |
-  | `l10n-review` | Translations need a human check: `review-risk`, `set --by human`, `glossary-learn` |
-  | `l10n-release` | Before shipping: read-only checks and a go / no-go summary |
+```bash
+llm-localizator help agent
+llm-localizator help agent --print-steps   # short ordered checklist only
+```
 
-  Each skill is under 60 lines, with exact commands and a "done when". Skills point to
-  `help agent` for the full guide instead of copying it. Sources:
-  [`llm_localizator/help/skills/`](../llm_localizator/help/skills/).
+Source: [`llm_localizator/help/agent.md`](../llm_localizator/help/agent.md).
 
-It covers:
-- the hard rules, including when to ask before touching a consumer repository;
-- the approaches (`llm-localizator approach`);
-- how to wire UI text and what stays literal;
+MCP clients read the resource `llm-localizator://help/agent`. Tools such as
+`check_keys`, `hardcoded_status`, `list_approaches`, `localization_status`,
+`validate_catalogue` and `agent_backlog` wrap the same commands.
+
+## What humans should paste to you
+
+If the project owner has not given a brief yet, ask them to confirm this (or wait
+for it):
+
+> Install llm-localizator for this project and follow `llm-localizator help agent`.
+> Run `llm-localizator guide` and tell me the next step. Ask me before changing
+> files, installing runtimes, starting servers, or using a cloud engine.
+
+## Task skills (optional)
+
+With the owner's yes, `llm-localizator skill install <project>` writes short
+Claude skills under `.claude/skills/` (ADR-162). `skill check` reports drift.
+
+| Skill | Use when |
+|---|---|
+| `llm-localizator` | Always: hard rules (ask-first, stamps, cost) and which task skill to use |
+| `l10n-wire-strings` | UI text was added or changed: find hardcoded strings, wire keys, `check-keys` |
+| `l10n-add-language` | A new language, or filling gaps: approach, dry run and cost first, then translate |
+| `l10n-review` | Translations need a human check: `review-risk`, `set --by human`, `glossary-learn` |
+| `l10n-release` | Before shipping: read-only checks and a go / no-go summary |
+
+Each skill is under 60 lines and points at `help agent` instead of copying it.
+Sources: [`llm_localizator/help/skills/`](../llm_localizator/help/skills/).
+
+## What the agent guide covers
+
+- hard rules, including when to ask before touching a consumer repository;
+- approaches (`llm-localizator approach`);
+- wiring UI text and what stays literal;
 - the hardcoded-text loop with exit codes;
-- the translation checks;
-- how to fix one string with the right provenance stamps.
+- translation checks;
+- fixing one string with the right provenance stamps.
 
-The human operator's guide is `llm-localizator help human` ([source](../llm_localizator/help/human.md)).
+## Machine reference
+
+- JSON envelope, `schema_version`, safe vs ask-first commands: [agent-contract.md](agent-contract.md)
+- Failures by message: [troubleshooting.md](troubleshooting.md)
+- Exit codes: [exit-codes.md](exit-codes.md)
+
+People use [For people](operator-guide.md) · `llm-localizator help human`.

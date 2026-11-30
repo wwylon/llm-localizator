@@ -3,6 +3,15 @@
 The short path: install the tool, pick an engine (Ollama for local models, or an API key for a cloud engine),
 run `guide`, follow Next.
 
+**Two audiences (separate guides):**
+
+| Who | Start here |
+|-----|------------|
+| You (product / localization owner) | [For people](operator-guide.md) · `llm-localizator help human` |
+| Coding agent in your editor | [For agents](agents.md) · `llm-localizator help agent` |
+
+Prefer the agent path? After install, ask your coding agent to use it — paste the brief on the people page.
+
 ## 1. Install the tool
 
 ```bash

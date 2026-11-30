@@ -42,10 +42,24 @@ Never tune on a frozen held-out pool. After gate_all passes, a **single** held-o
 score (if any unused pool remains) goes through `experiments/scanner_bench/cycle.py`
 and is recorded in the LEDGER.
 
-## 4. Self-validate dogfood catalogues
+## 4. Dogfood catalogues fully translated (required before publish)
+
+The engine's own UI (`llm_localizator/web/locales/`) must be **100% translated**
+for every active target before a public release. Missing, stale, or unrecorded
+keys, validate errors, or a lagging `en-XX` fail the gate.
 
 ```text
-.\.venv\Scripts\python.exe -m llm_localizator validate .
+.\.venv\Scripts\python.exe scripts/dogfood_l10n_gate.py
+```
+
+Also listed under `pre_release` in `publish.manifest.yaml` (runs on every
+`release` unless `--skip-pre-release`). Fix with:
+
+```text
+.\.venv\Scripts\python.exe -m llm_localizator.cli.main adopt
+.\.venv\Scripts\python.exe -m llm_localizator.cli.main translate
+.\.venv\Scripts\python.exe -m llm_localizator.cli.main pseudo --locale en-XX
+.\.venv\Scripts\python.exe -m llm_localizator.cli.main validate .
 ```
 
 ## 5. Optional live / browser

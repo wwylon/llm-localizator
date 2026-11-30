@@ -41,7 +41,7 @@ _DOCS_INSTALL = _REPO / "docs" / "getting-started.md"
 _PACKAGED = Path(__file__).resolve().parent / "marketing_content"
 _PACKAGED_PHASES = _PACKAGED / "phases.json"
 BRAND = "llm-localizator"
-GITHUB_URL = "https://github.com/wwylon/llm_localizator"
+GITHUB_URL = "https://github.com/wwylon/llm-localizator"
 PIP_INSTALL = "pip install llm_localizator"  # PyPI dist name; llm-localize on PyPI is another project
 _GITHUB = GITHUB_URL
 _BRANCH = "main"  # public default branch (the local checkout uses master)
@@ -425,6 +425,9 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         f'<h2>{escape(_t(labels, "mkt_install_h2"))}</h2>'
         f'<p class="lede">{escape(_t(labels, "mkt_install_lede"))}</p>'
         f'<div class="mkt-reqs">{reqs_html}</div>'
+        f'<h3 class="mkt-ask-agent-h">{escape(_t(labels, "mkt_ask_agent_h3"))}</h3>'
+        f'<p class="lede">{escape(_t(labels, "mkt_ask_agent_lede"))}</p>'
+        f'<pre class="install-cmd"><code>{escape(_t(labels, "mkt_ask_agent_prompt"))}</code></pre>'
         f'<a class="btn btn-primary" href="{escape(_GITHUB)}" target="_blank" '
         f'rel="noopener">{escape(_t(labels, "mkt_star_github"))}</a>'
         "</div>"

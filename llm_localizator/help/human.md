@@ -4,6 +4,23 @@ This guide is for the person who owns the localization of an app: what to decide
 what to run, and how to read what comes back. Agents follow their own rules in
 `llm-localizator help agent`. Print this file any time with `llm-localizator help human`.
 
+## Ask your coding agent
+
+You do not have to drive every command yourself. Install the tool once, then ask
+the agent in your editor (Cursor, Claude Code, Copilot, …) to do the wiring and
+checks. Paste something like:
+
+> Install llm-localizator for this project (`pip install llm_localizator`) and
+> follow `llm-localizator help agent`. Run `llm-localizator guide` and tell me
+> the next step. Ask me before changing files, installing runtimes, starting
+> servers, or using a cloud engine.
+
+The agent guide tells it to ask before touching your app. You still choose the
+languages, the glossary, who writes the words (`approach`), and what ships.
+
+Optional: `llm-localizator skill install` (with your OK) drops short task skills
+into the repo so the agent picks the right recipe next time.
+
 ## 1. Choose how to localize
 
 Run `llm-localizator guide <project>` (or open `llm-localizator web`). Its first questions

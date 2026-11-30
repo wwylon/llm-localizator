@@ -1304,8 +1304,10 @@ llm-localizator set myproject --locale pl --key app.title --text "Ustawienia" --
 
 ## `help` and `skill`
 
-The packaged guides (ADR-121): `help human` for operators, `help agent` for AI
-agents. `--path` prints the file path. `skill install` writes the task skills into
+The packaged guides (ADR-121): `help human` for people ([docs/operator-guide.md](operator-guide.md)),
+`help agent` for AI agents ([docs/agents.md](agents.md)). `--path` prints the file path.
+People can paste a short “ask your coding agent” brief from the people guide instead of
+running every command themselves. `skill install` writes the task skills into
 a project under `.claude/skills/` (`llm-localizator` for the rules, plus
 `l10n-wire-strings`, `l10n-add-language`, `l10n-review`, `l10n-release`; ADR-162), and
 `skill check` exits 1 when any of them is missing, edited or outdated. A skill file the

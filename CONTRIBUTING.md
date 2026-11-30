@@ -3,7 +3,7 @@
 ## Setup
 
 ```text
-git clone https://github.com/wwylon/llm_localizator.git
+git clone https://github.com/wwylon/llm-localizator.git
 cd llm_localizator
 uv sync --extra dev
 uv run llm-localizator doctor

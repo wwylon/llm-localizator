@@ -2,7 +2,7 @@
 
 ## Reporting
 
-Open a **private** GitHub security advisory on `wwylon/llm_localizator`, or contact the
+Open a **private** GitHub security advisory on `wwylon/llm-localizator`, or contact the
 maintainer listed on the GitHub profile. Do not post exploit details in public issues.
 
 ## Deployment notes

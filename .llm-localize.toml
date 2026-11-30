@@ -67,6 +67,7 @@ batch_size = 10
 enabled = true
 min_keys = 50
 max_consecutive_rejects = 10
+approach = "cloud"
 
 [budget]
 # User cap, 2026-11-14. A full pl sweep of the UI catalogue is about $0.20 on Haiku.
