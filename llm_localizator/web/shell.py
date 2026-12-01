@@ -61,11 +61,63 @@ ROUTES: tuple[ShellRoute, ...] = (
 _BY_ID = {route.id: route for route in ROUTES}
 _BY_PATH = {route.path: route for route in ROUTES}
 
+
+@dataclass(frozen=True)
+class NavSection:
+    """One sidebar item. Its routes render as tabs across the top of the page.
+
+    ``roles`` lists who sees the item; empty means everyone (shell.js hides the rest
+    once ``/api/auth/me`` answers). Every route keeps its own path, so deep links and
+    page scripts are unchanged (ADR-165).
+    """
+
+    id: str
+    label_key: str
+    label: str
+    icon: str  # a key of _NAV_ICONS
+    routes: tuple[str, ...]
+    roles: tuple[str, ...] = ()
+
+
+# Ordered by the supervision loop: see what the agent did, review, find more, then operate.
+NAV_SECTIONS: tuple[NavSection, ...] = (
+    NavSection("home", "nav_sec_home", "Home", "dashboard", ("dashboard",)),
+    NavSection("review", "nav_sec_review", "Review", "editor", ("editor", "review")),
+    NavSection(
+        "find", "nav_sec_find", "Find strings", "hardcoded", ("hardcoded", "branches"),
+        ("Admin", "Supervisor", "Developer"),
+    ),
+    NavSection("library", "nav_sec_library", "Library", "glossary", ("glossary", "tm")),
+    NavSection(
+        "runs", "nav_sec_runs", "Runs", "operations", ("operations", "queue"),
+        ("Admin", "Supervisor", "Developer"),
+    ),
+    NavSection(
+        "reports", "nav_sec_reports", "Reports", "progress",
+        ("progress", "usage", "analysis", "activity"),
+        ("Admin", "Supervisor"),
+    ),
+    NavSection(
+        "settings", "nav_sec_settings", "Settings", "settings",
+        ("settings", "workflow", "project-config", "model-eval", "users"),
+        ("Admin",),
+    ),
+)
+# Sections above the divider are the daily loop; the rest is operator territory.
+_NAV_DIVIDER_BEFORE = "runs"
+
+
+def section_for_route(route_id: str) -> NavSection | None:
+    for section in NAV_SECTIONS:
+        if route_id in section.routes:
+            return section
+    return None
+
 # Pages this phase fills. Other routes stay an empty state.
 # help.js is deferred via shell ``__LLM_ENSURE_HELP`` (Wave 3) so first paint
 # does not wait on the large help catalogue.
 _PAGE_SCRIPTS = {
-    "dashboard": ("/static/dashboard.js",),
+    "dashboard": ("/static/dashboard.js", "/static/inbox.js", "/static/home.js"),
     "editor": ("/static/placeholders.js", "/static/editor-memory.js", "/static/editor.js"),
     "tm": ("/static/tm.js",),
     "glossary": ("/static/glossary.js",),
@@ -363,55 +415,78 @@ def _ui_span(
 
 
 def _build_nav(current, ui_labels: dict, ui_locale: str) -> list[str]:
-    """The sidebar: one heading per route group, one link per route (the active one marked)."""
-    groups: list[str] = []
-    for route in ROUTES:
-        if route.id in _SIDEBAR_SKIP:
-            continue
-        if route.group not in groups:
-            groups.append(route.group)
+    """The sidebar: one link per :data:`NAV_SECTIONS` item (the active section marked).
+
+    A section links to its first route; the other routes are tabs on the page
+    (:func:`_page_tabs`).
+    """
+    active_section = section_for_route(current.id)
     nav: list[str] = []
-    for group in groups:
-        group_key = {
-            "Workspace": "nav_workspace",
-            "Operator": "nav_reports",
-            "Account": "nav_admin",
-        }.get(group, "")
-        if group_key:
-            group_label = ui_labels.get(group_key, group)
-            nav.append(
-                f'<div class="nav-group" data-i18n="{escape(group_key)}">'
-                f"{escape(group_label)}</div>"
-            )
-        else:
-            nav.append(f'<div class="nav-group">{escape(group)}</div>')
-        for route in ROUTES:
-            if route.group != group:
-                continue
-            if route.id in _SIDEBAR_SKIP:
-                continue
-            active = " is-active" if route.id == current.id else ""
-            icon = _NAV_ICONS.get(route.id, "·")
-            i18n = _I18N_KEYS.get(route.id)
-            label_attrs = f' data-i18n="{escape(i18n)}"' if i18n else ""
-            label_text = (
-                ui_labels.get(i18n, route.title) if i18n else route.title
-            )
-            badge = ""
-            if route.id == "review":
-                badge = (
-                    '<span class="nav-badge" id="review-badge" hidden></span>'
-                )
-            href = _ui_href(route.path, ui_locale)
-            nav.append(
-                f'<a class="nav-link{active}" href="{escape(href)}" '
-                f'data-route="{escape(route.id)}">'
-                f'<span class="nav-icon" aria-hidden="true">{icon}</span>'
-                f'<span class="nav-label"{label_attrs}>{escape(label_text)}</span>'
-                f"{badge}"
-                f"</a>"
-            )
+    for section in NAV_SECTIONS:
+        if section.id == _NAV_DIVIDER_BEFORE:
+            nav.append('<div class="nav-divider" role="separator"></div>')
+        first = _BY_ID[section.routes[0]]
+        is_active = active_section is not None and active_section.id == section.id
+        active = " is-active" if is_active else ""
+        current_attr = ' aria-current="page"' if is_active else ""
+        roles = f' data-roles="{escape(" ".join(section.roles))}"' if section.roles else ""
+        badge = ""
+        if section.id == "home":
+            badge = '<span class="nav-badge is-attention" id="inbox-badge" hidden></span>'
+        elif section.id == "review":
+            badge = '<span class="nav-badge" id="review-badge" hidden></span>'
+        href = _ui_href(first.path, ui_locale)
+        nav.append(
+            f'<a class="nav-link{active}" href="{escape(href)}" '
+            f'data-section="{escape(section.id)}" data-route="{escape(first.id)}"{roles}{current_attr}>'
+            f'<span class="nav-icon" aria-hidden="true">{_NAV_ICONS.get(section.icon, "·")}</span>'
+            f'<span class="nav-label" data-i18n="{escape(section.label_key)}">'
+            f"{escape(ui_labels.get(section.label_key, section.label))}</span>"
+            f"{badge}"
+            f"</a>"
+        )
     return nav
+
+
+def _page_tabs(current, ui_labels: dict, ui_locale: str) -> str:
+    """Tabs for the routes of the current section (none when it has one route)."""
+    section = section_for_route(current.id)
+    if section is None or len(section.routes) < 2:
+        return ""
+    tabs: list[str] = []
+    for route_id in section.routes:
+        route = _BY_ID[route_id]
+        i18n = _I18N_KEYS.get(route.id)
+        label = ui_labels.get(i18n, route.title) if i18n else route.title
+        is_active = route.id == current.id
+        label_attrs = f' data-i18n="{escape(i18n)}"' if i18n else ""
+        tabs.append(
+            f'<a class="page-tab{" is-active" if is_active else ""}" '
+            f'href="{escape(_ui_href(route.path, ui_locale))}" data-route="{escape(route.id)}"'
+            f'{" aria-current=\"page\"" if is_active else ""}>'
+            f"<span{label_attrs}>{escape(label)}</span></a>"
+        )
+    aria = escape(ui_labels.get(section.label_key, section.label))
+    return f'<nav class="page-tabs" aria-label="{aria}">{"".join(tabs)}</nav>'
+
+
+def _palette_index(ui_labels: dict, ui_locale: str) -> str:
+    """Every page as JSON for the Ctrl+K palette (palette.js): label, section and link."""
+    items = []
+    for section in NAV_SECTIONS:
+        section_label = ui_labels.get(section.label_key, section.label)
+        for route_id in section.routes:
+            route = _BY_ID[route_id]
+            i18n = _I18N_KEYS.get(route.id)
+            items.append({
+                "id": route.id,
+                "label": ui_labels.get(i18n, route.title) if i18n else route.title,
+                "section": section.id,
+                "sectionLabel": section_label,
+                "href": _ui_href(route.path, ui_locale),
+            })
+    payload = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/json" id="palette-index">{payload}</script>'
 
 
 def render_shell(
@@ -439,6 +514,8 @@ def render_shell(
         _script_tag("/static/request-health.js"),
         _script_tag("/static/a11y.js"),
         _script_tag("/static/shell.js"),
+        _script_tag("/static/guide-bar.js"),
+        _script_tag("/static/palette.js"),
     ]
     if current.id in _PAGE_SCRIPTS:
         # Visible before the page script finishes its first fetch.
@@ -576,17 +653,12 @@ def render_shell(
             page_head = (
                 '<div class="page-head page-head-dash">'
                 '<div class="page-head-text">'
-                f'<h1 id="dash-title" data-i18n="nav_dashboard">{escape(ui_labels.get("nav_dashboard", "Dashboard"))}</h1>'
+                f'<h1 id="dash-title" data-i18n="nav_sec_home">{escape(ui_labels.get("nav_sec_home", "Home"))}</h1>'
                 '<p class="page-sub" id="dash-sub"></p>'
                 "</div>"
                 '<div class="page-head-actions">'
                 '<button type="button" class="btn" id="dash-add-locale" '
                 f'data-i18n="dash_add_locale">{escape(ui_labels.get("dash_add_locale", "+ Add locale"))}</button>'
-                '<a class="btn btn-primary" id="dash-open-editor" '
-                f'href="{escape(_ui_href("/app/editor", ui_locale))}" '
-                f'data-i18n="dash_open_editor">{escape(ui_labels.get("dash_open_editor", "Open editor →"))}</a>'
-                f'<a class="btn" href="{escape(_ui_href("/app/operations", ui_locale))}" '
-                f'data-i18n="nav_operations">{escape(ui_labels.get("nav_operations", "Operations"))}</a>'
                 "</div>"
                 "</div>"
             )
@@ -605,11 +677,31 @@ def render_shell(
                     f"<h1>{escape(current.title)}</h1>"
                     "</div>"
                 )
+        # Home: the agent inbox sits above the dashboard body (filled by inbox.js).
+        inbox = (
+            '<section id="agent-inbox" class="agent-inbox" aria-live="polite" hidden></section>'
+            if current.id == "dashboard" else ""
+        )
+        # Every page except Home (which shows the full guide card) gets the one-line next step.
+        next_step = (
+            "" if current.id == "dashboard"
+            else '<div id="next-step" class="next-step" role="status" hidden></div>'
+        )
+        body = f'<div id="page-body">{inner}</div>'
+        if current.id == "dashboard":
+            # Home per the design: inbox, then Languages + steps (home.js), then the summary
+            # numbers and "Needs attention" (dashboard.js). Activity, quality, budget and trend
+            # are on Reports; nothing is folded away.
+            body = '<section id="home-grid" class="home-grid" hidden></section>' + body
         main = (
             f'<main class="main{editor_cls}{compact_cls}" id="page" data-page="{escape(current.id)}">'
+            f"{next_step}"
+            f"{_page_tabs(current, ui_labels, ui_locale)}"
             f"{page_head}"
-            f'<div id="page-body">{inner}</div>'
+            f"{inbox}"
+            f"{body}"
             "</main>"
+            f"{_palette_index(ui_labels, ui_locale)}"
         )
         scripts.extend(
             _script_tag(src) for src in _PAGE_SCRIPTS[current.id]
@@ -649,10 +741,21 @@ def render_shell(
         '<button type="button" id="project-remove" class="btn-link" hidden '
         f'title="{escape(ui_labels.get("shell_remove_title", "Remove this project from the list (files untouched)"))}" '
         f'data-i18n="shell_remove_list">{escape(ui_labels.get("shell_remove_list", "Remove from list"))}</button>'
+        '<button type="button" id="project-add" class="btn-link" hidden '
+        f'data-i18n="proj_add_open">{escape(ui_labels.get("proj_add_open", "+ Add project"))}</button>'
         '<a id="shell-branch-chip" class="shell-branch" href="/app/branches" hidden '
         f'title="{escape(ui_labels.get("shell_branch_title", "Active localisation branch"))}"></a>'
         "</div>"
         f'<nav class="nav">{"".join(nav)}</nav>'
+        '<button type="button" id="help-open" class="shell-help-btn" aria-keyshortcuts="?">'
+        f'<span data-i18n="help_panel_open">{escape(ui_labels.get("help_panel_open", "Help and guides"))}</span>'
+        '<kbd aria-hidden="true">?</kbd></button>'
+        f'<button type="button" id="palette-open" class="shell-palette-btn" aria-keyshortcuts="Control+K">'
+        f'<span data-i18n="palette_open">{escape(ui_labels.get("palette_open", "Go to…"))}</span>'
+        '<kbd aria-hidden="true">Ctrl K</kbd></button>'
+        # Engine card: local vs cloud, filled by palette.js from /api/setup-state.
+        '<a id="engine-card" class="engine-card" href="'
+        f'{escape(_ui_href("/app/model-eval", ui_locale))}" hidden></a>'
         '<div id="lang-sel-mount" class="lang-sel-mount"></div>'
         '<div class="shell-footer" id="shell-user"></div>'
         "</aside>"

@@ -345,6 +345,8 @@ class AgentHardcodedRequest:
     budget_tokens: int = 15000
     max_hits: int = 150
     out_dir: str | None = None
+    # Relative paths (posix) to scan only; set by ``--changed-only`` / ``--paths``.
+    paths: list[str] | None = None
 
 
 @dataclass
@@ -433,6 +435,8 @@ class ScanRequest:
     strict: bool = False
     lint_directives: bool = False
     surface: str | None = None  # comma-separated [scan.surfaces] names; others are left out
+    # Relative paths (posix) to scan only; set by ``--changed-only`` / ``--paths``.
+    paths: list[str] | None = None
 
 
 @dataclass

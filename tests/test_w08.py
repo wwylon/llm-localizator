@@ -40,6 +40,9 @@ kind = "null"
 
 [state]
 dir = "messages/.state"
+
+[web]
+accounts = true
 """
 
 

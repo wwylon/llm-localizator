@@ -21,6 +21,7 @@ from .api_routes import (
 from .assets import document_style_links
 from .marketing_sections import (
     FORMAT_BLURBS, bench_section, builtin_engines, engines_section, roadmap_list,
+    shots_section,
 )
 from .static_site import StaticSite, seo_head
 
@@ -51,11 +52,29 @@ DEFAULT_APP_PORT = 8770
 
 # One-page landing scroll targets (match index.dc.html).
 _LANDING_NAV = (
+    ("#how", "mkt_nav_how"),
+    ("#agents", "mkt_nav_supervise"),
     ("#features", "mkt_nav_features"),
-    ("#engines", "mkt_nav_engines"),
-    ("#benchmark", "mkt_nav_benchmark"),
+    ("#compare", "mkt_nav_compare"),
     ("#formats", "mkt_nav_formats"),
     ("#install", "mkt_nav_install"),
+)
+
+# Landing comparison table: (row label, ours, hosted TMS, extractors).
+_COMPARE_ROWS = (
+    ("mkt_cmp_row_find", "mkt_cmp_find_us", "mkt_cmp_find_tms", "mkt_cmp_find_ext"),
+    ("mkt_cmp_row_translate", "mkt_cmp_translate_us", "mkt_cmp_translate_tms", "mkt_cmp_translate_ext"),
+    ("mkt_cmp_row_privacy", "mkt_cmp_privacy_us", "mkt_cmp_privacy_tms", "mkt_cmp_privacy_ext"),
+    ("mkt_cmp_row_price", "mkt_cmp_price_us", "mkt_cmp_price_tms", "mkt_cmp_price_ext"),
+    ("mkt_cmp_row_agent", "mkt_cmp_agent_us", "mkt_cmp_agent_tms", "mkt_cmp_agent_ext"),
+)
+
+# Supervise-your-agent loop: (title, body).
+_AGENT_STEPS = (
+    ("mkt_sup_1_t", "mkt_sup_1_b"),
+    ("mkt_sup_2_t", "mkt_sup_2_b"),
+    ("mkt_sup_3_t", "mkt_sup_3_b"),
+    ("mkt_sup_4_t", "mkt_sup_4_b"),
 )
 
 _PIPELINE_STEPS = (
@@ -69,9 +88,8 @@ _LANDING_FEATURES = (
     ("01", "mkt_feat_01_t", "mkt_feat_01_b"),
     ("02", "mkt_feat_02_t", "mkt_feat_02_b"),
     ("03", "mkt_feat_03_t", "mkt_feat_03_b"),
-    ("04", "mkt_feat_04_t", "mkt_feat_04_b"),
-    ("05", "mkt_feat_05_t", "mkt_feat_05_b"),
-    ("06", "mkt_feat_06_t", "mkt_feat_06_b"),
+    ("04", "mkt_feat_05_t", "mkt_feat_05_b"),
+    ("05", "mkt_feat_06_t", "mkt_feat_06_b"),
 )
 
 
@@ -177,6 +195,7 @@ def _public_chrome(
     *,
     app_port: int = DEFAULT_APP_PORT,
     site: StaticSite | None = None,
+    description: str | None = None,
 ) -> str:
     app = app_base(app_port)
     labels = _mkt_labels()
@@ -202,11 +221,11 @@ def _public_chrome(
         f'<div class="mkt-footer-head">{escape(_t(labels, "mkt_footer_product"))}</div>'
         '<div class="mkt-footer-links">'
         f'<a href="{escape(prefix)}#features">{escape(_t(labels, "mkt_nav_features"))}</a>'
-        f'<a href="{escape(prefix)}#how">{escape(_t(labels, "mkt_nav_how"))}</a>'
-        f'<a href="{escape(prefix)}#engines">{escape(_t(labels, "mkt_nav_engines"))}</a>'
-        f'<a href="{escape(prefix)}#benchmark">{escape(_t(labels, "mkt_nav_benchmark"))}</a>'
-        f'<a href="{escape(prefix)}#formats">{escape(_t(labels, "mkt_nav_formats"))}</a>'
         f'<a href="{escape(_page_href(site, "how-it-works"))}">{escape(_t(labels, "mkt_how_title"))}</a>'
+        f'<a href="{escape(_page_href(site, "engines"))}">{escape(_t(labels, "mkt_nav_engines"))}</a>'
+        f'<a href="{escape(_page_href(site, "engines"))}#benchmark">{escape(_t(labels, "mkt_nav_benchmark"))}</a>'
+        f'<a href="{escape(prefix)}#formats">{escape(_t(labels, "mkt_nav_formats"))}</a>'
+        f'<a href="{escape(prefix)}#studio">{escape(_t(labels, "mkt_shots_kicker"))}</a>'
         "</div></div>"
         "<div>"
         f'<div class="mkt-footer-head">{escape(_t(labels, "mkt_footer_links"))}</div>'
@@ -215,6 +234,9 @@ def _public_chrome(
         f'<a href="{escape(_page_href(site, "roadmap"))}">{escape(_t(labels, "mkt_roadmap"))}</a>'
         f'<a href="{escape(_page_href(site, "api-docs"))}">{escape(_t(labels, "mkt_api_docs"))}</a>'
         f'<a href="{escape(_page_href(site, "tools"))}">{escape(_t(labels, "mkt_free_tools"))}</a>'
+        f'<a href="{escape(_page_href(site, "for-coding-agents"))}">{escape(_t(labels, "mkt_nav_agents"))}</a>'
+        f'<a href="{escape(_page_href(site, "hardcoded-strings"))}">{escape(_t(labels, "mkt_nav_hardcoded"))}</a>'
+        f'<a href="{escape(_page_href(site, "vs-lokalise"))}">{escape(_t(labels, "mkt_nav_vs_tms"))}</a>'
         f'<a href="{escape(_GITHUB)}/blob/{_BRANCH}/LICENSE" target="_blank" '
         f'rel="noopener">{escape(_t(labels, "mkt_mit_license"))}</a>'
         "</div></div>"
@@ -226,6 +248,7 @@ def _public_chrome(
         "</footer>"
     )
     page_title = f"{title} — {BRAND}"
+    meta_desc = description or _t(labels, "mkt_meta_description")
     if site is None:
         head_extra = document_style_links()
     else:
@@ -234,7 +257,7 @@ def _public_chrome(
         head_extra = (
             seo_head(
                 site, current_id, title=page_title,
-                description=_t(labels, "mkt_meta_description"),
+                description=meta_desc,
                 brand=BRAND, repo_url=GITHUB_URL, version=__version__,
             )
             + f'<link rel="stylesheet" href="{escape(site.asset("site.css"))}">'
@@ -261,6 +284,117 @@ def _public_chrome(
         f"{footer}"
         "</body>"
         "</html>"
+    )
+
+
+def _stat(num: str, label: str, *, accent: bool = False) -> str:
+    cls = "mkt-stat-num accent" if accent else "mkt-stat-num"
+    return (
+        '<div class="mkt-stat">'
+        f'<div class="{cls}">{escape(num)}</div>'
+        f'<div class="mkt-stat-label">{escape(label)}</div>'
+        "</div>"
+    )
+
+
+def _hero_demo(labels: dict[str, str], shown_app: str) -> str:
+    """Before/after: one hardcoded button label becomes three validated locales.
+
+    Illustrative strings only (the same sentence in each language); no invented
+    catalogue counts (W-11).
+    """
+    def line(cls: str, text: str) -> str:
+        return f'<span class="{cls}">{escape(text)}</span>'
+
+    rows = "\n".join((
+        line("demo-comment", "// src/Checkout.tsx"),
+        line("demo-hit", "<button>Pay {total} now</button>"),
+        "",
+        line("demo-cmd", "$ llm-localizator agent-hardcoded"),
+        line("demo-warn", "! high confidence · Checkout.tsx:42"),
+        "",
+        line("demo-cmd", "$ llm-localizator translate --locales de,pl,ja"),
+        line("demo-ok", "de  Jetzt {total} bezahlen"),
+        line("demo-ok", "pl  Zapłać {total} teraz"),
+        line("demo-ok", "ja  今すぐ{total}を支払う"),
+        "",
+        line("demo-cmd", "$ llm-localizator validate"),
+        line("demo-ok", "✓ placeholders · plurals · markup · length"),
+        "",
+        line("demo-cmd", "$ llm-localizator web"),
+        line("demo-comment", f"  → {shown_app}"),
+    ))
+    return (
+        '<div class="mkt-terminal card mkt-demo">'
+        f'<div class="mkt-terminal-bar">{escape(_t(labels, "mkt_terminal"))}</div>'
+        f'<pre class="mkt-terminal-body"><code>{rows}</code></pre>'
+        "</div>"
+    )
+
+
+def _agents_section(labels: dict[str, str], site: StaticSite | None) -> str:
+    steps = "".join(
+        '<li class="mkt-sup-step">'
+        f'<span class="mkt-sup-num">{i:02d}</span>'
+        f'<strong>{escape(_t(labels, t))}</strong>'
+        f"<span>{escape(_t(labels, b))}</span></li>"
+        for i, (t, b) in enumerate(_AGENT_STEPS, start=1)
+    )
+    return (
+        '<section class="mkt-section mkt-section-dark" id="agents">'
+        '<div class="mkt-wrap mkt-sup-grid">'
+        "<div>"
+        f'<span class="kicker">{escape(_t(labels, "mkt_nav_supervise"))}</span>'
+        f'<h2>{escape(_t(labels, "mkt_sup_h2"))}</h2>'
+        f'<p class="lede">{escape(_t(labels, "mkt_sup_lede"))}</p>'
+        f'<a class="btn btn-on-accent" href="{escape(_page_href(site, "for-coding-agents"))}">'
+        f'{escape(_t(labels, "mkt_sup_cta"))}</a>'
+        "</div>"
+        f'<ol class="mkt-sup-steps">{steps}</ol>'
+        "</div></section>"
+    )
+
+
+def _compare_section(labels: dict[str, str], site: StaticSite | None) -> str:
+    heads = '<th scope="col"></th>' + "".join(
+        f'<th scope="col"{" class=\"is-us\"" if key == "mkt_cmp_col_us" else ""}>{escape(_t(labels, key))}</th>'
+        for key in ("mkt_cmp_col_us", "mkt_cmp_col_tms", "mkt_cmp_col_ext")
+    )
+    rows = "".join(
+        f'<tr><th scope="row">{escape(_t(labels, row))}</th>'
+        f'<td class="is-us">{escape(_t(labels, us))}</td>'
+        f"<td>{escape(_t(labels, tms))}</td><td>{escape(_t(labels, ext))}</td></tr>"
+        for row, us, tms, ext in _COMPARE_ROWS
+    )
+    return (
+        '<section class="mkt-section" id="compare">'
+        '<div class="mkt-wrap">'
+        f'<span class="kicker">{escape(_t(labels, "mkt_nav_compare"))}</span>'
+        f'<h2>{escape(_t(labels, "mkt_cmp_h2"))}</h2>'
+        '<div class="mkt-table-wrap"><table class="api-table mkt-compare">'
+        f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>"
+        f'<p class="public-meta"><a href="{escape(_page_href(site, "vs-lokalise"))}">'
+        f'{escape(_t(labels, "mkt_cmp_more"))}</a> · '
+        f'<a href="{escape(_page_href(site, "engines"))}">{escape(_t(labels, "mkt_cmp_engines_link"))}</a></p>'
+        "</div></section>"
+    )
+
+
+def render_engines(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    """Engines table and scanner benchmark: the detail page behind the landing."""
+    labels = _mkt_labels()
+    main = (
+        '<main class="mkt-main" id="engines-page" data-page="engines">'
+        '<div class="mkt-wrap mkt-page-head">'
+        f'<h1>{escape(_t(labels, "mkt_engines_page_title"))}</h1>'
+        "</div>"
+        f"{engines_section(labels)}"
+        f"{bench_section(labels, _DOCS)}"
+        "</main>"
+    )
+    return _public_chrome(
+        "engines", _t(labels, "mkt_engines_page_title"), main,
+        app_port=app_port, site=site, description=_t(labels, "mkt_engines_page_meta"),
     )
 
 
@@ -315,17 +449,6 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         f"</span>{escape(_t(labels, key))}</div>"
         for key in reqs
     )
-    # Commands only: no invented catalogue counts (W-11).
-    transcript = "\n".join((
-        "$ llm-localizator init .",
-        "$ llm-localizator agent-hardcoded",
-        "$ llm-localizator engine recommend",
-        "$ llm-localizator engine apply local-8gb",
-        "$ llm-localizator translate --locales de,pl",
-        "$ llm-localizator validate",
-        "$ llm-localizator web",
-        f"  → {shown_app}",
-    ))
     quick_start = "\n".join((
         f"# 1. {_t(labels, 'mkt_qs_install')}",
         f"$ {PIP_INSTALL}",
@@ -355,42 +478,39 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         '<div class="mkt-wrap hero-grid">'
         "<div>"
         f'<p class="kicker mkt-badge">{escape(_t(labels, "mkt_badge_oss"))}</p>'
-        f'<h1>{escape(_t(labels, "mkt_hero_h1_a"))}<span>{escape(_t(labels, "mkt_hero_h1_b"))}</span> '
-        f'<span class="accent">{escape(_t(labels, "mkt_hero_h1_c"))}</span></h1>'
-        f'<p class="lede">{escape(_t(labels, "mkt_hero_lede"))}</p>'
-        f'<pre class="install-cmd"><code>{escape(cmd)}</code></pre>'
+        f'<h1>{escape(_t(labels, "mkt_hero_v2_h1"))}</h1>'
+        f'<p class="lede">{escape(_t(labels, "mkt_hero_v2_lede"))}</p>'
         '<div class="mkt-hero-actions">'
-        f'<a class="btn btn-primary" href="{escape(_GITHUB)}" target="_blank" '
-        f'rel="noopener">{escape(_t(labels, "mkt_view_github"))}</a>'
-        f'<a class="btn btn-ghost" href="{escape(editor_href)}">{escape(_t(labels, "mkt_live_demo_arrow" if site is None else editor_key))}</a>'
+        f'<a class="btn btn-primary" href="#install">{escape(_t(labels, "mkt_cta_get_started"))}</a>'
+        f'<a class="btn btn-ghost" href="#studio">{escape(_t(labels, "mkt_cta_see_studio"))}</a>'
         "</div>"
+        f'<pre class="install-cmd"><code>{escape(cmd)}</code></pre>'
         f'<p class="public-meta">{escape(_t(labels, "mkt_package"))} '
         f'<span data-version="{escape(__version__)}">'
-        f"v{escape(__version__)}</span></p>"
+        f"v{escape(__version__)}</span> · "
+        f'<a href="{escape(_GITHUB)}" target="_blank" rel="noopener">{escape(_t(labels, "mkt_star_github"))}</a></p>'
         "</div>"
-        '<div class="mkt-terminal card">'
-        f'<div class="mkt-terminal-bar">{escape(_t(labels, "mkt_terminal"))}</div>'
-        f'<pre class="mkt-terminal-body"><code>{escape(transcript)}</code></pre>'
-        "</div>"
+        f"{_hero_demo(labels, shown_app)}"
         "</div>"
         "</section>"
         f'<section class="mkt-stats" aria-label="{escape(_t(labels, "mkt_highlights"))}">'
         '<div class="mkt-wrap mkt-stats-grid">'
-        '<div class="mkt-stat">'
-        f'<div class="mkt-stat-num accent">{n_formats}</div>'
-        f'<div class="mkt-stat-label">{escape(_t(labels, "mkt_stat_formats"))}</div>'
-        "</div>"
-        '<div class="mkt-stat">'
-        f'<div class="mkt-stat-num">{n_engines}</div>'
-        f'<div class="mkt-stat-label">{escape(_t(labels, "mkt_stat_engines"))}</div>'
-        "</div>"
-        '<div class="mkt-stat">'
-        '<div class="mkt-stat-num">MIT</div>'
-        f'<div class="mkt-stat-label">{escape(_t(labels, "mkt_stat_license"))}</div>'
-        "</div>"
+        f"{_stat('$0', _t(labels, 'mkt_stat_v2_price'), accent=True)}"
+        f"{_stat('0', _t(labels, 'mkt_stat_v2_telemetry'))}"
+        f"{_stat(str(n_formats), _t(labels, 'mkt_stat_formats'))}"
+        f"{_stat(str(n_engines), _t(labels, 'mkt_stat_engines'))}"
         "</div>"
         "</section>"
-        '<section class="mkt-section" id="features">'
+        '<section class="mkt-section" id="how">'
+        '<div class="mkt-wrap">'
+        f'<span class="kicker">{escape(_t(labels, "mkt_nav_how"))}</span>'
+        f'<h2>{escape(_t(labels, "mkt_how_v2_h2"))}</h2>'
+        f'<p class="lede">{escape(_t(labels, "mkt_how_v2_lede"))}</p>'
+        f'<div class="mkt-how-grid">{how_html}</div>'
+        "</div>"
+        "</section>"
+        f"{_agents_section(labels, site)}"
+        '<section class="mkt-section mkt-section-alt" id="features">'
         '<div class="mkt-wrap">'
         '<div class="mkt-section-head">'
         "<div>"
@@ -402,15 +522,8 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         f'<ul class="feature-grid mkt-feature-grid">{feature_html}</ul>'
         "</div>"
         "</section>"
-        '<section class="mkt-section mkt-section-alt" id="how">'
-        '<div class="mkt-wrap">'
-        f'<span class="kicker">{escape(_t(labels, "mkt_nav_how"))}</span>'
-        f'<h2>{escape(_t(labels, "mkt_how_h2"))}</h2>'
-        f'<div class="mkt-how-grid">{how_html}</div>'
-        "</div>"
-        "</section>"
-        f"{engines_section(labels)}"
-        f"{bench_section(labels, _DOCS)}"
+        f"{shots_section(labels, site)}"
+        f"{_compare_section(labels, site)}"
         '<section class="mkt-section" id="formats">'
         '<div class="mkt-wrap">'
         f'<span class="kicker">{escape(_t(labels, "mkt_formats_kicker"))}</span>'
@@ -719,12 +832,81 @@ def render_tools(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = 
     )
 
 
+def _topic_page(
+    route_id: str,
+    *,
+    title_key: str,
+    lede_key: str,
+    body_keys: list[str],
+    meta_key: str,
+    app_port: int,
+    site: StaticSite | None,
+) -> str:
+    """Simple keyword landing: h1, lede, then one section per body key."""
+    labels = _mkt_labels()
+    sections = "".join(
+        f"<section class=\"card\"><p>{escape(_t(labels, key))}</p></section>"
+        for key in body_keys
+    )
+    cta = (
+        f'<p><a class="btn btn-primary" href="{escape(_page_href(site, "landing"))}">'
+        f'{escape(_t(labels, "mkt_try_demo"))}</a></p>'
+    )
+    main = (
+        f'<main class="public-main" id="{escape(route_id)}" data-page="{escape(route_id)}">'
+        f"<h1>{escape(_t(labels, title_key))}</h1>"
+        f'<p class="lede">{escape(_t(labels, lede_key))}</p>'
+        f"{sections}{cta}</main>"
+    )
+    return _public_chrome(
+        route_id, _t(labels, title_key), main,
+        app_port=app_port, site=site, description=_t(labels, meta_key),
+    )
+
+
+def render_vs_lokalise(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "vs-lokalise",
+        title_key="mkt_vs_title",
+        lede_key="mkt_vs_lede",
+        body_keys=["mkt_vs_body_1", "mkt_vs_body_2", "mkt_vs_body_3"],
+        meta_key="mkt_vs_meta",
+        app_port=app_port, site=site,
+    )
+
+
+def render_hardcoded_strings(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "hardcoded-strings",
+        title_key="mkt_hc_title",
+        lede_key="mkt_hc_lede",
+        body_keys=["mkt_hc_body_1", "mkt_hc_body_2", "mkt_hc_body_3"],
+        meta_key="mkt_hc_meta",
+        app_port=app_port, site=site,
+    )
+
+
+def render_for_coding_agents(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "for-coding-agents",
+        title_key="mkt_agents_title",
+        lede_key="mkt_agents_lede",
+        body_keys=["mkt_agents_body_1", "mkt_agents_body_2", "mkt_agents_body_3"],
+        meta_key="mkt_agents_meta",
+        app_port=app_port, site=site,
+    )
+
+
 _RENDERERS = {
     "tools": render_tools,
     "landing": render_landing,
     "how-it-works": render_how_it_works,
     "roadmap": render_roadmap,
     "api-docs": render_api_docs,
+    "vs-lokalise": render_vs_lokalise,
+    "hardcoded-strings": render_hardcoded_strings,
+    "for-coding-agents": render_for_coding_agents,
+    "engines": render_engines,
 }
 
 # App-port path → marketing path (ADR-45 redirects).
@@ -734,6 +916,10 @@ MARKETING_REDIRECTS: dict[str, str] = {
     "/roadmap": "/roadmap",
     "/api-docs": "/api-docs",
     "/tools": "/tools",
+    "/vs-lokalise": "/vs-lokalise",
+    "/hardcoded-strings": "/hardcoded-strings",
+    "/for-coding-agents": "/for-coding-agents",
+    "/engines": "/engines",
 }
 
 # Marketing-port path → renderer id.
@@ -744,6 +930,10 @@ MARKETING_ROUTES: dict[str, str] = {
     "/roadmap": "roadmap",
     "/api-docs": "api-docs",
     "/tools": "tools",
+    "/vs-lokalise": "vs-lokalise",
+    "/hardcoded-strings": "hardcoded-strings",
+    "/for-coding-agents": "for-coding-agents",
+    "/engines": "engines",
 }
 
 

@@ -26,6 +26,19 @@ def test_report_includes_the_sentence_and_path(tmp_path, make_config) -> None:
     assert all(hit["text"] != "signIn" for hit in result.data["hits"])
 
 
+def test_paths_scopes_the_scan(tmp_path, make_config) -> None:
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "Page.tsx").write_text("<button>Sign in now</button>\n", encoding="utf-8")
+    (app / "Other.tsx").write_text("<p>Ignore this banner</p>\n", encoding="utf-8")
+    cfg = make_config(tmp_path, scan_adapter="next-intl", scan_src_dirs=["app"])
+    result = op_agent_hardcoded(cfg, AgentHardcodedRequest(paths=["app/Page.tsx"]))
+    texts = [h["text"] for h in result.data["hits"]]
+    assert "Sign in now" in texts
+    assert "Ignore this banner" not in texts
+    assert result.data["filesScanned"] == 1
+
+
 def test_default_path_never_builds_a_provider(tmp_path, make_config, monkeypatch) -> None:
     def boom(*_args, **_kwargs):
         raise AssertionError("provider constructed")

@@ -38,7 +38,31 @@ def op_scan(cfg: ProjectConfig, req: ScanRequest) -> OpResult:
     scanner = scanner_from_config(cfg, adapter)
     if req.lint_directives:
         return _lint(cfg, scanner)
-    result = scanner.scan()
+    if req.paths:
+        from pathlib import Path
+
+        from ..scan.base import ScanResult, drop_brand_hits, scan_file_hits
+        from ..scan.usage_calls import EXTRA_ROUTED
+
+        only = {p.replace("\\", "/") for p in req.paths}
+        root = Path(cfg.root)
+        token = EXTRA_ROUTED.set(frozenset(getattr(scanner, "t_functions", ()) or ()))
+        try:
+            scanner.reset_tree()
+            result = ScanResult()
+            for path in scanner.iter_files():
+                try:
+                    rel = path.resolve().relative_to(root.resolve()).as_posix()
+                except ValueError:
+                    continue
+                if rel not in only:
+                    continue
+                scan_file_hits(scanner, path, result)
+            drop_brand_hits(result, scanner.root)
+        finally:
+            EXTRA_ROUTED.reset(token)
+    else:
+        result = scanner.scan()
 
     out_dir = project_path(cfg.root, req.out_dir) or cfg.scan_out_root()
     written = 0

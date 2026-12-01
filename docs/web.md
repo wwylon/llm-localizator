@@ -17,10 +17,87 @@ it is about.
 catalogue APIs and accepts no POST. On the app port, `/` redirects to the
 dashboard; the editor is `/app/editor`. `/app/tm` is the translation memory page. `/app/glossary` edits the glossary files the next prompt loads, one domain file at a time. `/app/operations`, `/app/settings`, `/app/analysis`, `/app/stats/usage`, and `/app/stats/progress` are the operator pages. `/app/review` is the review-ticket queue. `/app/project-config` edits prompts, bridge language, glossary sharing and identity ([project-config.md](project-config.md)). `/app/model-eval` lists bakeoff reports. `/login`, `/register`, `/pending`, `/setup`, `/app/admin/users`, and `/app/admin/activity` are the local-account pages (ADR-39, ADR-46). `/app/workflow` edits per-project workflows as block scripts (ADR-63; which workflow applies to a locale: its `locales` scope, else the one named `default`) and has a "?" help modal; `/app/branches` tracks per-git-branch state dirs. Old app-port bookmarks `/landing` (and siblings) 302 to the marketing port. Sidebar chrome is itself localised (`llm_ui_locale`, en/de/pl/fr/ar; Arabic sets `dir=rtl`).
 
+**Sidebar (ADR-165):** seven sections, in the order of the review loop: **Home** (dashboard and
+agent inbox), **Review** (Translations, Review queue), **Find strings** (Hardcoded strings,
+Branches), **Library** (Glossary, Translation memory), then **Runs** (Operations, Queue),
+**Reports** (Progress, Usage, Analysis, Team activity) and **Settings** (Settings, Workflow,
+Project config, Model eval, Users). A section's pages show as tabs at the top; every path
+above still works. Translators see Home, Review and Library. Every page but Home shows the
+next unfinished `guide` step in one line. **Help and guides** in the sidebar (or the `?` key)
+opens a centred dialog: the people's guide (`llm-localizator help human`, rendered from its
+Markdown, one section at a time with contents on the left), a link to this page's help, and a
+copy button with a paste-ready instruction for a coding agent. The guide follows the UI language:
+`llm_localizator/help/i18n/human.<lang>.md` (pl, de, fr, ar; English is the source and the
+fallback, `/api/help-guide?guide=human&lang=pl`). The agents' guide is not in the web UI: agents
+read it with `llm-localizator help agent` or the MCP resource. **Go to…** (or Ctrl+K / Cmd+K anywhere) opens a palette that jumps to any page or opens
+any operation on the Operations page. Below it, the engine card says whether the configured
+engine is local or cloud; the language, theme and text-size icons and the signed-in user stay
+below it.
+
+**Home** follows the review loop: the agent inbox first, then **Languages** (coverage bar per
+target; click one to open its strings) and **How this project is localized** (the `guide`
+steps as a checklist, plus the copy-for-your-agent button). Each step that has a page links to
+it (languages → Settings, hardcoded strings → Hardcoded, voice → Project config, …;
+`STEP_PAGES` in `ops/guide.py`); the current one has a **Do this step →** button, and a step
+with no page is plain text. Below: the four summary numbers and **Needs attention** (scan and
+source-review summaries, shown only when there is something). Recent activity,
+quality, budget and trend are on **Reports**.
+
+**Agent inbox (ADR-164):** Home lists the coding agent's edits that no person has approved,
+grouped into batches (locale, agent, 30-minute gap) with risk counts: high under 0.6, check
+under 0.8. Each batch opens the editor on **Needs review**, approves the batch, or sends the
+agent a note (a review ticket with reason `for-agent`, which `agent-backlog` hands back), or
+**Reject all**: each string goes back to its value from before the agent edited it, and a key
+the agent translated from scratch becomes untranslated again (`POST /api/agent-batches/reject`;
+keys a person already approved or rewrote are left alone). The Home badge counts waiting
+batches. Translations opens on **Needs review**, lowest score first; the chips switch to
+Missing, Approved or All. Select rows (or move with J/K) and press A to approve, R to reject
+the agent's edit, T to translate; maintenance actions are under **More** in the selection bar.
+With one namespace or prefix selected, each row shows its first validation problem under the
+translation (all of them on hover). A translation reads as plain text until you click it.
+
 **Help ("?"):** the Operations page also shows a "?" next to the command title with per-command help (keys `operations:<command>`, `run-*` fall back to the base command). every content page has a detailed help modal (`llm_localizator/web/static/help.js`, keys `page:topic`); the modal is wide, bounded and scrolls, and Escape closes it. Pages with several panels have per-section keys (settings cards, setup steps, glossary CSV and dialog, review ticket and new-ticket dialog, project-config tabs, analysis, TM and usage panels). Login, register and pending have none. `tests/test_help_coverage.py` checks that every mounted key is defined, every defined key is mounted, each body is at least 450 characters and each content page loads `help.js`. Add the entry and its mount together.
 
 
+## Accounts and login
+
+By default the web UI has **no login**: `llm-localizator web` listens on 127.0.0.1 only, and
+whoever opens it is Admin. Turn accounts on when several people share one server and you
+want roles (Translator sees only their languages, Supervisor approves, Admin configures).
+
+**Turn it on**
+
+```toml
+[web]
+accounts = true
+```
+
+Restart `llm-localizator web`, open `/register` and create the first account: it becomes
+Admin. Later sign-ups wait as *pending* until an Admin approves them under
+Settings → Users and picks their role and languages.
+
+**Forgot a password?** There is no e-mail recovery on a local tool. Whoever can run the CLI on
+the project's machine resets it:
+
+```
+llm-localizator users list
+llm-localizator users reset-password --user <name>
+```
+
+The command asks for the new password twice and signs that user out everywhere.
+
+**Turn it off again** by removing the line or setting `accounts = false`. The accounts stay
+in the project's `.state` folder (`users.json`) and are ignored until you turn them back on;
+delete that file to start over.
+
 ## Project switcher
+
+**+ Add project** under the switcher (Admin, ADR-167) takes a folder on this computer. **Check
+folder** shows what would happen and writes nothing: the message files it found, the
+languages, and whether the folder already has `.llm-localize.toml`. **Add project** then
+registers it, writing `.llm-localize.toml` first when there is none, and switches to it
+(`POST /api/projects/add`, `confirm: true`). A folder with no recognisable message files is
+refused with a pointer to `llm-localizator init --path …`.
 
 Every project registered in `~/.llm_localize/projects.yaml` loads at startup.
 A dropdown in the header lets you switch between them with no restart. The URL
@@ -222,6 +299,14 @@ command calls the content API from this machine.
 so all three can run simultaneously.
 
 ## Operations drawer
+
+The command list is grouped by task: **Check**, **Find strings**, **Translate**, **Agent**,
+**Import and export**, **Glossary and terms**, **Reports**, **Project** (`_GROUPS` in
+`ops/manifest.py`), with a search box over names and descriptions and up to six **Most used**
+commands on top. Commands that have their own page (glossary import/export, scan decisions,
+engine, editor tools, review tickets) are links under **On their own page** (`HAS_PAGE`). The
+`run-*` variants are not listed: while taskqueue is installed, a queued command shows **Run
+here, not in the queue**, which sends the run to its `run-*` twin.
 
 Click **⚙ Ops** in the header to open the operations panel. It exposes the
 same commands as the CLI (validate, ingest-visual, status, adopt,
@@ -564,11 +649,27 @@ The thresholds were tuned on a ~3,000-key, 44-namespace catalogue.
 
 ## CI integration — how to inform a project about localization status
 
-The recommended way to surface localization health in CI without the web UI:
+The recommended way to surface localization health in CI without the web UI is
+the reusable composite Action and pre-commit hooks (full tables in
+[ci.md](ci.md)):
+
+```yaml
+- uses: actions/checkout@v4
+- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+  with:
+    # fail-on-hardcoded: "true"
+    # hardcoded-args: "--changed-only --format json"
+```
+
+Or call the CLI directly:
 
 ```bash
 # fail on missing keys (and, with --strict, on stale translations)
 llm-localizator validate --strict
+
+# pull-request scoped: only namespaces touching git changes
+llm-localizator validate --changed-only
+llm-localizator agent-hardcoded --changed-only --format json
 
 # list each problem key with its reason
 llm-localizator status --missing
@@ -579,12 +680,10 @@ fails on warnings such as stale translations, making it a clean CI gate.
 `status` only reports and never fails the build. `--missing` prints `[reason] namespace.key` lines — useful for PR
 annotations or opening issues.
 
-For GitHub Actions, add a step:
-
-```yaml
-- name: Check translations
-  run: llm-localizator validate --strict
-```
+The same **Changed only** / **Since** / **Paths** options appear on the web
+Operations forms for `validate`, `scan` and `agent-hardcoded`, and as a checkbox
+on the Hardcoded strings page. Try the tool without wiring a project:
+`llm-localizator demo` (or `demo --web`).
 
 To post a per-locale coverage table as a PR comment, capture the JSON output
 of `/api/overview` during a test run of `llm-localizator web` (or call the

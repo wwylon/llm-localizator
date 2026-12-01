@@ -519,6 +519,30 @@ class PostRoutesMixin:
         )
         return self._send(result, 200 if result.get("ok") else 400)
 
+    def _post_projects_add(self, url, body, st, actor, project):
+        """Add a project folder from the sidebar (ADR-167, Admin)."""
+        from .projects_add import add_project
+
+        result = add_project(body)
+        return self._send(result, 200 if result.get("ok") else 400)
+
+    def _post_agent_reject(self, url, body, st, actor, project):
+        """Reject a batch of agent edits from the Home inbox (ADR-164)."""
+        from .auth import editor_identity
+        from .supervise import reject_agent_edits
+
+        locale = str(body.get("locale") or "")
+        keys = [k for k in (body.get("keys") or []) if isinstance(k, dict)]
+        for item in keys:
+            _validate_scope(st, locale, str(item.get("namespace", "")), write=True)
+            denied = _task_scope(st, actor, {"locale": locale, **item})
+            if denied:
+                return self._send({"ok": False, "error": denied}, 403)
+        edited_by, edited_by_name = editor_identity(actor)
+        return self._send(reject_agent_edits(
+            st, locale, keys, edited_by=edited_by, edited_by_name=edited_by_name,
+        ))
+
     def _post_import(self, url, body, st, actor, project):
         fmt = (body.get("format") or "csv").lower()
         locs = body.get("locales")

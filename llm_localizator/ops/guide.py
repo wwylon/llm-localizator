@@ -52,11 +52,28 @@ class GuideStep:
 
 
 #: Step id -> section of the packaged guide that explains it (``llm-localizator help``).
+#: Where the web UI does each step (Home's checklist links here). Steps a branch already
+#: points elsewhere keep their own target; ``None`` means no page (Home shows plain text).
+STEP_PAGES: dict[str, str | None] = {
+    "environment": "/app/settings#llm",
+    "project": "/setup",
+    "approach": "/setup",
+    "languages": "/app/settings#locales",
+    "hardcoded-loop": "/app/hardcoded",
+    "apply-mode": "/app/project-config#scan",
+    "voice": "/app/project-config#identity",
+    "model": "/app/settings#llm",
+    "translate": "/app/operations?command=translate",
+    "agent-review": "/app#agent-inbox",
+    "review": "/app/editor",
+    "ship": "/app/operations?command=export",
+}
+
 GUIDE_SECTIONS = {
     "environment": "human#3", "project": "human#3", "approach": "human#1",
     "languages": "human#2", "model": "human#2", "voice": "human#2",
     "apply-mode": "agent#4", "hardcoded-loop": "agent#4", "translate": "human#3",
-    "review": "human#4", "ship": "human#4",
+    "review": "human#4", "ship": "human#4", "agent-review": "agent#4",
 }
 
 
@@ -690,6 +707,55 @@ def _step_review(
     )
 
 
+def _pending_agent_keys(cfg: ProjectConfig) -> int:
+    """Agent-written values no person has approved yet (ADR-164)."""
+    from ..catalog.state import StateStore, awaiting_approval
+
+    store = StateStore(cfg.state_root())
+    total = 0
+    for locale in cfg.active_targets():
+        for entry in store.load(locale).values():
+            if isinstance(entry, dict) and entry.get("status") == "agent" and awaiting_approval(entry):
+                total += 1
+    return total
+
+
+def _step_agent_review(cfg: ProjectConfig | None) -> GuideStep | None:
+    """Agent or hybrid projects: approve what the agent wrote before it ships."""
+    if cfg is None or _approach_of(cfg) not in ("agent", "hybrid"):
+        return None
+    title = "Approve agent edits"
+    try:
+        pending = _pending_agent_keys(cfg)
+    except Exception:
+        pending = 0
+    gated = "agent" in (cfg.review_require_approval_for or ())
+    if pending:
+        return _gs(
+            "agent-review", title, "todo",
+            f"Your agent changed {pending} string(s) that nobody has approved yet. Review them "
+            "on Home (riskiest first), approve, or send the agent a note.",
+            key="guide_agent_review_pending",
+            params={"pending": pending},
+            web="/app",
+            cli="llm-localizator agent-backlog",
+        )
+    if not gated:
+        return _gs(
+            "agent-review", title, "done",
+            "Nothing from the agent is waiting. To make CI block unapproved agent edits, set "
+            '`require_approval_for = ["agent"]` under [review].',
+            key="guide_agent_review_gate_hint",
+            web="/app",
+        )
+    return _gs(
+        "agent-review", title, "done",
+        "Nothing from the agent is waiting; CI blocks unapproved agent edits (V52).",
+        key="guide_agent_review_done",
+        web="/app",
+    )
+
+
 def _step_ship(all_done: bool) -> GuideStep:
     return _gs(
         "ship", "Ship and keep current",
@@ -727,7 +793,14 @@ def build_guide(
         _step_hardcoded_loop(cfg),
     ]
     translate = _step_translate(cfg, rows=rows)
+    agent_review = _step_agent_review(cfg)
+    # Waiting agent edits come first: approving them is the reviewer's next job even
+    # while the agent still has keys left to translate.
+    if agent_review is not None and agent_review.status == "todo":
+        steps.append(agent_review)
     steps.append(translate)
+    if agent_review is not None and agent_review.status != "todo":
+        steps.append(agent_review)
     steps.append(_step_review(
         cfg, translate.status == "done", catalog=catalog,
         skip_validate=bool(req.skip_validate),
@@ -736,6 +809,8 @@ def build_guide(
     steps.append(_step_ship(all(s.status == "done" for s in steps if s.id not in skip_ship)))
     for step in steps:
         step.guide_section = step.guide_section or GUIDE_SECTIONS.get(step.id, "")
+        if not step.web or step.web == "/app":
+            step.web = STEP_PAGES.get(step.id, step.web)
     return steps
 
 

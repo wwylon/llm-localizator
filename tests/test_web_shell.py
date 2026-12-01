@@ -16,7 +16,7 @@ import pytest
 
 from llm_localizator.web import build_state
 from llm_localizator.web.server import _Handler
-from llm_localizator.web.shell import ROUTES
+from llm_localizator.web.shell import NAV_SECTIONS, ROUTES
 
 
 @pytest.fixture
@@ -138,8 +138,15 @@ def test_editor_is_the_shell(shell_port: int) -> None:
     for route in ROUTES:
         if route.id in hidden:
             assert f'data-route="{route.id}"' not in html
-        else:
-            assert f'data-route="{route.id}"' in html
+    # Seven sidebar sections; every app route belongs to exactly one of them.
+    for section in NAV_SECTIONS:
+        assert f'data-section="{section.id}"' in html
+    in_sections = [r for s in NAV_SECTIONS for r in s.routes]
+    assert len(in_sections) == len(set(in_sections))
+    assert set(in_sections) == {r.id for r in ROUTES} - hidden
+    # The editor's section shows its routes as tabs.
+    assert 'class="page-tabs"' in html
+    assert 'data-route="review"' in html
     assert 'id="page-body"' in html
     assert "W-02 fills this page." not in html
     assert 'id="shell-user"></div>' in html
@@ -166,10 +173,9 @@ def test_root_redirects_to_the_dashboard(shell_port: int) -> None:
 
 
 def test_empty_states_name_their_phase(shell_port: int) -> None:
-    _, _, login = _get(shell_port, "/login")
-    assert b'data-page="login"' in login
-    assert b"/static/auth.js" in login
-    assert b"W-08 fills this page." not in login
+    # Accounts are off by default (ADR-166): the login page sends people to the app.
+    status, headers, _ = _get_no_redirect(shell_port, "/en/login")
+    assert status == 302, (status, headers)
     # Marketing paths 302 to the marketing port when configured; without
     # marketing_port they are not app shell routes (ADR-45).
     status, _, _ = _get_no_redirect(shell_port, "/landing")

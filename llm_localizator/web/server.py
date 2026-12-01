@@ -395,6 +395,8 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/version":                "_get_version",
         "/api/bootstrap-token":        "_get_bootstrap_token",
         "/api/history":                "_get_history",
+        "/api/agent-batches":          "_get_agent_batches",
+        "/api/help-guide":             "_get_help_guide",
         "/overlay.js":                 "_get_overlay_js",
         "/overlay.css":                "_get_overlay_css",
         "/api/tm/concordance":         "_get_tm_concordance",
@@ -566,6 +568,12 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
 
             shell_route = route_for_path(app_path if ui_locale else url.path)
             if shell_route is not None:
+                if shell_route.id in ("login", "register", "pending") and not getattr(
+                    self._accounts_cfg(), "web_accounts", False,
+                ):
+                    # Accounts off (ADR-166): no login page; go straight to the app.
+                    home = f"/{ui_locale}/app" if ui_locale else "/app"
+                    return self._redirect(home, no_store=True)
                 if shell_route.id not in _ACCOUNT_PAGES and self._needs_login():
                     # Accounts exist and this browser has no session: the shell token grants no role (M0), so the
                     # app pages would only show "sign in required" errors. Send people to the login page instead.
@@ -641,6 +649,8 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/glossary":          "_post_glossary",
         "/api/verify":            "_post_verify",
         "/api/revert":            "_post_revert",
+        "/api/agent-batches/reject": "_post_agent_reject",
+        "/api/projects/add":       "_post_projects_add",
         "/api/import":            "_post_import",
         "/api/settings":          "_post_settings",
         "/api/project-config":    "_post_project_config",
@@ -840,6 +850,10 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
             who = getattr(actor.user, "username", None) or actor.kind
             body["by"] = who
         cmd_key = cmd.replace("-", "_")
+        if cmd_key == "init":
+            # ADR-167: from the web, init only re-runs on the open project's folder; adding
+            # another folder goes through POST /api/projects/add (preview, then confirm).
+            body["directory"] = str(st.cfg.root)
         if cmd_key == "validate":
             body.setdefault("detail", "summary")
             body.setdefault("findings_limit", 200)

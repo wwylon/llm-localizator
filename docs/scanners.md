@@ -44,6 +44,15 @@ Do not stop after a clean static report alone when the product has a review UI.
 ```
 
 CI cheap gate: `llm-localizator scan --strict` (no agent split/cache semantics).
+On a pull request, prefer scoped runs so CI stays fast:
+
+```bash
+llm-localizator agent-hardcoded --changed-only --format json
+llm-localizator scan --changed-only --strict
+# or: --since origin/main   /   --paths src/App.tsx
+```
+
+Reusable Action and pre-commit hooks: [ci.md](ci.md).
 Agent paste-ready report: always `agent-hardcoded`.
 
 ### Visual loop (en-XX)

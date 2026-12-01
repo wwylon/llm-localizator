@@ -381,7 +381,13 @@ a single key: `{"note": "...", "tier": "human"}`. A tier never changes a key's s
 [review]
 escalate_after_days = 3
 sample_percent = 100
+require_approval_for = ["agent"]
 ```
+
+`require_approval_for` (default `[]`, off) lists statuses (`agent`, `machine`, `imported`)
+whose values a person must approve: `validate` reports each unapproved one as V52, an error,
+so CI blocks the merge. An agent's own `verified_by` stamp (ADR-19) does not count as
+approval; `verify` or "Approve" in the web editor does (ADR-164).
 
 New review tickets get the assignee of the first matching pattern. `escalate_after_days`
 (default 0 = off) makes `sync` post the `[notify] webhook` once for each ticket open longer
@@ -637,6 +643,7 @@ Enforced on the web save, verify and revert routes and on `draft accept`, not on
 
 | Field | Default | Notes |
 |-------|---------|-------|
+| `accounts` | `false` | User accounts, login and roles for the web UI. Off: single user, no login page, the local browser is Admin. On: team mode (Admin, Supervisor, Developer, Translator). See [web.md → Accounts and login](web.md#accounts-and-login) (ADR-166) |
 | `runtime_path` | `""` | Where `llm-localizator runtime install` puts the shipped `i18n.js`, relative to the project root: a directory or a `.js` path ([web-runtime.md](web-runtime.md), ADR-118) |
 | `qa_locales` | `[]` | Marker locales for painted-English QA (`en-XX` / `en-XA`). Enables the review-app language picker and `/en-XX/…` URL prefixes (ADR-110). **Omit or `[]` in production.** Never put these codes in `[locales].targets`. SPA consumers without llm_localizator web use `pseudo --locale en-XX` + storage-mode crawl instead — [consumer-localization-checklist.md](consumer-localization-checklist.md) |
 

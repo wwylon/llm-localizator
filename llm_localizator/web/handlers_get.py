@@ -200,6 +200,7 @@ class GetRoutesMixin:
             model = cfg.model_for((cfg.targets or [""])[0])
         except ValueError:
             model = ""
+        from ..catalog.provenance import PROVIDER_CLOUD
         from ..ops.approaches import APPROACHES
 
         return self._send({
@@ -211,6 +212,7 @@ class GetRoutesMixin:
             "catalogPath": cfg.catalog_path,
             "catalogFormats": canonical_formats(),
             "providerKind": cfg.provider.kind,
+            "cloud": cfg.provider.kind in PROVIDER_CLOUD,
             "approach": getattr(cfg, "translate_approach", None) or "",
             "approaches": [
                 {"id": a.id, "title": a.title, "words": a.words, "when": a.when}
@@ -800,7 +802,9 @@ class GetRoutesMixin:
             return self._send({"ok": False, "error": "Not allowed"}, 403)
         if actor.kind != "token_admin" and actor.role not in (ROLE_ADMIN, ROLE_DEVELOPER):
             return self._send({"ok": False, "error": "Not allowed"}, 403)
-        return self._send(queue_payload(st.cfg))
+        from ..projects.taskqueue import tq_available
+
+        return self._send({**queue_payload(st.cfg), "tqAvailable": tq_available()})
 
     def _get_status(self, url, q, one):
         from ..ops.status import leverage_line, op_status
@@ -1025,6 +1029,38 @@ class GetRoutesMixin:
             if locale_allowed(actor, str(loc))
         ]
         return self._send(review_counts(st.cfg, locales))
+
+    def _get_agent_batches(self, url, q, one):
+        """Home inbox: the agent's unapproved edits, grouped, plus open notes to the agent."""
+        from .auth import locale_allowed
+        from .supervise import agent_batches, open_agent_notes
+
+        if self._locale_guard([]):
+            return
+        st = self._state(one("project", self.default_project))
+        actor = self._actor()
+        wanted = [loc for loc in one("locales", "").split(",") if loc]
+        locales = [
+            loc for loc in (wanted or st.cfg.targets or [])
+            if loc in (st.cfg.targets or []) and locale_allowed(actor, str(loc))
+        ]
+        try:
+            gap = float(one("gap", "30") or 30)
+        except ValueError:
+            gap = 30.0
+        payload = agent_batches(st, locales, gap_minutes=max(1.0, min(gap, 24 * 60)))
+        payload["notes"] = open_agent_notes(st.cfg, locales)
+        return self._send(payload)
+
+    def _get_help_guide(self, url, q, one):
+        """``llm-localizator help human|agent`` text for the web Help panel (one source)."""
+        from ..help import guide_text
+
+        name = one("guide", "human")
+        if name not in ("human", "agent"):
+            return self._send({"ok": False, "error": "guide must be human or agent"}, 400)
+        lang = one("lang", "") or None
+        return self._send({"ok": True, "guide": name, "text": guide_text(name, lang)})
 
     def _get_translator_lookup(self, url, q, one):
         from .translator import translator_lookup

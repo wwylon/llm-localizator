@@ -44,7 +44,7 @@ def test_auto_split_when_hits_exceed_max(tmp_path, make_config, monkeypatch) -> 
         for i in range(5)
     ]
 
-    def fake_scan(scanner, limit, store):
+    def fake_scan(scanner, limit, store, *, only=None):
         result = ScanResult(files_scanned=1, suppressed=0)
         result.hardcoded = hits
         return result, [root / "src" / "a.py"]
@@ -80,7 +80,7 @@ def test_json_format_does_not_auto_split(tmp_path, make_config, monkeypatch) -> 
         for i in range(5)
     ]
 
-    def fake_scan(scanner, limit, store):
+    def fake_scan(scanner, limit, store, *, only=None):
         result = ScanResult(files_scanned=1, suppressed=0)
         result.hardcoded = hits
         return result, []

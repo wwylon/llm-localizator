@@ -38,5 +38,6 @@ languages, glossary, approach, and review.
 |----------|--------|
 | You (this page) | `llm-localizator help human` |
 | Coding agents | [For agents](agents.md) · `llm-localizator help agent` |
-| First install | [Getting started](getting-started.md) |
+| First install | [Getting started](getting-started.md) · `llm-localizator demo` |
+| CI / pre-commit | [CI](ci.md) |
 | Machine contract (JSON, exit codes) | [Agent contract](agent-contract.md) |

@@ -35,9 +35,9 @@ def test_manifest_groups_and_unknown_command_is_absent() -> None:
     assert "not-a-real-command" not in commands
     js = (Path(__file__).resolve().parents[1] / "llm_localizator" / "web" / "static" / "operations.js").read_text(encoding="utf-8")
     assert "not-a-real-command" not in js
-    assert commands["validate"]["group"] == "Analysis"
-    assert commands["glossary-propose"]["group"] == "Other"
-    assert commands["translate"]["group"] == "LLM Pipeline"
+    assert commands["validate"]["group"] == "Check"
+    assert commands["glossary-propose"]["group"] == "Glossary and terms"
+    assert commands["translate"]["group"] == "Translate"
     assert commands["translate"]["submit"] is True
     assert commands["validate"]["submit"] is False
     assert commands["validate"]["stream"] is False
@@ -47,15 +47,31 @@ def test_manifest_groups_and_unknown_command_is_absent() -> None:
     assert commands["translate"]["requires_llm"] is True
     assert commands["run-translate"]["requires_llm"] is True
     assert commands["run-translate"]["group"] == "Other"
+    assert commands["run-translate"]["run_alias_of"] == "translate"
+    assert commands["glossary-import"]["page"] == "/app/glossary"
     assert "catalogue" in commands["validate"]["description"].lower()
     assert "Admin" in commands["validate"]["roles"]
     assert "Translator" in commands["validate"]["roles"]
     assert "Translator" not in commands["translate"]["roles"]
-    assert payload["groups"][0] == "Analysis"
-    assert "LLM Pipeline" in payload["groups"]
-    analysis = payload["group_order"]["Analysis"]
-    assert analysis[0] == "validate"
-    assert analysis.index("status") < analysis.index("scan")
+    assert payload["groups"][0] == "Check"
+    assert "Translate" in payload["groups"]
+    check = payload["group_order"]["Check"]
+    assert check[0] == "validate"
+    assert check.index("status") < check.index("doctor")
+
+
+def test_every_command_has_a_group_a_page_or_a_parent() -> None:
+    """Operations lists nothing under "Other": each command is grouped, lives on its own page,
+    or is a run-* alias folded into its parent (ADR-165)."""
+    commands = build_commands_manifest(build_parser())["commands"]
+    loose = [
+        name for name, spec in commands.items()
+        if spec["group"] == "Other" and not spec.get("page") and not spec.get("run_alias_of")
+    ]
+    assert not loose, f"put these in a group in ops/manifest.py _GROUPS: {loose}"
+    for name, spec in commands.items():
+        if spec.get("run_alias_of"):
+            assert spec["run_alias_of"] in commands, name
 
 
 def test_validate_dry_run_writes_no_catalogue(project_root, make_config) -> None:
@@ -443,7 +459,8 @@ def test_pre_translate_skips_score_and_matches_filter(
 
 
 #: CI docs may only show commands that need no model and no network (read-only checks).
-_CI_SAFE = ("validate", "report")
+#: ``agent-hardcoded`` without ``--llm`` is the static scanner (ADR-32); safe in CI.
+_CI_SAFE = ("validate", "report", "agent-hardcoded")
 
 
 @pytest.mark.slow

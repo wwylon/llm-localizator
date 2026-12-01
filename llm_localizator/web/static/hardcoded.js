@@ -8,7 +8,17 @@
 
   var TIERS = ["high", "medium", "low", "all"];
   var PAGE = 500;
-  var state = { hits: [], tier: "high", showDecided: false, data: null, offset: 0, filteredTotal: 0 };
+  var state = {
+    hits: [], tier: "high", showDecided: false, data: null, offset: 0, filteredTotal: 0,
+    changedOnly: false,
+  };
+
+  (function attachHelp() {
+    var head = document.querySelector("#page .page-head");
+    if (head && window.LLMHelp && !head.querySelector(".help-trigger")) {
+      head.appendChild(window.LLMHelp.helpBtn("hardcoded:general"));
+    }
+  })();
 
   function uiT(key, fallback) {
     return (window.uiT || function (k, f) { return f != null ? f : k; })(key, fallback);
@@ -59,7 +69,9 @@
   function runScan(btn) {
     btn.disabled = true;
     btn.textContent = uiT("dash_scan_running", "Scanning…");
-    opPost("agent-hardcoded", { format: "json" }).then(function (res) {
+    var body = { format: "json", refresh: true };
+    if (state.changedOnly) body.changed_only = true;
+    opPost("agent-hardcoded", body).then(function (res) {
       if (!res || res.ok === false) {
         btn.disabled = false;
         btn.textContent = (res && (res.error || res.summary)) || uiT("hc_scan_failed", "Scan failed");
@@ -70,6 +82,24 @@
       btn.disabled = false;
       btn.textContent = String(err);
     });
+  }
+
+  function changedOnlyLabel() {
+    var lab = el("label", "op-check hc-changed-only");
+    var box = el("input", "");
+    box.type = "checkbox";
+    box.checked = state.changedOnly;
+    box.addEventListener("change", function () { state.changedOnly = box.checked; });
+    lab.appendChild(box);
+    lab.appendChild(document.createTextNode(" " + uiT(
+      "hc_changed_only",
+      "Changed files only (git working tree + staged)",
+    )));
+    lab.title = uiT(
+      "hc_changed_only_tip",
+      "Same as agent-hardcoded --changed-only. Needs a git checkout with changes.",
+    );
+    return lab;
   }
 
   function decide(action, chosen, status) {
@@ -138,6 +168,7 @@
     lab.appendChild(box);
     lab.appendChild(document.createTextNode(" " + uiT("hc_show_decided", "Show decided")));
     bar.appendChild(lab);
+    bar.appendChild(changedOnlyLabel());
     var rescan = button(uiT("dash_scan_rerun", "Scan again"), "", function () { runScan(rescan); });
     bar.appendChild(rescan);
     if (state.offset + state.hits.length < state.filteredTotal) {
@@ -218,6 +249,7 @@
     card.appendChild(el("p", "field-hint", uiT(
       "dash_scan_none_hint",
       "A scan finds user-visible text in the source that is not in the catalogue yet. It reads files only.")));
+    card.appendChild(changedOnlyLabel());
     var btn = button(uiT("dash_scan_run", "Run a scan"), "btn-primary hc-scan-run", function () { runScan(btn); });
     card.appendChild(btn);
     return card;

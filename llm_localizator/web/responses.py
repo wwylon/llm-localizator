@@ -147,6 +147,8 @@ class ResponseMixin:
         """A page view by a browser without a session while user accounts exist (and the server is locked)."""
         if not (getattr(self, "session_token", "") or ""):
             return False  # unlocked test servers
+        if not getattr(self._accounts_cfg(), "web_accounts", False):
+            return False  # accounts off (ADR-166): single-user, no login page
         from .auth import accounts_for
 
         try:

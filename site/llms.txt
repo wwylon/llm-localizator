@@ -1,0 +1,53 @@
+# llm-localizator
+
+> Self-hosted localization studio for app message catalogues: finds hardcoded UI strings,
+> translates with local (Ollama) or cloud LLMs (Claude Haiku, DeepSeek, OpenAI), validates
+> placeholders and plurals, and gives human reviewers a full local Web UI (TM, scores, history).
+> CLI `llm-localizator`, PyPI `llm_localizator` (not the unrelated `llm-localize` package).
+> Site: https://llm-localizator.dev/
+> Longer agent brief: /llms-full.txt (or repo root `llms-full.txt`)
+> Agents: prefer `llm-localizator help agent` (matches the installed version).
+> People: `llm-localizator help human`, or ask their coding agent to follow the agent guide.
+
+## Start here
+
+- README: https://github.com/wwylon/llm-localizator/blob/main/README.md
+- For people: https://github.com/wwylon/llm-localizator/blob/main/docs/operator-guide.md
+- For agents: https://github.com/wwylon/llm-localizator/blob/main/docs/agents.md
+- Getting started: https://github.com/wwylon/llm-localizator/blob/main/docs/getting-started.md
+- CLI reference: https://github.com/wwylon/llm-localizator/blob/main/docs/cli.md
+- Configuration (`.llm-localize.toml`): https://github.com/wwylon/llm-localizator/blob/main/docs/configuration.md
+- Agent contract (JSON envelope, exit codes, safe vs ask-first commands): https://github.com/wwylon/llm-localizator/blob/main/docs/agent-contract.md
+- Troubleshooting (by error message): https://github.com/wwylon/llm-localizator/blob/main/docs/troubleshooting.md
+- Hardcoded-string scanner: https://github.com/wwylon/llm-localizator/blob/main/docs/scanners.md
+- CI Action + pre-commit: https://github.com/wwylon/llm-localizator/blob/main/docs/ci.md
+- Public roadmap: https://llm-localizator.dev/roadmap/
+
+## Quick agent paste
+
+```text
+pip install llm_localizator
+llm-localizator skill install   # with user OK
+# then follow: llm-localizator help agent
+# try without a project: llm-localizator demo
+# MCP: llm-localizator mcp
+```
+
+## Hard rules for agents
+
+- Do not hand-write catalogue translations; run `llm-localizator translate`, or stamp edits with
+  `llm-localizator adopt`.
+- `agent-hardcoded` reports hardcoded strings; it never rewrites source. Wire `t()` yourself.
+- `validate`, `scan`, `status`, `check-keys`, `agent-backlog` and `agent-hardcoded` need no
+  model and no network: safe in CI. Prefer `--changed-only` on a dirty tree / PR.
+- Reusable GitHub Action: `wwylon/llm-localizator/.github/actions/check` (docs/ci.md).
+- Cloud engines run only with `[privacy] allow_cloud = true` and a monthly budget.
+- Do not invent commands or config keys; `llm-localizator --help` and docs/cli.md are the source.
+
+## Optional deeper
+
+- Catalogue formats: https://github.com/wwylon/llm-localizator/blob/main/docs/catalog-adapters.md
+- Validation rules: https://github.com/wwylon/llm-localizator/blob/main/docs/validation-rules.md
+- Providers and engines: https://github.com/wwylon/llm-localizator/blob/main/docs/providers.md
+- Web UI: https://github.com/wwylon/llm-localizator/blob/main/docs/web.md
+- Design decisions: https://github.com/wwylon/llm-localizator/tree/main/docs/decisions

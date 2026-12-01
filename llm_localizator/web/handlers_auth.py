@@ -7,6 +7,8 @@ class AuthRoutesMixin:
     """Handlers share the ``(url, body, st, actor, project)`` signature."""
 
     def _post_auth_register(self, url, body, st, actor, project):
+        if not getattr(self._accounts_cfg(), "web_accounts", False):
+            return self._send({"ok": False, "error": "accounts are off; set [web] accounts = true"}, 409)
         from .auth import SESSION_COOKIE, accounts_for, public_me
 
         store = accounts_for(self._accounts_cfg())
@@ -33,6 +35,8 @@ class AuthRoutesMixin:
         return self._send(payload, set_cookies=cookies or None)
 
     def _post_auth_login(self, url, body, st, actor, project):
+        if not getattr(self._accounts_cfg(), "web_accounts", False):
+            return self._send({"ok": False, "error": "accounts are off; set [web] accounts = true"}, 409)
         from .auth import SESSION_COOKIE, accounts_for, public_me, Actor
 
         store = accounts_for(self._accounts_cfg())

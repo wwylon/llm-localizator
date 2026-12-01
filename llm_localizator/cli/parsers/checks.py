@@ -75,6 +75,15 @@ def _add_validate(sub: argparse._SubParsersAction) -> None:
     v.add_argument("--diff-scope", nargs="*", default=None, metavar="FILE",
                    help="Only check namespaces touching these files. With no arguments, "
                         "reads the list from stdin (one path per line).")
+    v.add_argument(
+        "--changed-only", action="store_true",
+        help="Same as --diff-scope with the current git change list "
+             "(working tree + staged; optional --since)",
+    )
+    v.add_argument(
+        "--since", default=None, metavar="REF",
+        help="With --changed-only, also include files changed since this git ref",
+    )
     v.add_argument("--unused", action="store_true",
                    help="Also report V41: source keys that no scanned code references. "
                         "Needs [scan] adapter and src_dirs; runs the source scanner, so "

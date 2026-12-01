@@ -17,6 +17,7 @@ needed. Fixing what it finds is.
 2. No hardcoded copy is left undecided:
    ```bash
    llm-localizator agent-hardcoded --status
+   llm-localizator agent-hardcoded --changed-only --format json   # if checking a PR diff
    ```
 3. Active languages validate. Frozen locales are not shipped, so name the active ones:
    ```bash
@@ -24,6 +25,8 @@ needed. Fixing what it finds is.
    llm-localizator validate --locale pl
    ```
    Exit 2 means only warnings remain. That is a pass unless the user says otherwise.
+   CI should already run the Action / hooks in `docs/ci.md`; this skill is the manual
+   go / no-go pass.
 4. Mechanical slips:
    ```bash
    llm-localizator normalize

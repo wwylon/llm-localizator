@@ -1,0 +1,24 @@
+- id: llm-localizator-validate
+  name: llm-localizator validate
+  description: Check catalogues for broken ICU, placeholders, glossary and staleness (no LLM)
+  entry: llm-localizator validate --format github
+  language: python
+  pass_filenames: false
+  types: [file]
+
+- id: llm-localizator-doctor
+  name: llm-localizator doctor
+  description: Config and install health check (no LLM)
+  entry: llm-localizator doctor
+  language: python
+  pass_filenames: false
+  types: [file]
+
+- id: llm-localizator-hardcoded
+  name: llm-localizator agent-hardcoded
+  description: Report hardcoded UI strings in changed files (no rewrite, no LLM)
+  entry: llm-localizator agent-hardcoded --changed-only --format json
+  language: python
+  pass_filenames: false
+  types: [file]
+  stages: [pre-commit]

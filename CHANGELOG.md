@@ -6,11 +6,39 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+### Added
+
+- Reusable GitHub Action at `.github/actions/check` (validate + optional `agent-hardcoded`;
+  no LLM). Documented in [docs/ci.md](docs/ci.md).
+- Root `.pre-commit-hooks.yaml` with `llm-localizator-validate`, `llm-localizator-doctor`,
+  and `llm-localizator-hardcoded` (`--changed-only`).
+- `--changed-only`, `--since`, and `--paths` on `agent-hardcoded`, `scan`, and
+  `validate` (git working-tree / staged scope; validate also sugar over `--diff-scope`).
+- `llm-localizator demo` — smoke the bundled demo-app (or `demo --web` for its review UI);
+  packaged fixture under `llm_localizator/demo_app/`.
+- `llms-full.txt` for coding agents; public marketing roadmap lists distribution and
+  product backlog items.
+- Marketing topic pages: `/vs-lokalise/`, `/hardcoded-strings/`, `/for-coding-agents/`
+  (sitemap `lastmod`); stronger agent paste blocks in README / `llms.txt`.
+- Web app redesign around agent supervision: sidebar sections + page tabs, Ctrl+K palette,
+  Home agent inbox (approve / reject / note), guide checklist, Operations grouped by task,
+  Help dialog from the people guide (pl/de/fr/ar). Add a project from the web with preview.
+- Supervision: agent stamps await approval (`awaiting_approval`); opt-in
+  `[review] require_approval_for`; for-agent notes on `agent-backlog`;
+  `POST /api/agent-batches/reject`. Accounts opt-in via `[web] accounts`.
+
 ### Changed
 
 - Public homepage and `engine fetch` default URL are **`https://llm-localizator.dev/`**
   (GitHub Pages custom domain). Public GitHub repo is **`wwylon/llm-localizator`**;
   PyPI package / import stay `llm_localizator`.
+- Landing / README repositioned as a self-hosted localization studio (Web UI gallery,
+  visitor-facing engine badges, positive-first scanner bench framing); outcome hero and
+  engines/benchmark moved under `/engines`.
+- Hardcoded-scan cache key walks only `[scan] src_dirs` (plus root), so `guide` on this
+  dogfood tree is much faster.
 
 ## [0.3.0] - 2026-11-27
 

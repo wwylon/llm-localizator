@@ -7,11 +7,12 @@ from ..projects.paths import project_path
 
 from collections import defaultdict
 from ..catalog import build_catalog
+from ..catalog.review_queue import agent_notes
 from ..projects import ProjectConfig
 from .catalogue_gaps import GAP_REASONS, CatalogueGap, iter_catalogue_gaps
 from .types import AgentBacklogRequest, OpResult, resolve_namespaces
 
-__all__ = ["format_agent_prompt", "op_agent_backlog"]
+__all__ = ["format_agent_notes", "format_agent_prompt", "op_agent_backlog"]
 
 
 def _catalog_path_hint(cfg: ProjectConfig, locale: str, namespace: str) -> str:
@@ -78,6 +79,23 @@ def format_agent_prompt(
     return "\n".join(parts).rstrip() + "\n"
 
 
+def format_agent_notes(notes: list[dict]) -> str:
+    """Markdown block of open reviewer notes; empty when there are none."""
+    if not notes:
+        return ""
+    parts = ["", "# Reviewer notes (address these first)", ""]
+    for n in notes:
+        label = f"{n['namespace']}.{n['key']}" if n.get("namespace") else n.get("key", "")
+        title = n.get("title") or ""
+        head = f"## {n['locale']} · {label}" + (f" — {title}" if title else "")
+        parts.append(head)
+        if n.get("note"):
+            parts.append(n["note"])
+        parts.append("When done, say so in your summary; the reviewer closes the note.")
+        parts.append("")
+    return "\n".join(parts).rstrip() + "\n"
+
+
 def op_agent_backlog(cfg: ProjectConfig, req: AgentBacklogRequest) -> OpResult:
     catalog = build_catalog(
         cfg.catalog_format, cfg.root, cfg.catalog_path, cfg.source_locale,
@@ -123,6 +141,9 @@ def op_agent_backlog(cfg: ProjectConfig, req: AgentBacklogRequest) -> OpResult:
     prompt = format_agent_prompt(
         cfg, gaps, include_existing=req.include_existing,
     )
+    # Reviewer notes from the web Home ("Send note to agent") ride along with the backlog.
+    notes = agent_notes(cfg, list(req.locales or cfg.active_targets()))
+    prompt += format_agent_notes(notes)
 
     by_reason: dict[str, int] = defaultdict(int)
     by_locale: dict[str, int] = defaultdict(int)
@@ -147,6 +168,7 @@ def op_agent_backlog(cfg: ProjectConfig, req: AgentBacklogRequest) -> OpResult:
         "byLocale": dict(by_locale),
         "byReason": dict(by_reason),
         "keys": items,
+        "notes": notes,
         "prompt": prompt,
     }
 

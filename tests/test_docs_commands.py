@@ -17,7 +17,7 @@ build_parser = lru_cache(maxsize=1)(_build_parser)
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = [
-    "README.md", "llms.txt",
+    "README.md", "llms.txt", "llms-full.txt",
     "docs/getting-started.md", "docs/adding-a-language.md", "docs/adding_localization.md",
     "docs/web.md", "docs/cli.md", "docs/configuration.md",
     "docs/concepts.md", "docs/existing-project.md", "docs/troubleshooting.md",

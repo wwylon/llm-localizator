@@ -160,6 +160,7 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
             if who:
                 entry["verified_at"] = now_iso()
                 entry["verified_by"] = who
+                entry["self_verified_by"] = who  # the agent's own stamp (ADR-164)
                 st.store.record(locale, namespace, key, entry)
             if full_value is not None and fk and fk in source:
                 fk_entry = record_candidate(
@@ -178,6 +179,7 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
                 if who:
                     fk_entry["verified_at"] = now_iso()
                     fk_entry["verified_by"] = who
+                    fk_entry["self_verified_by"] = who
                     st.store.record(locale, namespace, fk, fk_entry)
             if edit_trigger != "web-revert" and value != source[key]:
                 from ..pipeline.propagate import propagate_identical

@@ -121,6 +121,42 @@ def bench_section(labels: dict[str, str], docs_url: str) -> str:
     )
 
 
+#: Promo screenshots under docs/assets/ (copied by ``build_site``).
+SHOTS: tuple[tuple[str, str], ...] = (
+    ("shot-review.png", "mkt_shot_review_cap"),
+    ("shot-hardcoded.png", "mkt_shot_hardcoded_cap"),
+    ("shot-engine.png", "mkt_shot_engine_cap"),
+)
+
+
+def _shot_src(site, filename: str) -> str:
+    rel = f"docs/assets/{filename}"
+    if site is not None:
+        return site.asset(rel)
+    return f"https://llm-localizator.dev/{rel}"
+
+
+def shots_section(labels: dict[str, str], site=None) -> str:
+    """Web UI gallery — proof the review studio exists, not only a CLI."""
+    cards = "".join(
+        '<figure class="mkt-shot">'
+        f'<img src="{escape(_shot_src(site, name))}" '
+        f'alt="{escape(_t(labels, cap_key))}" loading="lazy" width="640" height="400">'
+        f"<figcaption>{escape(_t(labels, cap_key))}</figcaption>"
+        "</figure>"
+        for name, cap_key in SHOTS
+    )
+    return (
+        '<section class="mkt-section mkt-section-alt" id="studio">'
+        '<div class="mkt-wrap">'
+        f'<span class="kicker">{escape(_t(labels, "mkt_shots_kicker"))}</span>'
+        f'<h2>{escape(_t(labels, "mkt_shots_h2"))}</h2>'
+        f'<p class="lede">{escape(_t(labels, "mkt_shots_lede"))}</p>'
+        f'<div class="mkt-shots-grid">{cards}</div>'
+        "</div></section>"
+    )
+
+
 def roadmap_items() -> list[dict[str, str]]:
     """Public roadmap: ``marketing_content/roadmap.json`` (never plan/)."""
     try:

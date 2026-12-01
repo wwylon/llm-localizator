@@ -63,6 +63,18 @@ def _add_scan(sub: argparse._SubParsersAction) -> None:
                     help="Report stale or malformed l10n-ignore comments (exit 1 if any)")
     sc.add_argument("--surface", default=None,
                     help="Only these [scan.surfaces] names (comma-separated), e.g. web,cli")
+    sc.add_argument(
+        "--changed-only", action="store_true",
+        help="Scan only files changed in git (working tree + staged; optional --since)",
+    )
+    sc.add_argument(
+        "--since", default=None, metavar="REF",
+        help="With --changed-only, also include files changed since this git ref",
+    )
+    sc.add_argument(
+        "--paths", nargs="+", default=None, metavar="FILE",
+        help="Scan only these source files (paths relative to the project root)",
+    )
 
     lp = sub.add_parser(
         "localize-project",

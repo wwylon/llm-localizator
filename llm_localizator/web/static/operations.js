@@ -24,10 +24,14 @@
 
   function groupLabel(group) {
     var key = ({
-      Analysis: "op_group_analysis",
-      "LLM Pipeline": "op_group_llm",
-      Data: "op_group_data",
-      Maintenance: "op_group_maintenance",
+      Check: "op_group_check",
+      "Find strings": "op_group_find",
+      Translate: "op_group_translate",
+      Agent: "op_group_agent",
+      "Import and export": "op_group_io",
+      "Glossary and terms": "op_group_glossary",
+      Reports: "op_group_reports",
+      Project: "op_group_project",
       Other: "op_group_other",
     })[group];
     return key ? uiT(key, group) : group;
@@ -87,18 +91,35 @@
         "op_f_unused",
         "Unused — report keys not referenced in source",
       ),
+      changed_only: uiT(
+        "op_f_changed_only",
+        "Changed only — limit to files changed in git",
+      ),
+      since: uiT(
+        "op_f_since",
+        "Since — also include files changed since this git ref",
+      ),
+      paths: uiT(
+        "op_f_paths",
+        "Paths — scan only these source files (relative to the project root)",
+      ),
+      diff_scope: uiT(
+        "op_f_diff_scope",
+        "Diff scope — only namespaces touching these files",
+      ),
     };
     return map[name] || uiT("op_f_" + name, name);
   }
 
   var PRIMARY = {
-    validate: ["check_layout", "check_numbers", "strict"],
+    validate: ["check_layout", "check_numbers", "strict", "changed_only", "since"],
     status: ["missing"],
     translate: ["force"],
     improve: ["limit"],
-    scan: ["out_dir", "adapter", "no_write", "strict"],
+    scan: ["out_dir", "adapter", "no_write", "strict", "changed_only", "since", "paths"],
     "estimate-cost": [],
     "agent-backlog": ["fmt", "format"],
+    "agent-hardcoded": ["changed_only", "since", "paths", "fmt", "format", "refresh"],
     "ingest-visual": ["path"],
     export: ["format", "only", "screenshots"],
     import: [],
@@ -175,6 +196,15 @@
   var nextBtn = el("button", "op-carousel-arrow", "▼");
   nextBtn.type = "button";
   nextBtn.setAttribute("aria-label", uiT("op_scroll_down", "Scroll commands down"));
+  // Search over name and description; the list below is grouped by task (ADR-165).
+  var searchBox = el("input", "op-search");
+  searchBox.type = "search";
+  searchBox.placeholder = uiT("op_search", "Find an operation…");
+  searchBox.setAttribute("aria-label", searchBox.placeholder);
+  searchBox.addEventListener("input", function () { paintCarousel(); });
+  prevBtn.hidden = true;
+  nextBtn.hidden = true;
+  carousel.appendChild(searchBox);
   carousel.appendChild(prevBtn);
   carousel.appendChild(track);
   carousel.appendChild(nextBtn);
@@ -233,9 +263,27 @@
   dryCheckLabel.appendChild(dryCheckText);
   formCard.appendChild(dryCheckLabel);
 
+  // run-* aliases are not listed: this box sends the run to run-<command> instead, which runs
+  // in the web server rather than in the taskqueue. Only offered while taskqueue is installed.
+  var runHereLabel = el("label", "op-check");
+  var runHere = document.createElement("input");
+  runHere.type = "checkbox";
+  runHere.id = "op-run-here";
+  runHereLabel.appendChild(runHere);
+  runHereLabel.appendChild(document.createTextNode(
+    " " + uiT("op_run_here", "Run here, not in the queue (you wait for the result)")));
+  runHereLabel.hidden = true;
+  formCard.appendChild(runHereLabel);
+
+  function opPath(name) {
+    if (runHere.checked && !runHereLabel.hidden && commands["run-" + name]) return "run-" + name;
+    return name;
+  }
+
   var actions = el("div", "op-actions");
   var runBtn = el("button", "btn btn-primary", uiT("op_run", "▶ Run"));
   runBtn.type = "button";
+  var tqAvailable = true;
   var submitBtn = el("button", "btn", uiT("op_submit_tq", "Submit to taskqueue"));
   submitBtn.type = "button";
   submitBtn.hidden = true;
@@ -419,34 +467,96 @@
     if (name === current) logStatus.textContent = store.status;
   }
 
+  function cmdButton(name) {
+    var spec = commands[name] || {};
+    var allowed = roleAllowed(spec);
+    var cls = "cmd-btn";
+    if (name === current) cls += " active";
+    if (!allowed) cls += " locked";
+    var item = el("button", cls, name);
+    item.type = "button";
+    item.disabled = !allowed;
+    item.title = (spec.description || groupLabel(spec.group || "Other"))
+      + (usageScore(name)
+        ? " · " + uiT("op_used_n", "used {n}×").replace("{n}", String(usageScore(name)))
+        : "");
+    item.dataset.command = name;
+    item.addEventListener("click", function () {
+      if (!allowed) return;
+      current = name;
+      paintCarousel();
+      paintForm();
+    });
+    return item;
+  }
+
+  function pageHref(path) {
+    var cut = path.search(/[?#]/);
+    var base = cut < 0 ? path : path.slice(0, cut);
+    var tail = cut < 0 ? "" : path.slice(cut);
+    if (window.uiLocale && window.uiLocale.withLocale) {
+      base = window.uiLocale.withLocale(base, window.uiLocale.current || "en");
+    }
+    return base + tail;
+  }
+
+  // Listed: every command except run-* aliases (a checkbox on the parent) and commands that
+  // live on a page of their own (linked at the end). Groups come from the server manifest.
   function paintCarousel() {
     track.replaceChildren();
-    orderedCommands().forEach(function (name) {
-      var spec = commands[name] || {};
-      var allowed = roleAllowed(spec);
-      var cls = "cmd-btn";
-      if (name === current) cls += " active";
-      if (!allowed) cls += " locked";
-      var item = el("button", cls, name);
-      item.type = "button";
-      item.disabled = !allowed;
-      item.title = groupLabel(spec.group || "Other")
-        + (usageScore(name)
-          ? " · " + uiT("op_used_n", "used {n}×").replace("{n}", String(usageScore(name)))
-          : "");
-      item.dataset.command = name;
-      item.addEventListener("click", function () {
-        if (!allowed) return;
-        current = name;
-        paintCarousel();
-        paintForm();
-        var active = track.querySelector(".cmd-btn.active");
-        if (active && active.scrollIntoView) {
-          active.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-        }
-      });
-      track.appendChild(item);
+    var q = (searchBox.value || "").trim().toLowerCase();
+    var names = Object.keys(commands).filter(function (name) {
+      return !(commands[name] || {}).run_alias_of;
     });
+    function matches(name) {
+      if (!q) return true;
+      var spec = commands[name] || {};
+      return name.indexOf(q) >= 0
+        || String(spec.description || "").toLowerCase().indexOf(q) >= 0
+        || commandDesc(name, "").toLowerCase().indexOf(q) >= 0;
+    }
+    function section(title, items, open) {
+      if (!items.length) return;
+      var box = el("details", "op-group");
+      box.open = open;
+      var sum = el("summary", "op-group-title", title);
+      sum.appendChild(el("span", "op-group-count", String(items.length)));
+      box.appendChild(sum);
+      items.forEach(function (node) { box.appendChild(node); });
+      track.appendChild(box);
+    }
+    var listed = names.filter(function (n) { return !(commands[n] || {}).page; });
+    if (!q) {
+      var top = listed.filter(function (n) { return usageScore(n) > 0; })
+        .sort(function (a, b) { return usageScore(b) - usageScore(a); })
+        .slice(0, 6);
+      section(uiT("op_most_used", "Most used"), top.map(cmdButton), true);
+    }
+    var order = groups.concat(["Other"]).filter(function (g, i, all) { return all.indexOf(g) === i; });
+    order.forEach(function (group) {
+      var items = listed.filter(function (n) {
+        return ((commands[n] || {}).group || "Other") === group && matches(n);
+      });
+      var priority = groupOrder[group] || [];
+      items.sort(function (a, b) {
+        var ia = priority.indexOf(a), ib = priority.indexOf(b);
+        if (ia < 0) ia = 999;
+        if (ib < 0) ib = 999;
+        return ia - ib || (a < b ? -1 : 1);
+      });
+      var hasCurrent = items.indexOf(current) >= 0;
+      section(groupLabel(group), items.map(cmdButton), !!q || hasCurrent || group === order[0]);
+    });
+    var paged = names.filter(function (n) { return (commands[n] || {}).page && matches(n); });
+    section(uiT("op_own_page", "On their own page"), paged.map(function (name) {
+      var link = el("a", "cmd-btn cmd-link", name + " ↗");
+      link.href = pageHref(commands[name].page);
+      link.title = (commands[name] || {}).description || "";
+      return link;
+    }), !!q);
+    if (!track.children.length) {
+      track.appendChild(el("p", "empty-state", uiT("op_search_none", "No operation matches.")));
+    }
   }
 
   function commandHelpKey() {
@@ -486,7 +596,10 @@
         roleLabel(role),
       ));
     });
-    submitBtn.hidden = !spec.submit;
+    // Without taskqueue every command runs here; there is no queue to submit to.
+    submitBtn.hidden = !spec.submit || !tqAvailable;
+    runHereLabel.hidden = !tqAvailable || !commands["run-" + current];
+    if (runHereLabel.hidden) runHere.checked = false;
   }
 
   function fieldByName(fields, name) {
@@ -1178,7 +1291,7 @@
     }
     if (spec.kind === "file-import") return runImport(payload, runCmd).then(done);
     if (spec.stream) payload.stream = true;
-    return postJson("/api/ops/" + runCmd, payload, runCmd).catch(function (err) {
+    return postJson("/api/ops/" + opPath(runCmd), payload, runCmd).catch(function (err) {
       showErr(err, runCmd);
     }).then(done);
   }
@@ -1283,6 +1396,7 @@
         return active.indexOf(code) < 0;
       }));
       projectFrozen = frozen.slice();
+      tqAvailable = !(data && data.taskqueueAvailable === false);
       projectNamespaces = ((data && data.namespaces) || []).map(function (row) {
         return typeof row === "string" ? row : row.name;
       }).filter(Boolean);

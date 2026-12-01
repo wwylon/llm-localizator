@@ -10,10 +10,13 @@ You do not have to drive every command yourself. Install the tool once, then ask
 the agent in your editor (Cursor, Claude Code, Copilot, …) to do the wiring and
 checks. Paste something like:
 
-> Install llm-localizator for this project (`pip install llm_localizator`) and
-> follow `llm-localizator help agent`. Run `llm-localizator guide` and tell me
-> the next step. Ask me before changing files, installing runtimes, starting
-> servers, or using a cloud engine.
+> llm-localizator is already installed for this project. Run
+> `llm-localizator help agent` and follow that guide, then run
+> `llm-localizator guide` and tell me the next step. Ask me before changing
+> files, installing runtimes, starting servers, or using a cloud engine.
+
+Try the tool before wiring your app: `llm-localizator demo` (smoke checks) or
+`llm-localizator demo --web` (local review UI on the bundled fixture).
 
 The agent guide tells it to ask before touching your app. You still choose the
 languages, the glossary, who writes the words (`approach`), and what ships.
@@ -63,6 +66,7 @@ catch every one-word error (section 6).
 ## 3. The workflow
 
 ```bash
+llm-localizator demo                              # optional: try the bundled fixture first
 llm-localizator init                              # detect the catalogues, write .llm-localize.toml
 llm-localizator approach <project> --set hybrid   # who writes the translations
 llm-localizator runtime install <project>         # plain JS apps: the shipped i18n.js ([web] runtime_path)
@@ -70,6 +74,8 @@ llm-localizator runtime install <project>         # plain JS apps: the shipped i
 llm-localizator check-keys <project>              # every used key exists; en-XX current
 llm-localizator translate <project>               # queued (taskqueue); `tq status` to watch
 llm-localizator validate <project>                # catalogue checks
+llm-localizator validate <project> --changed-only # after a PR: only namespaces touching git changes
+llm-localizator agent-hardcoded <project> --changed-only
 llm-localizator hardcoded-hunt <project> --serve  # en-XX crawl: what is still English on screen
 llm-localizator web                               # review and fix in the editor
 llm-localizator cycle <project>                   # all of the checks above in one report
@@ -139,15 +145,44 @@ Every row goes through the same checks as `set`, stamped as a human edit.
 
 ## 5. Keeping it in CI
 
-Add these to the app's test suite or CI. Each exits non-zero on a problem:
+**Reusable GitHub Action** (no LLM) — pin a release tag:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+  with:
+    # fail-on-hardcoded: "true"
+    # hardcoded-args: "--changed-only --format json"
+```
+
+**pre-commit** (root `.pre-commit-hooks.yaml` in the llm-localizator repo):
+
+```yaml
+repos:
+  - repo: https://github.com/wwylon/llm-localizator
+    rev: v0.4.0
+    hooks:
+      - id: llm-localizator-validate
+      # - id: llm-localizator-hardcoded   # --changed-only; needs git
+      # - id: llm-localizator-doctor
+```
+
+Or add these to the app's test suite. Each exits non-zero on a problem:
 
 ```bash
 llm-localizator validate <project>        # 1 = errors, 2 = warnings only (--strict: warnings fail too)
+llm-localizator validate <project> --changed-only   # only namespaces touching git changes
+llm-localizator agent-hardcoded <project> --changed-only --format json
 llm-localizator runtime check <project>   # the shipped i18n.js is current and unedited
 llm-localizator check-keys <project>      # no missing keys, en-XX not stale
 ```
 
-A CI step that should tolerate warnings treats exit code 2 as a pass.
+Full inputs and two-lane workflows: `docs/ci.md`. A CI step that should tolerate
+warnings treats exit code 2 as a pass.
+
+In the web UI the same options are on Ops → validate / scan / agent-hardcoded
+(**Changed only**, **Since**, **Paths**) and on Hardcoded strings (**Changed
+files only**).
 
 ## 6. Known traps
 

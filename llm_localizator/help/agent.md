@@ -35,7 +35,8 @@ up in `docs/troubleshooting.md`.
    - run `hardcoded-hunt --serve`, which starts the app's server.
 
    Reading files, scanning (`agent-hardcoded`), `check-keys`, `validate`, `guide`,
-   `approach` without `--set` and `engine list|recommend|show` are fine without asking.
+   `demo` (smoke / `--web` on the bundled fixture), `approach` without `--set` and
+   `engine list|recommend|show` are fine without asking.
    `engine apply` and `engine fetch --write` change what runs: ask first, and never apply
    a cloud engine on your own (it sends text out and costs money).
 2. **Show the options before translating.** If `llm-localizator approach <project>` says
@@ -69,6 +70,9 @@ up in `docs/troubleshooting.md`.
    `[translate] approach`.
 3. Run `llm-localizator guide <project>` at any time for the next step; it adapts to
    the approach.
+4. No consumer project yet? `llm-localizator demo` runs status + hardcoded scan +
+   validate on the bundled fixture; `demo --web` opens its review UI. Safe without
+   asking (read-only except temp copy for `--web`).
 
 <!-- generated:approaches -->
 | id | Who writes the words | Needs | Stamp written |
@@ -159,11 +163,25 @@ Exit code 0 means clean, 1 means fix something, 64 means a usage or configuratio
 ```bash
 llm-localizator agent-hardcoded <project> --status   # what is left and the next steps (JSON)
 llm-localizator agent-hardcoded <project>            # prompt listing hardcoded strings
+llm-localizator agent-hardcoded <project> --changed-only   # only git-changed files
+llm-localizator agent-hardcoded <project> --since origin/main
+llm-localizator agent-hardcoded <project> --paths src/App.tsx
 # wire them (section 3), seeding the source catalogue
 llm-localizator check-keys <project>                 # 1 = a used key is missing, or en-XX stale
 llm-localizator hardcoded-hunt <project> --serve     # with consent: en-XX crawl of the running app
 llm-localizator validate <project>                   # catalogue checks
+llm-localizator validate <project> --changed-only    # namespaces touching git changes
+llm-localizator scan <project> --changed-only --strict
+llm-localizator demo                                 # bundled fixture smoke (no project setup)
 ```
+
+**Scoped scans.** On a dirty tree or pull request, prefer `--changed-only` (working
+tree + staged), optionally `--since <ref>`, or `--paths FILE…`. Same flags exist on
+`scan` and `validate`. In the web UI they are primary options on Operations →
+validate / scan / agent-hardcoded, and a **Changed files only** checkbox on
+Hardcoded strings. CI: reusable Action
+`wwylon/llm-localizator/.github/actions/check` and pre-commit hooks
+`llm-localizator-validate` / `llm-localizator-hardcoded` — details in `docs/ci.md`.
 
 **Scanner results.** Each hit has a confidence: high, medium or low. high and
 medium are almost always UI copy. To dismiss a hit that is not copy, record why:
@@ -275,6 +293,7 @@ Check the result with `llm-localizator validate <project>`.
 | `context-note` | Write one per-key translator note |
 | `context-propose` | Suggest translator notes for short placeholder frames (read-only) |
 | `cycle` | One pass: check keys, validate, status (queue translate), review risk, hardcoded; one report |
+| `demo` | Run the bundled demo-app smoke checks, or open its review UI |
 | `discover` | Propose text collections from locale-named directories (writes nothing) |
 | `discuss` | Per-key discussion threads with @mentions and a resolved state |
 | `doctor` | Check install, config, Ollama, and whether the web UI is up to date |
@@ -346,6 +365,7 @@ Check the result with `llm-localizator validate <project>`.
 | `tm-export` | Write one locale's translation memory as TMX |
 | `tm-import` | Merge a TMX file into the translation memory |
 | `translate` | Submit a translation job to taskqueue and exit |
+| `users` | Web UI accounts: list users, reset a forgotten password |
 | `validate` | Check catalogues for ICU, plural, glossary, and staleness problems (no LLM) |
 | `verify` | Run the verification workflow on a disposable copy of a project |
 | `watch` | Foreground: re-run sync when a source catalogue file changes (not a daemon) |

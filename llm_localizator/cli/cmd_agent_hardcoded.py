@@ -19,6 +19,18 @@ def run(args: argparse.Namespace) -> int:
 
         print(json.dumps(scan_cache_status(cfg), indent=2, ensure_ascii=False))
         return 0
+    from .changed_only import resolve_path_scope
+
+    try:
+        paths = resolve_path_scope(
+            cfg.root,
+            changed_only=bool(getattr(args, "changed_only", False)),
+            since=getattr(args, "since", None),
+            paths=getattr(args, "paths", None),
+        )
+    except ValueError as exc:
+        print(str(exc))
+        return 2
     llm = bool(getattr(args, "llm", False))
     dry = bool(getattr(args, "dry_run", False))
     submit = False
@@ -43,6 +55,7 @@ def run(args: argparse.Namespace) -> int:
             budget_tokens=getattr(args, "budget_tokens", 15000),
             max_hits=getattr(args, "max_hits", 150),
             out_dir=getattr(args, "out_dir", None),
+            paths=paths,
         ),
     )
     if result.exit_code != 0:

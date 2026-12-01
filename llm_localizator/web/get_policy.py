@@ -35,6 +35,8 @@ GET_POLICY: dict[str, Policy] = {
     "/api/version": "anonymous",
     "/api/bootstrap-token": "anonymous",
     "/api/history": "auth",
+    "/api/agent-batches": "auth",
+    "/api/help-guide": "auth",
     "/overlay.js": "anonymous",
     "/overlay.css": "anonymous",
     "/api/tm/concordance": "auth",

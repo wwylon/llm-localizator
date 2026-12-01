@@ -3,7 +3,52 @@
 These examples run catalogue checks only. They do not start a translation
 and they are not installed as a workflow in this repository.
 
-## GitHub Actions
+## Reusable GitHub Action
+
+Composite action at [`.github/actions/check`](../.github/actions/check/action.yml):
+installs `llm_localizator`, runs `validate`, and optionally `agent-hardcoded`.
+No LLM calls.
+
+```yaml
+name: catalogues
+on: [pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+        with:
+          # path: "."                       # directory with .llm-localize.toml
+          # package: "llm_localizator==0.4.0"
+          # validate-args: "--format github --strict"
+          # hardcoded: "true"
+          # hardcoded-args: "--format json"
+          # fail-on-hardcoded: "true"       # fail on high/medium hits
+```
+
+| Input | Default | Meaning |
+|-------|---------|---------|
+| `path` | `.` | Working directory that contains (or is under) `.llm-localize.toml` |
+| `python-version` | `3.12` | Passed to `actions/setup-python` |
+| `package` | `llm_localizator` | Pip install target (pin a version in release CI) |
+| `validate-args` | `--format github --strict` | Extra args for `validate` |
+| `hardcoded` | `true` | Also run `agent-hardcoded` |
+| `hardcoded-args` | `--format json` | Extra args for `agent-hardcoded` (add `--changed-only` on PRs) |
+| `fail-on-hardcoded` | `false` | Exit non-zero when any high/medium hit is reported |
+
+On pull requests, fetch enough history for `--changed-only` / `--since` if you use them:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+  with:
+    hardcoded-args: "--changed-only --since origin/${{ github.base_ref }} --format json"
+```
+
+## Manual workflow steps
 
 ```yaml
 name: catalogues
@@ -14,8 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install llm_localizator
-      - run: llm-localizator validate --format github
-      # add --unused to fail on keys no code references (needs [scan]; see scanners.md)
+      - run: llm-localizator validate --format github --strict
+      - run: llm-localizator agent-hardcoded --changed-only --format json
+      # optional: fail on unused keys (needs [scan]; see scanners.md)
+      # - run: llm-localizator validate --unused --strict
 ```
 
 ## Localization check
@@ -45,6 +92,26 @@ data home by default, so a fresh runner reports every value as "not recorded". U
 `data_home = "project"` if CI should see provenance ([exit-codes.md](exit-codes.md#in-ci)).
 
 ## pre-commit
+
+Hooks are published from this repo (root [`.pre-commit-hooks.yaml`](../.pre-commit-hooks.yaml)):
+
+| Hook id | What it runs |
+|---------|----------------|
+| `llm-localizator-validate` | `validate --format github` |
+| `llm-localizator-doctor` | `doctor` |
+| `llm-localizator-hardcoded` | `agent-hardcoded --changed-only --format json` (needs git) |
+
+```yaml
+repos:
+  - repo: https://github.com/wwylon/llm-localizator
+    rev: v0.4.0   # pin a release tag
+    hooks:
+      - id: llm-localizator-validate
+      # - id: llm-localizator-hardcoded
+      # - id: llm-localizator-doctor
+```
+
+Or a local hook without pinning this repo:
 
 ```yaml
 repos:

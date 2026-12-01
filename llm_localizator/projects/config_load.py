@@ -31,6 +31,21 @@ from .config_load_sections import (
 )
 
 
+APPROVAL_STATUSES = ("agent", "machine", "imported")
+
+
+def _approval_statuses(path: Path, review_cfg: dict) -> tuple[str, ...]:
+    """``[review] require_approval_for`` (ADR-164): statuses V52 holds until approved."""
+    raw = review_cfg.get("require_approval_for", [])
+    values = _string_list("require_approval_for", raw, path, section="review")
+    bad = [v for v in values if v not in APPROVAL_STATUSES]
+    if bad:
+        raise ConfigError(
+            f"{path}: [review] require_approval_for accepts {', '.join(APPROVAL_STATUSES)}; got {bad}"
+        )
+    return tuple(dict.fromkeys(values))
+
+
 def _approach(translate: dict, path: Path) -> str:
     from .config import APPROACH_IDS
 
@@ -554,7 +569,9 @@ def _parse_policy_sections(raw: dict, web: dict, path: Path) -> dict:
     if not isinstance(ownership, dict) or not all(isinstance(v, str) for v in ownership.values()):
         raise ConfigError(f"{path}: [ownership] must be a table of pattern = \"assignee\"")
     review_cfg = raw.get("review", {})
-    _reject_unknown("review", review_cfg, {"escalate_after_days", "sample_percent"}, path)
+    _reject_unknown(
+        "review", review_cfg, {"escalate_after_days", "sample_percent", "require_approval_for"}, path,
+    )
     sample_percent = int(review_cfg.get("sample_percent", 100))
     if not 0 <= sample_percent <= 100:
         raise ConfigError(f"{path}: [review] sample_percent must be between 0 and 100")
@@ -574,7 +591,7 @@ def _parse_policy_sections(raw: dict, web: dict, path: Path) -> dict:
     places, places_default = _parse_places(raw.get("places", {}), path)
     if web:
         _reject_unknown(
-            "web", web, {"overlay_edit", "docs_url", "profile", "qa_locales", "runtime_path"}, path,
+            "web", web, {"overlay_edit", "docs_url", "profile", "qa_locales", "runtime_path", "accounts"}, path,
         )
     if privacy:
         _reject_unknown("privacy", privacy, {"allow_cloud", "local_only"}, path)
@@ -600,6 +617,7 @@ def _parse_policy_sections(raw: dict, web: dict, path: Path) -> dict:
         "ownership": {str(k): str(v) for k, v in ownership.items()},
         "review_escalate_after_days": max(0, int(review_cfg.get("escalate_after_days", 0))),
         "review_sample_percent": sample_percent,
+        "review_require_approval_for": _approval_statuses(path, review_cfg),
         "apply_mode": apply_mode,
         "source_edits": source_edits,
         "decisions_in": decisions_in,
@@ -941,6 +959,7 @@ def load_config(path: str | Path, *, engine_override: str | None = None) -> Proj
         qa_locales=_qa_locales(web, path),
         docs_url=str(web.get("docs_url", "") or "").rstrip("/"),
         web_profile=bool(web.get("profile", False)),
+        web_accounts=bool(web.get("accounts", False)),
         web_runtime_path=str(web.get("runtime_path", "") or "").strip(),
         qa=parse_qa(raw.get("qa"), path, project=project_name,
                     locales=[*targets, *frozen]),

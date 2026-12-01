@@ -3,12 +3,16 @@
 Bootstrap for coding agents working on the **public** llm_localizator tree.
 
 1. [README.md](README.md) — pitch, install, first run
-2. [llms.txt](llms.txt) — compact agent index
+2. [llms.txt](llms.txt) / [llms-full.txt](llms-full.txt) — agent indexes (demo, MCP, CI Action, `--changed-only`)
 3. `llm-localizator help agent` — the agent guide (source: `llm_localizator/help/agent.md`)
 4. [docs/cli.md](docs/cli.md) — every command and flag
 5. [docs/configuration.md](docs/configuration.md) — `.llm-localize.toml` reference
 6. [docs/decisions/](docs/decisions/README.md) — why the important defaults are what they are
 7. [CONTRIBUTING.md](CONTRIBUTING.md) — tests and PRs
+
+**Paste after install:** `pip install llm_localizator` → `llm-localizator skill install` (with user OK) →
+`llm-localizator help agent`. Optional: `llm-localizator demo` / `llm-localizator mcp`
+(see [docs/agents.md](docs/agents.md), [docs/ci.md](docs/ci.md)).
 
 ## Hard constraints
 

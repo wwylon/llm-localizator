@@ -27,6 +27,9 @@ FALLBACK_ALLOW = [
     "CONTRIBUTING.md",
     "SECURITY.md",
     "llms.txt",
+    "llms-full.txt",
+    ".pre-commit-hooks.yaml",
+    "examples/",
 ]
 SKIP_DIRS = {"__pycache__", ".venv", "node_modules", ".git", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
 BINARY_SUFFIXES = {".png", ".gif", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".zip", ".gz", ".mo"}

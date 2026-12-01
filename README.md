@@ -6,34 +6,49 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![PyPI: llm_localizator](https://img.shields.io/pypi/v/llm_localizator.svg)](https://pypi.org/project/llm_localizator/)
 
-**Find the strings your app forgot to translate, translate them with a local or cloud LLM, and
-check every placeholder and plural before it ships.** One CLI (`llm-localizator`), a local review
-UI, and a CI gate.
+**Your app, in every language. Reviewed before it ships.**
+
+llm-localizator finds the UI text your code forgot to translate, translates it on your own GPU
+(or with Claude, GPT or DeepSeek on your key), and blocks broken placeholders and plurals in CI.
+Your coding agent does the bulk through MCP; you approve in a local review UI.
+
+```bash
+pip install llm_localizator
+llm-localizator init && llm-localizator translate --locales de && llm-localizator web
+```
 
 Site: [llm-localizator.dev](https://llm-localizator.dev/). On PyPI the package is `llm_localizator`
-(not related to `llm-localize` on PyPI).
+(not related to `llm-localize` on PyPI). Command: `llm-localizator`. If it saves you time, a ⭐ helps others find it.
 
 ![llm-localizator demo](https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/demo.gif)
 
 Your catalogues, glossary and context notes stay in your repository; llm-localizator reads them and
-writes translations back through the paths you configure.
+writes translations back through the paths you configure. No per-seat or per-word SaaS fees.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-review.png" width="280" alt="Review UI">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-hardcoded.png" width="280" alt="Hardcoded findings">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-engine.png" width="280" alt="Engine picker">
+</p>
 
 ## Why
 
 - **A hardcoded-string finder that measures itself.** `agent-hardcoded` lists UI text that never
   went through a translation call, with high, medium or low confidence per hit. It is
   benchmarked on held-out open-source projects that were never used to tune it, labelled blind.
-  On the seven latest held-out rounds (136 projects, 2026-11) macro precision was 0.74 and macro recall 0.59:
-  about seven in ten of what it reports is right, and it finds about three in five of the labelled text, with large
-  differences between ecosystems. JavaScript, TSX, HTML, Vue, Svelte, Astro, ERB, XML UI files and Godot
-  scenes are at the **supported** tier; 40 languages and formats are scanned in all. Tiers,
-  numbers and known gaps: [docs/scanners.md](docs/scanners.md). `explain-scan FILE:LINE` says
-  why a line was or was not reported.
+  On the seven latest held-out rounds (136 projects, 2026-11) **macro precision was 0.74** —
+  tuned for a clean worklist rather than noisy false positives — and macro recall 0.59
+  (about three in five labelled strings found; expect misses, use tiers). JavaScript, TSX, HTML,
+  Vue, Svelte, Astro, ERB, XML UI files and Godot scenes are at the **supported** tier; 40
+  languages and formats are scanned in all. Tiers, numbers and known gaps:
+  [docs/scanners.md](docs/scanners.md). `explain-scan FILE:LINE` says why a line was or was not
+  reported.
 
   <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/scanner-accuracy.svg" width="640" alt="Scanner precision and recall on the seven latest held-out rounds: precision 0.65, 0.70, 0.75, 0.80, 0.84, 0.79 and 0.77, recall 0.59, 0.67, 0.59, 0.68, 0.47, 0.51 and 0.61">
-- **Review like a translation team, not a diff.** A local web UI with roles, per-locale
+- **A local localization studio, not a diff viewer.** Side-by-side locales, roles, per-locale
   assignments, tasks with due dates, approve-only publishing, translation memory, glossary
-  editing, history and back-translation scores, so people review what the model wrote.
+  editing, history and back-translation scores — on loopback, no account, no upload. Edits write
+  back to your 18 native catalogue formats.
 - **Pick the engine that fits your budget and hardware.** Claude Haiku 5.5 runs every role with
   no GPU for about $0.12 per 2,300-key locale sweep; DeepSeek and OpenAI are also built in; local
   Ollama profiles are sized for 4, 8 and 16 GB GPUs and cost nothing. `llm-localizator engine
@@ -55,32 +70,41 @@ llm-localizator web                  # review UI on http://127.0.0.1:8770
 ```
 
 Not sure what to do next? `llm-localizator guide` prints a checklist and the next command.
-Details: [docs/getting-started.md](docs/getting-started.md).
+Details: [docs/getting-started.md](docs/getting-started.md). Try the bundled demo without
+wiring your own repo: `llm-localizator demo` (or `demo --web`). Fixture:
+[`examples/demo-app/`](examples/demo-app/).
+
+CI: reusable Action and pre-commit hooks — [docs/ci.md](docs/ci.md). On a dirty tree,
+`agent-hardcoded --changed-only` / `validate --changed-only` limit work to git-changed files.
 
 ### Ask your coding agent
 
 You can skip most of the CLI yourself. After install, paste this to the agent in your editor:
 
-> Install llm-localizator for this project and follow `llm-localizator help agent`.
+> Install llm-localizator for this project (`pip install llm_localizator`).
+> Run `llm-localizator skill install` (with my OK), then follow
+> `llm-localizator help agent`. Optionally try `llm-localizator demo` first.
 > Run `llm-localizator guide` and tell me the next step. Ask me before changing
 > files, installing runtimes, starting servers, or using a cloud engine.
+> For MCP: `llm-localizator mcp` (see docs/agents.md).
 
-Guides: [for people](docs/operator-guide.md) · [for agents](docs/agents.md).
+Guides: [for people](docs/operator-guide.md) · [for agents](docs/agents.md) ·
+[for coding agents (site)](https://llm-localizator.dev/for-coding-agents/).
 
 Local engines need [Ollama](https://ollama.com): install it, run `ollama serve`, then
 `ollama pull` the model the engine names.
 
 ## Engines
 
-| Engine | Runs on | Notes |
-|--------|---------|-------|
-| `claude-haiku` | Cloud, no GPU | About $0.12 per 2,300-key locale sweep; default for cloud projects |
-| `deepseek` | Cloud, no GPU | Best mean back-translation score in a Polish smoke test |
-| `openai` | Cloud, no GPU | Not benchmarked on this pipeline yet |
-| `local-4gb` | Ollama, 4 GB GPU | translategemma:4b for every role |
-| `local-8gb` | Ollama, 8 GB GPU | aya-expanse:8b for every role |
-| `local-16gb` | Ollama, 16 GB GPU | aya translates, qwen2.5:14b scores and improves |
-| `hybrid-local-haiku` | Ollama + cloud | Local translation, Haiku scoring |
+| Engine | Runs on | Status | Notes |
+|--------|---------|--------|-------|
+| `local-8gb` | Ollama, ~6 GB VRAM | Benchmarked | aya-expanse:8b; best local default for most locales |
+| `local-4gb` | Ollama, 4 GB GPU | Benchmarked | translategemma:4b; strong for FR, AR, TH, VI |
+| `local-16gb` | Ollama, ~10 GB VRAM | Preview | aya translates; qwen2.5:14b scores and improves |
+| `hybrid-local-haiku` | Ollama + cloud | Preview | Local translation; Haiku scoring |
+| `claude-haiku` | Cloud, no GPU | Cloud (BYOK) | ~$0.12 per 2,300-key locale sweep |
+| `deepseek` | Cloud, no GPU | Preview | Strong BT scores in a Polish smoke test |
+| `openai` | Cloud, no GPU | Preview | Not benchmarked on this pipeline yet |
 
 `llm-localizator engine list` shows each engine's evidence status and whether this machine can run
 it. Cloud engines never switch cloud on by themselves: they need `[privacy] allow_cloud = true`
@@ -93,6 +117,18 @@ Flutter `.arb`, Android XML, iOS `.strings` / `.stringsdict` / `.xcstrings`, XLI
 Java `.properties`, Qt `.ts`, Laravel and PHP arrays, go-i18n, Chrome extension messages and CSV.
 ICU is the interchange model, so validation and prompts see one shape whatever is on disk:
 [docs/catalog-adapters.md](docs/catalog-adapters.md).
+
+## Coming next
+
+Tracked on the [public roadmap](https://llm-localizator.dev/roadmap/). Highlights:
+
+| Priority | Item |
+|----------|------|
+| Shipped (distribution) | GitHub Action (`.github/actions/check`), pre-commit hooks, `llms-full.txt`, `--changed-only` / `--paths`, `demo` CLI |
+| Distribution | MCP directory listings |
+| Product | SARIF / LSP diagnostics, unused-key `gc`, assisted extract (proposed patch only — no silent source rewrite), overlay polish, context harvester, docs/MDX adapter, stylebook clarity, QE triage UX, standalone binaries |
+| Delivery | Local OTA bundle compiler for *your* S3/R2/Pages (no hosted CDN); Figma sync stays parked |
+| Later | Cross-platform key linking, branch isolation, locale format lint, RTL/BiDi guardrails, formality variants |
 
 ## Documentation
 
@@ -146,4 +182,3 @@ hermetic (no model, no GPU, no network): `uv run pytest`.
 ```bash
 uv run pytest
 ```
-

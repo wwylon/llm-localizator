@@ -162,6 +162,14 @@
 
   function paint(data) {
     root.replaceChildren();
+    if (data.tqAvailable === false) {
+      // Optional dependency: without it every operation simply runs in this server process.
+      var note = el("div", "settings-card");
+      note.appendChild(el("div", "section-label", uiT("q_no_tq_title", "taskqueue is not installed")));
+      note.appendChild(el("p", "field-hint", uiT("q_no_tq_body",
+        "That is fine: operations run here, in the web server, while you wait. Install taskqueue only if you want long translation runs to continue in the background and be listed on this page.")));
+      root.appendChild(note);
+    }
     var b = banner(data.daemon || {});
     if (b) root.appendChild(b);
     var card = el("div", "settings-card");

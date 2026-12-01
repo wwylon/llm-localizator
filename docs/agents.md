@@ -50,6 +50,18 @@ Sources: [`llm_localizator/help/skills/`](../llm_localizator/help/skills/).
 - translation checks;
 - fixing one string with the right provenance stamps.
 
+## Scoped scans and the demo
+
+On a dirty git tree or pull request, prefer scoped reads (no LLM):
+
+```bash
+llm-localizator agent-hardcoded --changed-only
+llm-localizator validate --changed-only
+```
+
+Without a consumer project yet: `llm-localizator demo` (smoke) or `demo --web`.
+CI Action and pre-commit: [ci.md](ci.md).
+
 ## Machine reference
 
 - JSON envelope, `schema_version`, safe vs ask-first commands: [agent-contract.md](agent-contract.md)

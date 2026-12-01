@@ -39,7 +39,7 @@ def test_dashboard_html_does_not_bake_coverage(tmp_path: Path, make_config) -> N
     assert "/api/overview-lite" in js
     assert "/api/overview-stats" in js
     assert "count-kicker" in js
-    assert "dash-grid" in js
+    assert "dash-attention-grid" in js  # Home part 3: "Needs attention" (ADR-165)
     assert "frozen-badge" in js
     assert "quality-hist" in js
     assert 'id="dash-title"' in html

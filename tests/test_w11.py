@@ -39,7 +39,7 @@ def test_landing_formats_match_registry() -> None:
     assert "411" not in html
     assert "feature-card card" in html
     assert "Hardcoded-string finder" in html
-    assert "Review panel" in html
+    assert "review studio" in html
     assert 'href="#features"' in html
     assert 'href="#how"' in html
     assert 'href="#formats"' in html
@@ -140,7 +140,7 @@ def test_ui_locale_js_rtl_and_storage() -> None:
     html = render_shell("dashboard")
     assert 'id="lang-sel-mount"' in html
     assert "/static/ui-locale.js" in html
-    assert 'data-i18n="nav_dashboard"' in html
+    assert 'data-i18n="nav_sec_home"' in html
     assert "window.__LLM_UI_QA_LOCALES=[]" in html
     html_qa = render_shell("dashboard", qa_locales=["en-XX"])
     assert 'window.__LLM_UI_QA_LOCALES=["en-XX"]' in html_qa

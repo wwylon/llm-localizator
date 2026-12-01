@@ -15,8 +15,10 @@ change.
    ```bash
    llm-localizator agent-hardcoded --status
    llm-localizator agent-hardcoded
+   # On a dirty tree / PR, scope to git changes:
+   llm-localizator agent-hardcoded --changed-only
    ```
-   The second command prints the strings with file, line and confidence. High and medium
+   The report prints the strings with file, line and confidence. High and medium
    hits are almost always UI copy.
 2. For each string:
    - Add the key and its English text to the **source** catalogue first. Name keys
@@ -33,6 +35,7 @@ change.
    ```bash
    llm-localizator check-keys
    llm-localizator validate
+   llm-localizator validate --changed-only   # optional after a small PR
    ```
 
 ## Stays literal

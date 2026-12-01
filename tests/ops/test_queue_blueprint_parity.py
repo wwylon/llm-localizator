@@ -40,5 +40,5 @@ def test_manifest_marks_llm_commands() -> None:
     for name in ("translate", "improve", "rescore"):
         assert name in cmds
         assert cmds[name].get("llm") is True or cmds[name].get("group") in {
-            "LLM Pipeline", "LLM",
+            "Translate", "LLM Pipeline", "LLM",
         }

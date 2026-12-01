@@ -23,6 +23,10 @@ PAGE_DIRS: dict[str, str] = {
     "roadmap": "roadmap/",
     "api-docs": "api-docs/",
     "tools": "tools/",
+    "vs-lokalise": "vs-lokalise/",
+    "hardcoded-strings": "hardcoded-strings/",
+    "for-coding-agents": "for-coding-agents/",
+    "engines": "engines/",
 }
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -64,11 +68,16 @@ class StaticSite:
 
 # ---- SEO head ----------------------------------------------------------------
 
-#: Icon files shipped with the site (published path -> source under docs/assets/).
+#: Icon and promo image files shipped with the site (published path -> docs/assets/).
 ICON_FILES = {
     "docs/assets/favicon.svg": _REPO / "docs" / "assets" / "favicon.svg",
     "docs/assets/apple-touch-icon.png": _REPO / "docs" / "assets" / "apple-touch-icon.png",
     "docs/assets/logo.svg": _REPO / "docs" / "assets" / "logo.svg",
+    "docs/assets/shot-review.png": _REPO / "docs" / "assets" / "shot-review.png",
+    "docs/assets/shot-hardcoded.png": _REPO / "docs" / "assets" / "shot-hardcoded.png",
+    "docs/assets/shot-engine.png": _REPO / "docs" / "assets" / "shot-engine.png",
+    "docs/assets/demo.gif": _REPO / "docs" / "assets" / "demo.gif",
+    "docs/assets/scanner-accuracy.svg": _REPO / "docs" / "assets" / "scanner-accuracy.svg",
 }
 FAVICON_PATH = "docs/assets/favicon.svg"
 APPLE_ICON_PATH = "docs/assets/apple-touch-icon.png"
@@ -201,8 +210,13 @@ def render_pages(site: StaticSite) -> dict[str, str]:
 
 
 def _sitemap(site: StaticSite, route_ids: list[str]) -> str:
+    from datetime import datetime, timezone
+
+    lastmod = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     urls = "".join(
-        f"<url><loc>{site.absolute(PAGE_DIRS[rid])}</loc></url>" for rid in route_ids
+        f"<url><loc>{site.absolute(PAGE_DIRS[rid])}</loc>"
+        f"<lastmod>{lastmod}</lastmod></url>"
+        for rid in route_ids
     )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -239,5 +253,11 @@ def build_site(out: Path, site: StaticSite) -> list[Path]:
             target = out / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
+            written.append(target)
+    for name in ("llms.txt", "llms-full.txt"):
+        src = _REPO / name
+        if src.is_file():
+            target = out / name
+            shutil.copyfile(src, target)
             written.append(target)
     return written

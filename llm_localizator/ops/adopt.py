@@ -147,6 +147,7 @@ def op_adopt(cfg: ProjectConfig, req: AdoptRequest) -> OpResult:
             if who:
                 entry["verified_at"] = now_iso()
                 entry["verified_by"] = who
+                entry["self_verified_by"] = who  # the agent vouching for itself (ADR-164)
                 stores.state.record(g.locale, g.namespace, g.key, entry)
             touched.add(g.locale)
 

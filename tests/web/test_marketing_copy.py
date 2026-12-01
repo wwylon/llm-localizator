@@ -8,7 +8,8 @@ from pathlib import Path
 
 from llm_localizator.engines import STATUSES
 from llm_localizator.web.marketing import (
-    BRAND, GITHUB_URL, PIP_INSTALL, format_ids, install_command, render_landing, render_public,
+    BRAND, GITHUB_URL, PIP_INSTALL, format_ids, install_command, render_engines, render_landing,
+    render_public,
 )
 from llm_localizator.web.marketing_sections import (
     BENCH_STATS, FORMAT_BLURBS, builtin_engines, roadmap_items,
@@ -45,7 +46,9 @@ def test_engines_table_comes_from_builtin_files() -> None:
     ids = {e.id for e in engines}
     assert {"claude-haiku", "deepseek", "openai", "local-4gb", "local-8gb"} <= ids
     assert all(e.source == "builtin" for e in engines)
-    html = render_landing()
+    # The engines table lives on /engines; the landing links to it.
+    html = render_engines()
+    assert 'href="/engines"' in render_landing()
     for e in engines:
         assert f'data-engine="{e.id}" data-status="{e.status}"' in html
     for status in STATUSES:
@@ -59,7 +62,7 @@ def test_benchmark_is_honest_and_matches_docs() -> None:
     assert "Twelve projects" in docs  # the v38 round stays documented
     nums = {key: num for num, key in BENCH_STATS}
     assert nums == {"mkt_bench_precision": "0.74", "mkt_bench_projects": "136", "mkt_bench_recall": "0.59"}
-    html = render_landing()
+    html = render_engines()
     assert 'id="benchmark"' in html
     assert "real open-source projects" in html
     assert "every hardcoded" not in html.lower()
@@ -73,7 +76,10 @@ def test_local_only_messaging_is_gone() -> None:
     html = render_landing()
     assert "Runs on Ollama" not in html
     assert "cloud dependencies" not in html
-    assert "nothing leaves your machine unless you pick a cloud engine" in html
+    # Privacy: local-first studio; cloud is opt-in BYOK (exact hero wording evolves).
+    assert "self-hosted localization studio" in html.lower() or "Self-hosted" in html
+    assert "no per-seat" in html.lower() or "Cloud (BYOK)" in html
+    assert "strings never leave your machine" in html
     assert "Python 3.12" in html
     assert "Ollama optional" in html
     assert "Python 3.11" not in html
@@ -92,8 +98,9 @@ def test_public_roadmap_is_not_internal_phases() -> None:
     assert items
     areas = {i["area"] for i in items}
     assert {"Engines", "Scanner", "Benchmark", "Launch"} <= areas
+    assert {"Distribution", "Product"} <= areas
     statuses = {i["status"] for i in items}
-    assert statuses <= {"done", "in-progress", "planned"}
+    assert statuses <= {"done", "in-progress", "planned", "partial", "parked"}
     for status in statuses:
         assert EN.get(f"mkt_roadmap_status_{status}")
     html = render_public("roadmap", site=StaticSite())

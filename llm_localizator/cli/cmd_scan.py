@@ -14,6 +14,18 @@ __all__ = ["run"]
 
 def run(args: argparse.Namespace) -> int:
     cfg = resolve(args.project, args.config)
+    from .changed_only import resolve_path_scope
+
+    try:
+        paths = resolve_path_scope(
+            cfg.root,
+            changed_only=bool(getattr(args, "changed_only", False)),
+            since=getattr(args, "since", None),
+            paths=getattr(args, "paths", None),
+        )
+    except ValueError as exc:
+        print(str(exc))
+        return 2
     result = op_scan(cfg, ScanRequest(
         adapter=args.adapter,
         out_dir=str(args.out_dir) if args.out_dir else None,
@@ -21,6 +33,7 @@ def run(args: argparse.Namespace) -> int:
         strict=args.strict,
         lint_directives=getattr(args, "lint_directives", False),
         surface=getattr(args, "surface", None),
+        paths=paths,
     ))
 
     if args.fmt == "github":

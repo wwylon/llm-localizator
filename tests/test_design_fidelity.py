@@ -81,7 +81,8 @@ def test_shell_nav_has_icons_and_tab_scripts() -> None:
     operations = render_shell("operations", "tok")
     assert 'class="main is-compact"' in operations
     assert 'data-route="login"' not in html
-    assert 'data-route="users"' in html
+    assert 'data-section="settings"' in html
+    assert 'data-route="users"' in render_shell("settings", "tok")
 
 
 @pytest.mark.skipif(not (ROOT / "plan" / "design" / "1").is_dir(), reason="needs plan/design (private checkout only)")

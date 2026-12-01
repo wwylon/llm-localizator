@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..catalog.provenance import provider_of
-from ..catalog.state import is_verified, matches_status_filter, state_key, translation_status
+from ..catalog.state import (
+    awaiting_approval, is_verified, matches_status_filter, state_key, translation_status,
+)
 from ..core.locale_ui import font_family, text_direction
 from ..render import preview_if_icu
 from ..projects.screenshots import resolve_screenshot_path
@@ -62,6 +64,8 @@ class IndexRow:
     primary_provider: str | None
     verified: bool
     quality_score: float | None
+    # A person still has to approve the primary value (ADR-164; agent self-stamps don't count).
+    awaiting: bool = False
     _haystack: str | None = None
 
     @property
@@ -146,6 +150,7 @@ class MessageIndex:
             primary_provider=providers.get(primary),
             verified=is_verified(primary_entry),
             quality_score=quality_score,
+            awaiting=awaiting_approval(primary_entry),
         )
 
     @classmethod
@@ -233,6 +238,9 @@ class MessageIndex:
                     continue
             elif only == "has_findings":
                 if not row_findings:
+                    continue
+            elif only == "needs_review":
+                if not (row.awaiting and row.primary_status in ("machine", "agent", "imported")):
                     continue
             elif not matches_status_filter(
                 only,

@@ -1,0 +1,94 @@
+# llm-localizator — full agent brief
+
+Self-hosted, MIT localization studio (Web UI + CLI + MCP) for software message catalogues.
+Package on PyPI: `llm_localizator`. Command: `llm-localizator` (legacy alias `llm-localize`).
+Site: https://llm-localizator.dev/ · Repo: https://github.com/wwylon/llm-localizator
+Short index: llms.txt
+
+## What it does
+
+1. **Find** unextracted / hardcoded UI strings (`agent-hardcoded`, `explain-scan`) with
+   confidence tiers; measured on held-out open-source projects (~0.74 macro precision).
+2. **Translate** missing/stale keys via engines: local Ollama (`local-4gb`, `local-8gb`,
+   `local-16gb`) or cloud BYOK (`claude-haiku`, `deepseek`, `openai`, hybrids).
+3. **Validate** placeholders, ICU plurals, markup, length budgets with **no model**
+   (`validate`, `check-keys`, `doctor`).
+4. **Review** in a local Web UI (`web`): side-by-side locales, TM, glossary, scores,
+   history, roles — writes back to configured catalogue paths.
+5. **Automate** via MCP (`mcp`), `agent-backlog`, task-queue blueprints, CI templates.
+
+## Install
+
+```bash
+pip install llm_localizator
+# optional MCP extra:
+pip install "llm_localizator[mcp]"
+```
+
+Paste to a coding agent after install:
+
+> Install llm-localizator (`pip install llm_localizator`). With my OK run
+> `llm-localizator skill install`, then follow `llm-localizator help agent`.
+> Optionally `llm-localizator demo` first. Run `guide` and tell me the next step.
+> Ask before changing files, runtimes, servers, or cloud. MCP: `llm-localizator mcp`.
+
+## Typical loop
+
+```bash
+# Optional: try the bundled demo before wiring a real repo
+llm-localizator demo
+llm-localizator demo --web
+
+cd your-project
+llm-localizator init
+llm-localizator engine recommend
+llm-localizator agent-hardcoded
+llm-localizator agent-hardcoded --changed-only   # PR / dirty-tree scope
+llm-localizator translate
+llm-localizator validate
+llm-localizator validate --changed-only
+llm-localizator web
+```
+
+Config file: `.llm-localize.toml` (never invent keys; see docs/configuration.md).
+
+CI / hooks: reusable Action `.github/actions/check` and pre-commit hooks
+(`llm-localizator-validate`, `llm-localizator-hardcoded`) — see docs/ci.md.
+
+## Catalogue formats (18)
+
+json-nested, json-flat, multilang-json, yaml, po, arb, android-xml, ios-strings,
+ios-stringsdict, xcstrings, xliff, resx, properties, php-array, go-i18n, qt-ts,
+chrome-messages, csv.
+
+## MCP
+
+```json
+{
+  "mcpServers": {
+    "llm-localizator": {
+      "command": "llm-localizator",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+## Agent hard rules
+
+- Never hand-write target locale catalogues; use `translate` or stamp with `adopt`.
+- Never rewrite consumer source to extract strings without the user's OK (ADR-32).
+- Ask before cloud spend, servers, or installing runtimes.
+- Prefer read-only ops first: `guide`, `status`, `doctor`, `validate`, `agent-hardcoded`.
+- Provenance: agent edits use `status=agent`, never `status=human`.
+
+## Docs
+
+- Agent guide: docs/agents.md · `llm-localizator help agent`
+- Operator guide: docs/operator-guide.md · `llm-localizator help human`
+- Agent contract: docs/agent-contract.md
+- CLI: docs/cli.md
+- Scanners: docs/scanners.md
+- Web: docs/web.md
+- CI: docs/ci.md
+- Roadmap: https://llm-localizator.dev/roadmap/

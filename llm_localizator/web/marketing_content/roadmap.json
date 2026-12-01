@@ -1,6 +1,27 @@
 {
-  "updated": "2026-11-14",
+  "updated": "2026-11-30",
   "items": [
+    {
+      "id": "launch-repo",
+      "area": "Launch",
+      "title": "Public repository and website.",
+      "detail": "Source on GitHub; site at llm-localizator.dev.",
+      "status": "done"
+    },
+    {
+      "id": "launch-pypi",
+      "area": "Launch",
+      "title": "PyPI release.",
+      "detail": "pip install llm_localizator (command: llm-localizator). Public v0.3.0.",
+      "status": "done"
+    },
+    {
+      "id": "launch-ui-locales",
+      "area": "Launch",
+      "title": "Translated review UI.",
+      "detail": "Dogfood UI catalogues current for active targets (including pl).",
+      "status": "done"
+    },
     {
       "id": "engines-switch",
       "area": "Engines",
@@ -40,35 +61,189 @@
       "id": "scanner-templates",
       "area": "Scanner",
       "title": "Template languages with no scanner yet.",
-      "detail": "HAML, Slim and MDX views are reported as not scanned.",
+      "detail": "HAML and Slim views still need fuller coverage; MDX is scanned as a surface, not a docs sync adapter.",
       "status": "planned"
     },
     {
       "id": "bench-rounds",
       "area": "Benchmark",
       "title": "New held-out rounds.",
-      "detail": "Fresh third-party projects, labelled blind and scored once, before any tier changes.",
+      "detail": "Fresh third-party projects, labelled blind and scored once, before any tier changes. Pool G remains frozen.",
       "status": "in-progress"
     },
     {
-      "id": "launch-repo",
-      "area": "Launch",
-      "title": "Public repository and website.",
-      "detail": "Source on GitHub and this site on GitHub Pages.",
-      "status": "in-progress"
+      "id": "d1-github-action",
+      "area": "Distribution",
+      "title": "Reusable GitHub Action.",
+      "detail": "Composite action at .github/actions/check wrapping validate and agent-hardcoded.",
+      "status": "done"
     },
     {
-      "id": "launch-pypi",
-      "area": "Launch",
-      "title": "PyPI release.",
-      "detail": "pip install llm_localizator (the command stays llm-localizator).",
+      "id": "d2-pre-commit",
+      "area": "Distribution",
+      "title": "Packaged pre-commit hooks.",
+      "detail": "Root .pre-commit-hooks.yaml: validate, doctor, agent-hardcoded --changed-only.",
+      "status": "done"
+    },
+    {
+      "id": "d3-llms-full",
+      "area": "Distribution",
+      "title": "llms-full.txt for coding agents.",
+      "detail": "Longer install, formats, and command list for AI assistants that fetch llms.txt.",
+      "status": "done"
+    },
+    {
+      "id": "d4-changed-only",
+      "area": "Distribution",
+      "title": "Scanner --changed-only.",
+      "detail": "agent-hardcoded, scan, and validate accept --changed-only / --since / --paths.",
+      "status": "done"
+    },
+    {
+      "id": "d5-demo-cli",
+      "area": "Distribution",
+      "title": "llm-localizator demo.",
+      "detail": "Smoke checks or --web on examples/demo-app (packaged fixture included).",
+      "status": "done"
+    },
+    {
+      "id": "d6-mcp-dirs",
+      "area": "Distribution",
+      "title": "MCP directory listings.",
+      "detail": "Publish the existing mcp subcommand to mcp.so, glama, smithery, and awesome-mcp lists.",
       "status": "planned"
     },
     {
-      "id": "launch-ui-locales",
-      "area": "Launch",
-      "title": "Translated review UI.",
-      "detail": "German, French, Polish and Arabic UI catalogues completed.",
+      "id": "p1-sarif-lsp",
+      "area": "Product",
+      "title": "SARIF and thin LSP diagnostics.",
+      "detail": "--format github exists; add SARIF for Code Scanning and lightweight editor squiggles.",
+      "status": "planned"
+    },
+    {
+      "id": "p2-unused-gc",
+      "area": "Product",
+      "title": "Unused-key gc.",
+      "detail": "validate --unused reports orphans; add a locked delete path with history.",
+      "status": "partial"
+    },
+    {
+      "id": "p3-assisted-extract",
+      "area": "Product",
+      "title": "Assisted extract with proposed source patch.",
+      "detail": "Catalogue keys plus a reviewable patch. Source is never rewritten silently (ADR-32).",
+      "status": "planned"
+    },
+    {
+      "id": "p4-overlay-polish",
+      "area": "Product",
+      "title": "In-app overlay polish.",
+      "detail": "Deepen click-to-edit in the running app on top of the existing overlay.js loop.",
+      "status": "partial"
+    },
+    {
+      "id": "p5-context-harvester",
+      "area": "Product",
+      "title": "LLM context harvester.",
+      "detail": "Draft per-key context notes from usage backrefs, with cost estimate and review.",
+      "status": "planned"
+    },
+    {
+      "id": "p6-mdx-docs",
+      "area": "Product",
+      "title": "Docs / MDX block adapter.",
+      "detail": "Translate Markdown/MDX docs by block while preserving code fences and JSX.",
+      "status": "partial"
+    },
+    {
+      "id": "p7-stylebook",
+      "area": "Product",
+      "title": "Voice / stylebook file.",
+      "detail": "[voice] and [prompt].register already set tone; expose a stylebook.toml (or clearer docs).",
+      "status": "partial"
+    },
+    {
+      "id": "p8-qe-triage-ux",
+      "area": "Product",
+      "title": "QE confidence triage in the Web UI.",
+      "detail": "BT, LQS, and review-risk exist; surface auto-approve vs review routing more clearly.",
+      "status": "partial"
+    },
+    {
+      "id": "p9-binaries",
+      "area": "Product",
+      "title": "Standalone binaries and self-update.",
+      "detail": "PyInstaller matrix for Windows/macOS/Linux without bundling CTranslate2.",
+      "status": "planned"
+    },
+    {
+      "id": "c1-local-bundle",
+      "area": "Delivery",
+      "title": "Local OTA bundle compiler.",
+      "detail": "Compile hashed catalogues for the operator's own S3/R2/Pages. No hosted CDN (ADR-161).",
+      "status": "partial"
+    },
+    {
+      "id": "c2-figma",
+      "area": "Delivery",
+      "title": "Figma sync.",
+      "detail": "Parked: against local-first until this ADR is revisited.",
+      "status": "parked"
+    },
+    {
+      "id": "g1-key-linking",
+      "area": "Governance",
+      "title": "Cross-platform key linking.",
+      "detail": "Recognize identical source strings across web, iOS, and Android catalogues.",
+      "status": "planned"
+    },
+    {
+      "id": "g2-branch-isolation",
+      "area": "Governance",
+      "title": "Git-branch string isolation.",
+      "detail": "Keep feature-branch keys from polluting main or spending cloud budget early.",
+      "status": "planned"
+    },
+    {
+      "id": "g3-locale-format-lint",
+      "area": "Governance",
+      "title": "Locale-aware formatting linter.",
+      "detail": "Flag hardcoded dates, currency, and units that should use Intl/ICU.",
+      "status": "planned"
+    },
+    {
+      "id": "g4-rtl-bidi",
+      "area": "Governance",
+      "title": "RTL and BiDi CSS guardrails.",
+      "detail": "Detect physical directional properties and mixed LTR/RTL placeholder order.",
+      "status": "planned"
+    },
+    {
+      "id": "g5-multimodal",
+      "area": "Governance",
+      "title": "Multimodal asset localization.",
+      "detail": "Track non-text locale overrides (video, audio, SVG text, store screenshots).",
+      "status": "parked"
+    },
+    {
+      "id": "g6-risk-routing",
+      "area": "Governance",
+      "title": "Risk-based review routing polish.",
+      "detail": "Heuristics exist; tighten high-visibility vs low-risk auto paths.",
+      "status": "partial"
+    },
+    {
+      "id": "g7-tm-fuzzy",
+      "area": "Governance",
+      "title": "TM fuzzy matching leverage.",
+      "detail": "Exact and near TM exist; deepen 75–99% reuse across releases.",
+      "status": "partial"
+    },
+    {
+      "id": "g8-formality",
+      "area": "Governance",
+      "title": "Gender and formality variants.",
+      "detail": "Extend beyond current [prompt] register for du/Sie and similar pairs.",
       "status": "planned"
     }
   ]

@@ -61,7 +61,10 @@ _INLINE = {"init", "guide", "doctor"}
 
 #: Small helpers that read body keys for a handler. ``op_*`` bodies are left out on purpose:
 #: they quote output keys such as "by" or "status", which would hide a dropped option.
-_BODY_HELPERS = {"_ns_pair", "_key_list", "_float_or", "parse_csv_list", "resolve_namespaces"}
+_BODY_HELPERS = {
+    "_ns_pair", "_key_list", "_float_or", "_git_scope_from_body", "_path_list", "_truthy",
+    "parse_csv_list", "resolve_namespaces",
+}
 
 
 def _ops_helpers() -> dict[str, str]:

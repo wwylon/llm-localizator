@@ -33,6 +33,12 @@ For long GPU runs, install [tqdaemon](https://github.com/wwylon/tqdaemon) so `tq
 Without it, `translate` still runs in this terminal — see
 [taskqueue-integration.md](taskqueue-integration.md).
 
+**taskqueue is optional.** Without `tq` on PATH every command runs where you start it: in the
+terminal, or in the web server while the page waits. Only four things need it and say so when
+it is missing: `sync --submit-translate`, `documents --submit`, `bakeoff --submit` and the
+web **Model eval** run. The web **Queue** page then shows "taskqueue is not installed" instead
+of an empty list, and Operations hides **Submit to taskqueue**.
+
 ## 2. Install Ollama (required for local translation)
 
 Local translate/improve/review need [Ollama](https://ollama.com).
@@ -161,17 +167,44 @@ llm-localizator web
 UI chrome catalogues live at `llm_localizator/web/locales/{locale}.json`.
 Targets today: `pl` (active), `de`/`ar` (frozen until `--locales`).
 
+## Try the demo first
+
+Without wiring your own repo:
+
+```bash
+pip install llm_localizator
+llm-localizator demo          # status + hardcoded scan + validate on the bundled fixture
+llm-localizator demo --web    # open the local review UI on that project
+```
+
+Details: [cli.md § demo](cli.md#demo), [examples/demo-app](../examples/demo-app/).
+
 ## CI
+
+Prefer the reusable Action (validate + optional hardcoded scan, no LLM) — full inputs in
+[ci.md](ci.md):
+
+```yaml
+- uses: actions/checkout@v4
+- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+```
+
+Or the short form:
 
 ```yaml
 - run: pip install llm_localizator
 - run: llm-localizator validate --format github --locale pl
+- run: llm-localizator agent-hardcoded --changed-only --format json
 - run: llm-localizator check-keys                # used keys exist, en-XX current
 - run: llm-localizator runtime check             # only with [web] runtime_path
 ```
 
+For local hooks, pin this repo in `.pre-commit-config.yaml` (`llm-localizator-validate`,
+optional `llm-localizator-hardcoded`) — see [ci.md § pre-commit](ci.md#pre-commit).
+
 ## Next
 
+- [ci.md](ci.md) — GitHub Action, pre-commit, two-lane workflows
 - [consumer-localization-checklist.md](consumer-localization-checklist.md) — full consumer path
 - [operator guide](../llm_localizator/help/human.md) — decisions and reading results (`llm-localizator help human`)
 - [agent guide](../llm_localizator/help/agent.md) — rules for coding agents (`llm-localizator help agent`)

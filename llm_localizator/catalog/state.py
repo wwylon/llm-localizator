@@ -164,6 +164,34 @@ def is_verified(entry: dict | None) -> bool:
     return isinstance(verified_at, str) and bool(verified_at.strip())
 
 
+AGENT_SELF_STAMP = "self_verified_by"
+
+
+def awaiting_approval(entry: dict | None) -> bool:
+    """Whether a person still has to approve this translation (ADR-164).
+
+    An agent save or ``adopt`` stamps ``verified_by`` with the agent's own name
+    (ADR-19) and records it in ``self_verified_by``. That stamp is the agent vouching
+    for itself, so it does not count: the entry waits until someone else verifies it
+    (``verify`` writes the reviewer's name, which differs). Entries from before
+    ``self_verified_by`` existed fall back to the default agent stamp and the model id.
+    """
+    if not entry:
+        return False
+    status = str(entry.get("status") or "")
+    if status in ("missing", "stale", "human", ""):
+        return False
+    if not is_verified(entry):
+        return True
+    if status != "agent":
+        return False
+    who = entry.get("verified_by")
+    self_stamp = entry.get(AGENT_SELF_STAMP)
+    if self_stamp is not None:
+        return who == self_stamp
+    return who in ("cursor-agent", entry.get("model"))
+
+
 def is_locked(entry: dict | None) -> bool:
     """Optional do-not-translate flag. Unknown to older readers, never a status."""
     return bool(entry) and entry.get("locked") is True
@@ -253,6 +281,10 @@ def matches_status_filter(
         return verified
     if only == "unverified":
         return (not verified) and status not in ("missing", "stale")
+    if only == "needs_review":
+        # Written by a model or an agent and not yet approved by a person. Callers pass
+        # ``verified`` from :func:`awaiting_approval` (an agent's self-stamp is not approval).
+        return (not verified) and status in ("machine", "agent", "imported")
     if only == "provider_local":
         return provider in PROVIDER_LOCAL
     if only == "provider_cloud":

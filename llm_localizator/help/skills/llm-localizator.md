@@ -19,7 +19,8 @@ Get a yes, every time, before you:
 - run `engine apply`, `approach --set`, or `hardcoded-hunt --serve` (starts the app).
 
 These are safe without asking: reading files, `guide`, `status`, `validate`, `check-keys`,
-`agent-hardcoded`, `agent-backlog`, `review-risk`, `estimate-cost`, `explain-scan`.
+`agent-hardcoded` (including `--changed-only` / `--paths`), `agent-backlog`, `review-risk`,
+`estimate-cost`, `explain-scan`, `demo` (bundled fixture smoke or `demo --web`).
 
 ## Never
 

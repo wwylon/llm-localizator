@@ -66,12 +66,18 @@ def test_every_page_and_support_file_is_written(built) -> None:
 
 
 def test_no_loopback_targets(built) -> None:
+    """Static export must not link or fetch loopback hosts (prose may say 'localhost')."""
     out, _site = built
+    urlish = re.compile(
+        r"""(?:href|src|content|action)\s*=\s*["'][^"']*(?:127\.0\.0\.1|localhost)""",
+        re.I,
+    )
+    bare_ip = re.compile(r"https?://127\.0\.0\.1")
     for path in out.rglob("*"):
         if path.is_file() and path.suffix in {".html", ".css", ".xml", ".txt"}:
             text = path.read_text(encoding="utf-8")
-            assert "127.0.0.1" not in text, path
-            assert "localhost" not in text, path
+            assert not urlish.search(text), path
+            assert not bare_ip.search(text), path
             assert "/static/" not in text, path
             assert "fonts.googleapis" not in text, path
 

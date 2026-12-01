@@ -35,6 +35,45 @@ def _key_list(value) -> list[str] | None:
     return parse_csv_list(value)
 
 
+def _truthy(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value in (None, ""):
+        return False
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _path_list(value) -> list[str]:
+    """Paths from a form string, list, or comma/whitespace-separated value."""
+    if value in (None, ""):
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(p).strip() for p in value if str(p).strip()]
+    text = str(value).replace(",", " ")
+    return [part for part in text.split() if part]
+
+
+def _git_scope_from_body(cfg: ProjectConfig, body: dict) -> list[str] | None:
+    """Resolve ``changed_only`` / ``since`` / ``paths`` for web Ops (CLI parity).
+
+    Returns relative posix paths, or ``None`` for a full-tree run. Raises
+    ``ValueError`` when ``changed_only`` finds nothing (same message as the CLI).
+    """
+    from ..cli.changed_only import resolve_path_scope
+
+    changed_only = _truthy(body.get("changed_only"))
+    since = (str(body["since"]).strip() or None) if body.get("since") not in (None, "") else None
+    paths = _path_list(body.get("paths"))
+    if not changed_only and not since and not paths:
+        return None
+    return resolve_path_scope(
+        cfg.root,
+        changed_only=changed_only,
+        since=since,
+        paths=paths,
+    )
+
+
 def _float_or(value, default: float) -> float:
     try:
         return float(value) if value not in (None, "") else default

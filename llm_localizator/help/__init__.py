@@ -31,7 +31,18 @@ def guide_path(name: str) -> Path:
     return HELP_DIR / f"{name}.md"
 
 
-def guide_text(name: str) -> str:
+#: Translations of the people's guide for the web Help panel: ``help/i18n/human.<lang>.md``.
+#: The English file stays the source (CLI, MCP, generated blocks); a missing translation
+#: falls back to it.
+I18N_DIR = HELP_DIR / "i18n"
+
+
+def guide_text(name: str, lang: str | None = None) -> str:
+    if lang and lang != "en" and name == "human":
+        code = lang.split("-")[0].lower()
+        translated = I18N_DIR / f"{name}.{code}.md"
+        if code.isalpha() and translated.is_file():
+            return translated.read_text(encoding="utf-8")
     return guide_path(name).read_text(encoding="utf-8")
 
 

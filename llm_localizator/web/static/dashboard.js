@@ -315,6 +315,7 @@
       applyStats(project, currentLite, stats || {});
       loadExtras(project);
       loadWorkflowSummary(project);
+      if (!document.getElementById("dash-activity")) return null;
       return apiGet("/api/progress", { project: project || "" }).then(function (progress) {
         if (gen !== loadGen || !progress) return;
         if (progress.error && progress.ok === false) {
@@ -774,46 +775,21 @@
       uiT("dash_bt_score", "back-translation score"), {
       valueId: "dash-count-quality",
     }));
-    var guideHost = el("div");
-    guideHost.id = "dash-guide";
-    body.replaceChildren(guideHost, counts);
+    body.replaceChildren(counts);
 
-    var grid = el("div", "dash-grid");
-    var left = el("div", "dash-col");
-    var coverageHead = el("div", "dash-section-row");
-    coverageHead.appendChild(el("div", "dash-section-label", uiT("dash_coverage_by_locale", "Coverage by locale")));
-    if (window.LLMHelp) coverageHead.appendChild(window.LLMHelp.helpBtn("dashboard:general"));
-    left.appendChild(coverageHead);
-    var panel = el("div", "locale-panel");
-    panel.id = "dash-locales";
-    panel.appendChild(el("p", "empty-state", uiT("dash_loading_coverage", "Loading coverage…")));
-    left.appendChild(panel);
-    grid.appendChild(left);
-
-    var right = el("div", "dash-col dash-col-side");
-    var actions = el("div");
-    actions.id = "dash-actions";
-    right.appendChild(actions);
-    var activity = el("div");
-    activity.id = "dash-activity";
-    right.appendChild(activity);
-    var quality = el("div");
-    quality.id = "dash-quality";
-    right.appendChild(quality);
-    actions.replaceChildren(quickActions("", {}, {}));
-    activity.replaceChildren(sectionMessage(
-      uiT("dash_recent_activity", "Recent activity"),
-      uiT("dash_loading_activity", "Loading activity…")));
-    quality.replaceChildren(sectionMessage(
-      uiT("dash_quality_dist", "Quality distribution"),
-      uiT("dash_loading_quality", "Loading quality…")));
-    ["dash-budget", "dash-trend", "dash-screens", "dash-scan", "dash-source-review"].forEach(function (id) {
-      var host = el("div");
+    // Home (ADR-165): the language bars and the guide checklist are home.js cards, recent
+    // activity, quality, budget and trend live on Reports. What stays is what needs a look.
+    var attention = el("div", "dash-attention");
+    attention.appendChild(el("h2", "dash-attention-title", uiT("home_attention", "Needs attention")));
+    var grid = el("div", "dash-attention-grid");
+    ["dash-scan", "dash-source-review"].forEach(function (id) {
+      var host = el("div", "home-card");
       host.id = id;
-      right.appendChild(host);
+      host.hidden = true;
+      grid.appendChild(host);
     });
-    grid.appendChild(right);
-    body.appendChild(grid);
+    attention.appendChild(grid);
+    body.appendChild(attention);
   }
 
   function applyLite(project, lite) {
@@ -1149,14 +1125,21 @@
     function fill(id, promise, build) {
       promise.then(function (result) {
         var host = document.getElementById(id);
-        if (host && result) host.replaceChildren(build(result));
+        if (host && result) {
+          host.replaceChildren(build(result));
+          host.hidden = !host.textContent.trim();
+        }
       }).catch(function () {});
     }
     var getJson = function (url) {
       return fetch(url, { headers: headers() }).then(function (r) { return r.ok ? r.json() : null; });
     };
-    fill("dash-trend", getJson("/api/metrics?" + query + "&since=90d"), trendSection);
-    fill("dash-screens", getJson("/api/status?group_by=screen&" + query), screensSection);
+    if (document.getElementById("dash-trend")) {
+      fill("dash-trend", getJson("/api/metrics?" + query + "&since=90d"), trendSection);
+    }
+    if (document.getElementById("dash-screens")) {
+      fill("dash-screens", getJson("/api/status?group_by=screen&" + query), screensSection);
+    }
     fill("dash-scan", getJson("/api/scan/status?" + query), scanSection);
     // The heaviest panel is a POST op; start it after the cheap GETs have painted.
     window.setTimeout(function () {

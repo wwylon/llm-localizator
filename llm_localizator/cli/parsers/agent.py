@@ -119,6 +119,18 @@ def _add_agent_backlog(sub: argparse._SubParsersAction) -> None:
             "--status", action="store_true",
             help="Print scan-cache / en-XX readiness JSON (no rescan); includes next[] hints",
         )
+        parser.add_argument(
+            "--changed-only", action="store_true",
+            help="Scan only files changed in git (working tree + staged; optional --since)",
+        )
+        parser.add_argument(
+            "--since", default=None, metavar="REF",
+            help="With --changed-only, also include files changed since this git ref",
+        )
+        parser.add_argument(
+            "--paths", nargs="+", default=None, metavar="FILE",
+            help="Scan only these source files (paths relative to the project root)",
+        )
 
     ah = sub.add_parser(
         "agent-hardcoded",
@@ -458,3 +470,30 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
                     choices=["local", "cloud", "agent", "human", "hybrid"],
                     help="Record this approach in .llm-localize.toml")
     ap.add_argument("--json", action="store_true", help="Print the options as JSON")
+
+
+def _add_demo(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: demo."""
+    from .common import DEFAULT_WEB_PORT
+
+    d = sub.add_parser(
+        "demo",
+        help="Run the bundled demo-app smoke checks, or open its review UI",
+        description=(
+            "Uses examples/demo-app when present (git checkout), otherwise the "
+            "fixture shipped inside the package. Default: status + agent-hardcoded "
+            "+ validate. Pass --web to open the local review UI instead."
+        ),
+    )
+    d.add_argument(
+        "--web", action="store_true",
+        help="Open llm-localizator web on the demo project (instead of the smoke checks)",
+    )
+    d.add_argument("--port", type=int, default=DEFAULT_WEB_PORT,
+                   help=f"Web port for --web (default: {DEFAULT_WEB_PORT})")
+    d.add_argument("--no-browser", action="store_true",
+                   help="With --web, do not open a browser")
+    d.add_argument(
+        "--root", default=None, metavar="DIR",
+        help="Demo project directory (default: auto-detect examples/demo-app or package fixture)",
+    )

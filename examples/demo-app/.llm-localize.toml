@@ -1,0 +1,17 @@
+[project]
+name = "demo-app"
+source_locale = "en"
+
+[catalog]
+format = "json-flat"
+path = "messages/{locale}.json"
+
+[locales]
+targets = ["pl"]
+
+[scan]
+adapter = "next-intl"
+src_dirs = ["src"]
+
+[translate]
+approach = "hybrid"

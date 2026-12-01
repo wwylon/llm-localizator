@@ -84,6 +84,17 @@ def actor_from_request(
     an unauthenticated caller is treated as Admin so existing hermetic
     HTTP suites keep working.
     """
+    if not getattr(cfg, "web_accounts", False):
+        # Accounts off (ADR-166): single-user. Our own page (shell token) or the startup token is Admin;
+        # sessions and users.json are ignored.
+        if startup_token and provided_startup and (
+            secrets_equal(startup_token, provided_startup)
+            or (shell_token and secrets_equal(shell_token, provided_startup))
+        ):
+            return Actor(kind="token_admin", role=ROLE_ADMIN, via_token=True)
+        if not startup_token:
+            return Actor(kind="token_admin", role=ROLE_ADMIN, via_token=False)
+        return Actor(kind="anonymous")
     store = accounts_for(cfg)
     user = store.user_for_session(session_token)
     if user is not None:

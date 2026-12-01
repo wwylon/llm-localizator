@@ -24,7 +24,7 @@ def built(request, tmp_path_factory):
 
 def test_landing_title(built) -> None:
     _out, _site, pages = built
-    assert "<title>llm-localizator — find hardcoded strings &amp; localize with AI</title>" in pages["landing"]
+    assert "<title>llm-localizator — self-hosted localization studio</title>" in pages["landing"]
 
 
 def test_required_meta_tags(built) -> None:
@@ -72,3 +72,29 @@ def test_in_app_head_has_no_public_seo_tags() -> None:
     html = render_landing()
     assert 'rel="canonical"' not in html
     assert "application/ld+json" not in html
+
+
+def test_sitemap_has_lastmod_and_topic_pages(built) -> None:
+    out, site, pages = built
+    sm = (out / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<lastmod>" in sm
+    for rid in ("vs-lokalise", "hardcoded-strings", "for-coding-agents"):
+        assert rid in PAGE_DIRS
+        assert rid in pages
+        assert f'id="{rid}"' in pages[rid] or f'data-page="{rid}"' in pages[rid]
+        loc = site.absolute(PAGE_DIRS[rid])
+        assert f"<loc>{loc}</loc>" in sm
+        assert re.search(
+            rf"<loc>{re.escape(loc)}</loc>\s*<lastmod>\d{{4}}-\d{{2}}-\d{{2}}</lastmod>",
+            sm,
+        ), rid
+
+
+def test_topic_pages_have_unique_descriptions(built) -> None:
+    _out, _site, pages = built
+    descs = []
+    for rid in ("landing", "vs-lokalise", "hardcoded-strings", "for-coding-agents"):
+        m = re.search(r'<meta name="description" content="([^"]+)">', pages[rid])
+        assert m, rid
+        descs.append(m.group(1))
+    assert len(descs) == len(set(descs))

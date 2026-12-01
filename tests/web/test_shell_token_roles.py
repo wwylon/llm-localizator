@@ -1,4 +1,5 @@
-"""The browser's shell token proves same-origin; it is Admin only while no accounts exist (M0, audit ops #1)."""
+"""The browser's shell token proves same-origin; with [web] accounts on it is Admin only while no accounts exist
+(M0, audit ops #1; ADR-166 for accounts off)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ SHELL = "shell-token-from-bootstrap"
 def _actor(tmp_path, provided, monkeypatch):
     monkeypatch.setattr(auth, "accounts_for", lambda cfg: AccountStore(tmp_path))
     return auth.actor_from_request(
-        SimpleNamespace(), session_token=None, startup_token=STARTUP, provided_startup=provided, shell_token=SHELL,
+        SimpleNamespace(web_accounts=True), session_token=None, startup_token=STARTUP, provided_startup=provided, shell_token=SHELL,
     )
 
 

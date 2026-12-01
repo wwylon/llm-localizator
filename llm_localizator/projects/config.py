@@ -328,6 +328,9 @@ class ProjectConfig:
     docs_url: str = ""
     # Opt-in Server-Timing / ``_timing`` on API responses (review UI profiler).
     web_profile: bool = False
+    # ``[web] accounts``: user accounts, login and roles (ADR-166). Off = single-user: no login
+    # page, the local browser is Admin, and any users.json is ignored until this is turned on.
+    web_accounts: bool = False
     # Where `llm-localizator runtime install` puts the shipped i18n.js, relative to the
     # project root (a directory or a .js path). Empty = runtime not managed (ADR-118).
     web_runtime_path: str = ""
@@ -348,6 +351,9 @@ class ProjectConfig:
     review_escalate_after_days: int = 0
     # Share (0-100) of ``review``-tier keys that get a review ticket; the rest are spot-check free.
     review_sample_percent: int = 100
+    # ADR-164: statuses ("agent", "machine", "imported") whose unapproved strings fail
+    # ``validate`` (V52), so CI blocks a merge until a person approves them. Empty = off.
+    review_require_approval_for: tuple[str, ...] = ()
     # ADR-55: how an accepted scan result reaches the catalogue: manual | request | auto.
     apply_mode: str = "manual"
     # Who may change source code: never | patch (report only) | agent-branch (branch-ready task).

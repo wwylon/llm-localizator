@@ -104,7 +104,18 @@ from .types import (
     resolve_namespaces,
 )
 from .validate import op_validate
-from .dispatch_util import Reporter, _float_or, _int_or, _key_list, _ns_pair, _num_or, _op_catalog
+from .dispatch_util import (
+    Reporter,
+    _float_or,
+    _git_scope_from_body,
+    _int_or,
+    _key_list,
+    _ns_pair,
+    _num_or,
+    _op_catalog,
+    _path_list,
+    _truthy,
+)
 
 from .command_descriptor import streamable_ops
 
@@ -120,6 +131,8 @@ def _cmd_acknowledge_flush(cfg: ProjectConfig, body: dict, report: Reporter | No
 
 
 def _cmd_validate(cfg: ProjectConfig, body: dict, report: Reporter | None, *, catalog=None) -> dict:
+    from pathlib import Path
+
     namespace, namespaces = _ns_pair(body)
     semantic = bool(body.get("semantic"))
     check_length = bool(body.get("check_length"))
@@ -132,6 +145,22 @@ def _cmd_validate(cfg: ProjectConfig, body: dict, report: Reporter | None, *, ca
             findings_limit = int(findings_limit)
         except (TypeError, ValueError):
             findings_limit = None
+    diff_scope = _path_list(body.get("diff_scope")) or None
+    if _truthy(body.get("changed_only")) or body.get("since") not in (None, ""):
+        try:
+            scoped = _git_scope_from_body(cfg, body)
+        except ValueError as exc:
+            return {
+                "ok": False, "exit_code": 2, "command": "validate",
+                "summary": str(exc), "lines": [], "data": {},
+            }
+        merged = list(diff_scope or [])
+        if scoped:
+            merged.extend(str((cfg.root / rel).resolve()) for rel in scoped)
+        diff_scope = merged or None
+    elif diff_scope:
+        diff_scope = [str(Path(p) if Path(p).is_absolute() else (cfg.root / p).resolve())
+                      for p in diff_scope]
     req = ValidateRequest(
         locales=body.get("locales"),
         namespace=namespace,
@@ -147,7 +176,7 @@ def _cmd_validate(cfg: ProjectConfig, body: dict, report: Reporter | None, *, ca
         semantic=semantic,
         write_flags=bool(body.get("write_flags")),
         flag_checks=body.get("flag_checks", "V13"),
-        diff_scope=body.get("diff_scope"),
+        diff_scope=diff_scope,
         unused=bool(body.get("unused")),
         detail=str(detail),
         findings_limit=findings_limit,
@@ -774,6 +803,13 @@ def _cmd_agent_hardcoded(cfg: ProjectConfig, body: dict, report: Reporter | None
         data = scan_cache_status(cfg)
         return {"ok": True, "exit_code": 0, "command": "agent-hardcoded", "data": data,
                 "summary": "scan cache and QA marker readiness", "lines": []}
+    try:
+        paths = _git_scope_from_body(cfg, body)
+    except ValueError as exc:
+        return {
+            "ok": False, "exit_code": 2, "command": "agent-hardcoded",
+            "summary": str(exc), "lines": [], "data": {},
+        }
     return op_agent_hardcoded(cfg, AgentHardcodedRequest(
         adapter=body.get("adapter") or None,
         limit=limit_n,
@@ -789,6 +825,7 @@ def _cmd_agent_hardcoded(cfg: ProjectConfig, body: dict, report: Reporter | None
         budget_tokens=_int_or(body, "budget_tokens", 15000) or 15000,
         max_hits=_int_or(body, "max_hits", 150) or 150,
         out_dir=body.get("out_dir") or None,
+        paths=paths,
     )).to_dict()
 
 
@@ -952,6 +989,13 @@ def _cmd_rescore(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dic
 
 
 def _cmd_scan(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
+    try:
+        paths = _git_scope_from_body(cfg, body)
+    except ValueError as exc:
+        return {
+            "ok": False, "exit_code": 2, "command": "scan",
+            "summary": str(exc), "lines": [], "data": {},
+        }
     return op_scan(cfg, ScanRequest(
         adapter=body.get("adapter"),
         out_dir=body.get("out_dir"),
@@ -959,6 +1003,7 @@ def _cmd_scan(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
         strict=bool(body.get("strict")),
         lint_directives=bool(body.get("lint_directives")),
         surface=body.get("surface") or None,
+        paths=paths,
     )).to_dict()
 
 

@@ -21,6 +21,8 @@ import re
 _SAFE_LOCALE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 __all__ = [
+    "AGENT_NOTE_REASON",
+    "agent_notes",
     "open_review_queue",
     "ReviewTicket",
     "ReviewQueue",
@@ -340,3 +342,33 @@ class ReviewQueue:
 def open_review_queue(cfg) -> ReviewQueue:
     """The project's queue, with ``[ownership]`` applied to new tickets."""
     return ReviewQueue(cfg.review_root(), getattr(cfg, "ownership", None))
+
+
+# A reviewer's note to the coding agent is an ordinary ticket with this reason; the
+# web Home opens it and ``agent-backlog`` hands it back to the agent.
+AGENT_NOTE_REASON = "for-agent"
+
+
+def agent_notes(cfg, locales: list[str]) -> list[dict]:
+    """Open reviewer notes addressed to the agent, oldest first."""
+    queue = open_review_queue(cfg)
+    notes: list[dict] = []
+    for locale in locales:
+        for ticket in queue.open_tickets(locale):
+            if ticket.reason != AGENT_NOTE_REASON:
+                continue
+            body = "\n".join(
+                str(c.get("body") or "").strip() for c in ticket.comments if c.get("body")
+            ).strip()
+            notes.append({
+                "id": ticket.id,
+                "locale": locale,
+                "namespace": ticket.namespace,
+                "key": ticket.key,
+                "title": ticket.title or "",
+                "note": body,
+                "by": ticket.opened_by,
+                "created": ticket.created_at,
+            })
+    notes.sort(key=lambda n: n["created"] or "")
+    return notes

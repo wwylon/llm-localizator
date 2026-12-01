@@ -130,8 +130,30 @@ def _safe_body(name: str, tmp: Path) -> dict:
             "dry_run": True,
         },
         "workflow": {"route_only": True, "dry_run": True, "locales": ["pl"]},
+        # Real arguments instead of the bare dry-run default (each one is a read or a dry run).
+        "verify": {"profile": "quick", "locales": ["pl"], "fmt": "json", "dry_run": True},
+        "projects": {"action": "list", "fmt": "json"},
+        "places": {"action": "list", "fmt": "json"},
+        "apply-near": {"locale": "pl", "namespace": "app", "key": "a", "dry_run": True},
+        "explain-scan": {"target": "app.js:1"},
+        "patch": {"limit": 5, "fmt": "json", "out_dir": str(tmp / "patches")},
+        "apply": {"limit": 5, "dry_run": True},
+        "glossary-learn": {"locale": "pl"},
+        "cycle": {"locales": ["pl"], "review_limit": 5},
+        "normalize": {"locales": ["pl"], "fmt": "json"},
+        "report": {"fmt": "json", "locales": ["pl"], "review_limit": 5},
+        "review-risk": {"locale": "pl", "limit": 5, "fmt": "json"},
+        "engine": {"action": "list", "json": True},
+        "queue-engine": {"engine_id": "ollama-qwen", "dry_run": True},
     }
     return by_name.get(name, {"dry_run": True})
+
+
+#: Read-only commands that must succeed on the fixture, not just avoid crashing.
+_MUST_SUCCEED = (
+    "status", "validate", "guide", "projects", "places", "review-risk", "report", "normalize",
+    "engine", "glossary-learn", "estimate-cost", "term-report", "metrics", "doctor",
+)
 
 
 def _ops_universe() -> list[str]:
@@ -164,15 +186,22 @@ def test_dispatch_op_smoke(ops_project, command: str) -> None:
         assert err or out.get("summary"), f"{command}: failed without summary/error"
 
 
+@pytest.mark.parametrize("command", _MUST_SUCCEED)
+def test_read_only_ops_succeed(ops_project, command: str) -> None:
+    root, cfg = ops_project
+    out = dispatch_op(cfg, command, _safe_body(command, root), actor_role="Admin")
+    assert out.get("ok") is True, f"{command}: {out.get('error') or out.get('summary')}"
+
+
 def test_manifest_excludes_non_http_ops() -> None:
     manifest = build_commands_manifest(build_parser())["commands"]
     for name in ("mcp", "add-locale", "web", "watch", "check", "workflow"):
         assert name not in manifest
     assert _OPS_EXCLUDED == frozenset({"web", "mcp", "add-locale", "watch", "check", "workflow", "quality",
                                          "runtime", "check-keys", "approach", "localize-project",
-                                         "help", "skill", "set", "onboard",
+                                         "help", "skill", "set", "onboard", "demo",
                                          "context-propose", "context-note", "server-copy",
-                                         "import-review"})
+                                         "import-review", "users"})
 
 
 def test_manifest_covers_cli_except_excluded() -> None:

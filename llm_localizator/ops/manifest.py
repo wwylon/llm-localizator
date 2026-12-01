@@ -37,24 +37,48 @@ def _action_fields(action: argparse.Action) -> dict[str, Any]:
     return field
 
 
-# One list. The operations page reads ``group``; it does not keep its own names.
+# One list. The operations page reads ``group``; it does not keep its own names. Groups follow
+# what the user wants to do (ADR-165, layout part 3), in this order on the page.
 _GROUPS = {
-    "Analysis": (
-        "validate", "status", "scan", "discover", "estimate-cost",
-        "agent-backlog", "agent-hardcoded", "scan-decide", "patch", "apply",
-        "ingest-visual", "adopt", "sync",
-        "term-report", "release-diff",
+    "Check": ("validate", "status", "cycle", "review-risk", "doctor", "verify"),
+    "Find strings": ("scan", "agent-hardcoded", "hardcoded-hunt", "discover", "places", "ingest-visual"),
+    "Translate": ("translate", "improve", "review", "rescore", "documents", "sync", "pseudo"),
+    "Agent": ("agent-backlog", "adopt", "patch", "apply"),
+    "Import and export": (
+        "export", "import", "tm-import", "tm-export", "concordance", "release-freeze",
+        "release-diff", "migrate-state",
     ),
-    "LLM Pipeline": ("translate", "improve", "review", "rescore", "documents", "bakeoff"),
-    "Data": ("export", "import", "migrate-state", "release-freeze"),
-    "Maintenance": ("guide", "doctor", "init"),
+    "Glossary and terms": ("glossary-propose", "glossary-learn", "term-report", "impact", "normalize"),
+    "Reports": ("report", "metrics", "analytics", "estimate-cost", "org"),
+    "Project": (
+        "guide", "init", "projects", "rename-placeholder", "hard-keys", "source-diff",
+        "source-review-queue", "open-pr", "acknowledge-flush", "bakeoff",
+    ),
 }
 _GROUP_OF = {name: group for group, names in _GROUPS.items() for name in names}
 _GROUP_NAMES = list(_GROUPS.keys()) + ["Other"]
-# Queue + inline LLM ops (run-* live in Other but still need a model).
-_REQUIRES_LLM = frozenset(_GROUPS["LLM Pipeline"]) | frozenset(
-    f"run-{name}" for name in _GROUPS["LLM Pipeline"]
-)
+_LLM_OPS = ("translate", "improve", "review", "rescore", "documents", "bakeoff")
+# Queue + inline LLM ops (run-* still need a model).
+_REQUIRES_LLM = frozenset(_LLM_OPS) | frozenset(f"run-{name}" for name in _LLM_OPS)
+
+# Commands with a page of their own: Operations links there instead of listing a form.
+HAS_PAGE = {
+    "glossary-export": "/app/glossary",
+    "glossary-import": "/app/glossary",
+    "scan-decide": "/app/hardcoded",
+    "explain-scan": "/app/hardcoded",
+    "engine": "/app/settings#llm",
+    "queue-engine": "/app/queue",
+    "find-replace": "/app/editor",
+    "apply-near": "/app/editor",
+    "bulk-clear": "/app/editor",
+    "draft": "/app/editor",
+    "suggest": "/app/editor",
+    "flag-source": "/app/editor",
+    "screenshot-link": "/app/editor",
+    "discuss": "/app/review",
+    "task": "/app/review",
+}
 
 # ``--submit`` is not a CLI flag. These dispatch bodies read ``body["submit"]``.
 _SUBMIT = submit_ops()
@@ -79,9 +103,9 @@ def _help_by_name(sub_action: argparse._SubParsersAction) -> dict[str, str]:
 # CLI / HTTP ops that are not driven from the Operations carousel.
 _OPS_EXCLUDED = frozenset({"web", "mcp", "add-locale", "watch", "check", "workflow", "quality",
                            "runtime", "check-keys", "approach", "localize-project",
-                           "help", "skill", "set", "onboard",
+                           "help", "skill", "set", "onboard", "demo",
                            "context-propose", "context-note", "server-copy",
-                           "import-review"})  # CLI-only: ADR-118, ADR-123 (amended by ADR-160)
+                           "import-review", "users"})  # CLI-only: ADR-118, ADR-123 (amended by ADR-160), ADR-166
 
 
 def build_commands_manifest(parser: argparse.ArgumentParser) -> dict:
@@ -127,6 +151,11 @@ def build_commands_manifest(parser: argparse.ArgumentParser) -> dict:
             entry["kind"] = "file-export"
         elif name == "import":
             entry["kind"] = "file-import"
+        if name in HAS_PAGE:
+            entry["page"] = HAS_PAGE[name]
+        if name.startswith("run-"):
+            # Folded into its parent on the page ("Run here, not in the queue").
+            entry["run_alias_of"] = name[len("run-"):]
         commands[name] = entry
     return {
         "commands": commands,

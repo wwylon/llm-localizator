@@ -45,12 +45,47 @@ _SIDE_SUFFIXES = (".strings", ".xcstrings")
 _SIDE_SKIP = frozenset({".git", "node_modules", "Pods", "build", "DerivedData", ".build", "Carthage", ".venv", "dist"})
 
 
-def _collect_side_sigs(root: Path) -> dict[str, str]:
-    """Relative path → ``mtime|size`` for side files that affect scan results."""
+def _side_roots(cfg: ProjectConfig) -> list[str] | None:
+    """Folders to look in for side files: the configured scan folders, or None for the whole tree."""
+    dirs = [str(d) for d in (getattr(cfg, "scan_src_dirs", None) or []) if str(d).strip()]
+    return dirs or None
+
+
+def _collect_side_sigs(root: Path, src_dirs: list[str] | None = None) -> dict[str, str]:
+    """Relative path → ``mtime|size`` for side files that affect scan results.
+
+    With *src_dirs* (``[scan] src_dirs``) only those folders and the files directly in *root*
+    (go.mod, package.json) are read. Walking the whole tree took 19 s on a repo whose
+    ``experiments/`` holds 23k folders of benchmark corpora that are never scanned.
+    """
     import os
 
     out: dict[str, str] = {}
-    for dirpath, dirnames, filenames in os.walk(root):
+    walk_roots = [root]
+    if src_dirs:
+        walk_roots = [root / d for d in src_dirs if (root / d).is_dir()]
+        try:
+            top = list(os.scandir(root))
+        except OSError:
+            top = []
+        for entry in top:
+            name = entry.name
+            if entry.is_file() and (name in _SIDE_NAMES or name.endswith(_SIDE_SUFFIXES)):
+                try:
+                    stat = entry.stat()
+                except OSError:
+                    continue
+                out[name] = f"{stat.st_mtime_ns}|{stat.st_size}"
+    for walk_root in walk_roots:
+        out.update(_walk_side_sigs(root, walk_root))
+    return out
+
+
+def _walk_side_sigs(root: Path, start: Path) -> dict[str, str]:
+    import os
+
+    out: dict[str, str] = {}
+    for dirpath, dirnames, filenames in os.walk(start):
         dirnames[:] = sorted(d for d in dirnames if d not in _SIDE_SKIP and not d.startswith(".llm"))
         for name in sorted(filenames):
             if name in _SIDE_NAMES or name.endswith(_SIDE_SUFFIXES):
@@ -70,8 +105,8 @@ def _digest_sigs(sigs: dict[str, str]) -> str:
     return digest.hexdigest()
 
 
-def _side_files_digest(root: Path) -> str:
-    return _digest_sigs(_collect_side_sigs(root))
+def _side_files_digest(root: Path, src_dirs: list[str] | None = None) -> str:
+    return _digest_sigs(_collect_side_sigs(root, src_dirs))
 
 
 def _settings_key(cfg: ProjectConfig, adapter: str, side: str | None = None) -> str:
@@ -80,7 +115,7 @@ def _settings_key(cfg: ProjectConfig, adapter: str, side: str | None = None) -> 
     *side* is a ``_side_files_digest`` the caller already has (M4: one run walked the tree for it twice).
     """
     return hashlib.sha1(json.dumps(
-        [_SCAN_VERSION, *scan_settings(cfg, adapter), side if side is not None else _side_files_digest(Path(cfg.root))],
+        [_SCAN_VERSION, *scan_settings(cfg, adapter), side if side is not None else _side_files_digest(Path(cfg.root), _side_roots(cfg))],
         default=str,
     ).encode("utf-8")).hexdigest()
 
@@ -119,21 +154,34 @@ def _scan_one(scanner, path: Path, result: ScanResult, store: dict | None, live:
 
 def _scan_files(
     scanner, limit: int | None, store: dict | None = None,
+    only: frozenset[str] | None = None,
 ) -> tuple[ScanResult, list[Path]]:
     from ..scan.usage_calls import EXTRA_ROUTED
 
     token = EXTRA_ROUTED.set(frozenset(getattr(scanner, "t_functions", ()) or ()))   # [scan] t_functions (M2)
     try:
-        return _scan_files_routed(scanner, limit, store)
+        return _scan_files_routed(scanner, limit, store, only=only)
     finally:
         EXTRA_ROUTED.reset(token)
 
 
+def _path_in_only(path: Path, root: Path, only: frozenset[str] | None) -> bool:
+    if only is None:
+        return True
+    try:
+        rel = path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        rel = path.as_posix().replace("\\", "/")
+    return rel in only
+
+
 def _scan_files_routed(
     scanner, limit: int | None, store: dict | None = None,
+    only: frozenset[str] | None = None,
 ) -> tuple[ScanResult, list[Path]]:
     result = ScanResult()
-    files = list(scanner.iter_files())
+    root = Path(scanner.root)
+    files = [p for p in scanner.iter_files() if _path_in_only(p, root, only)]
     if limit is not None and limit >= 0:
         files = files[:limit]
     seen: set[Path] = set()
@@ -147,14 +195,15 @@ def _scan_files_routed(
         from ..scan.literals import _literal_paths, scan_literal_file
 
         for path in _literal_paths(scanner):
-            if path in seen:
+            if path in seen or not _path_in_only(path, root, only):
                 continue
             if remaining is not None:
                 if remaining == 0:
                     break
                 remaining -= 1
             _scan_one(scanner, path, result, store, live, partial(scan_literal_file, scanner))
-    if store is not None and (limit is None or limit < 0):
+    # Scoped runs must not prune cache entries for files they never looked at.
+    if store is not None and only is None and (limit is None or limit < 0):
         # Deleted files drop out of the cache. A ``--limit`` run saw only some files, so it prunes nothing (M4: it used
         # to drop every file past the limit, and the next full scan read them all again).
         for stale in set(store) - live.keys():
@@ -183,7 +232,7 @@ def _fingerprint_with_meta(
     scanner.reset_tree()  # fresh walk; _scan_files then reuses it
     root = Path(cfg.root)
     if side_sigs is None:
-        side_sigs = _collect_side_sigs(root)
+        side_sigs = _collect_side_sigs(root, _side_roots(cfg))
     side_dig = side if side is not None else _digest_sigs(side_sigs)
     digest = hashlib.sha1()
     digest.update(json.dumps(
@@ -901,8 +950,10 @@ def op_agent_hardcoded(
     file_store: dict = {}
     files: list[Path] = []
     cache_meta: dict | None = None
-    if not req.llm:
-        side_sigs = _collect_side_sigs(Path(cfg.root))
+    only = frozenset(req.paths) if req.paths else None
+    # Path-scoped runs always rescan those files; a full fingerprint hit would hide them.
+    if not req.llm and only is None:
+        side_sigs = _collect_side_sigs(Path(cfg.root), _side_roots(cfg))
         side = _digest_sigs(side_sigs)
         cache_key, cache_meta = _fingerprint_with_meta(
             cfg, scanner, adapter, req.limit, side, side_sigs=side_sigs,
@@ -924,9 +975,18 @@ def op_agent_hardcoded(
                 file_store=stored.get("files") if isinstance(stored.get("files"), dict) else file_store,
                 meta=cache_meta,
             )
+    elif not req.llm and only is not None:
+        # Reuse per-file hit cache when present, but never take a full-tree fingerprint hit.
+        stored = None if req.refresh else _load_cache(cfg)
+        if stored and isinstance(stored.get("files"), dict):
+            file_store = dict(stored["files"])
+            settings = str(stored.get("settings") or "")
+            cache_key = str(stored.get("key") or "") or None
     if result is None:
-        result, files = _scan_files(scanner, req.limit, file_store if cache_key else None)
-        if cache_key is not None:
+        result, files = _scan_files(
+            scanner, req.limit, file_store if (cache_key or only) else None, only=only,
+        )
+        if cache_key is not None and only is None:
             _save_cache(
                 cfg, cache_key, result, req.limit, settings=settings, file_store=file_store,
                 meta=cache_meta,

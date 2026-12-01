@@ -50,6 +50,8 @@ POST_POLICY: dict[str, str] = {
     "/api/flag": "edit",
     "/api/verify": "edit",
     "/api/revert": "edit",
+    "/api/agent-batches/reject": "edit",
+    "/api/projects/add": "admin",
     "/api/validate-key": "edit",
     "/api/context": "edit",
     "/api/screenshot-upload": "edit",

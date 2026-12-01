@@ -32,6 +32,19 @@ def _diff_scope(values: list[str] | None) -> list[str] | None:
 def run(args: argparse.Namespace) -> int:
     cfg = resolve(args.project, args.config)
     diff_scope = _diff_scope(args.diff_scope)
+    if getattr(args, "changed_only", False) or getattr(args, "since", None):
+        from ..ops.git_scope import git_changed_paths
+
+        changed = git_changed_paths(cfg.root, since=getattr(args, "since", None))
+        if not changed and getattr(args, "changed_only", False):
+            print(
+                "no changed source files in git "
+                "(working tree clean, or not a git repository)"
+            )
+            return 2
+        merged = list(diff_scope or [])
+        merged.extend(str((cfg.root / rel).resolve()) for rel in changed)
+        diff_scope = merged or None
     result = op_validate(cfg, ValidateRequest(
         locales=args.locales,
         namespace=args.namespace,

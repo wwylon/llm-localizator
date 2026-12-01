@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..catalog import FlagStore, catalog_for
-from ..pipeline.validate import SEVERITY_ERROR, run_validation
+from ..pipeline.validate import SEVERITY_ERROR, Finding, run_validation
 from ..projects import ProjectConfig
 from .types import OpResult, ValidateRequest
 
@@ -45,6 +45,40 @@ def write_flags(cfg, report, checks: set[str]) -> int:
         return FlagStore(cfg.flags_path).append_findings(report.findings, checks)
 
 
+def unapproved_findings(cfg: ProjectConfig, catalog, locales: list[str], namespaces=None) -> list:
+    """V52 (ADR-164): strings with a gated status that no person has approved yet.
+
+    The catalogue already holds these values (an agent writes in place), so the gate
+    is CI: ``validate`` fails until each one is approved in the review UI (or
+    ``verify``). Values a person wrote or approved never match.
+    """
+    from ..catalog.state import StateStore, awaiting_approval, state_key
+
+    gated = set(cfg.review_require_approval_for)
+    store = StateStore(cfg.state_root())
+    ns_list = namespaces or cfg.namespaces_for(catalog)
+    found: list = []
+    for locale in locales:
+        for ns in ns_list:
+            source = catalog.load(cfg.source_locale, ns)
+            target = catalog.load(locale, ns)
+            for key in source:
+                if target.get(key) in (None, ""):
+                    continue
+                entry = store.load(locale).get(state_key(ns, key))
+                if not awaiting_approval(entry):
+                    continue
+                status = str(entry.get("status") or "")
+                if status in gated:
+                    found.append(Finding(
+                        "V52", SEVERITY_ERROR, locale, ns, key,
+                        f"{status} translation not approved yet; approve it in the review UI "
+                        f"or run `llm-localizator verify`",
+                        catalog.path_for(locale, ns),
+                    ))
+    return found
+
+
 def op_validate(cfg: ProjectConfig, req: ValidateRequest, *, catalog=None) -> OpResult:
     if catalog is None:
         catalog = catalog_for(cfg)
@@ -81,6 +115,10 @@ def op_validate(cfg: ProjectConfig, req: ValidateRequest, *, catalog=None) -> Op
             from ..pipeline.validate import apply_severity_overrides
 
             report.findings = apply_severity_overrides(report.findings, cfg.severity_overrides)
+    if cfg.review_require_approval_for and not report.scope_error:
+        report.findings.extend(
+            unapproved_findings(cfg, catalog, req.locales or list(cfg.active_targets()), namespaces)
+        )
     if report.scope_error:
         lines = [f"ERROR  {report.scope_error}"]
         return OpResult(

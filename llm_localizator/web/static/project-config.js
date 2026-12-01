@@ -48,6 +48,9 @@
       { id: "scan", label: t("pc_tab_scan", "Hardcoded scan") },
     ];
     var state = { tab: "prompt", data: null, form: null, base: "", error: "", saving: false };
+    // Deep link from Home's checklist: /app/project-config#identity opens that tab.
+    var wanted = (location.hash || "").replace(/^#/, "");
+    if (TABS.some(function (t) { return t.id === wanted; })) state.tab = wanted;
     var loadToken = 0;
 
     var tabs = el("div", "tabs");

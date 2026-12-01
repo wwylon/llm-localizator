@@ -30,9 +30,24 @@
     return node;
   }
 
-  function applyAdminNav(isAdmin, canSeeTeam) {
+  // Sidebar sections carry data-roles ("Admin Supervisor"); hide the ones this role
+  // cannot use instead of showing a page that refuses it.
+  function applySectionRoles(role) {
+    document.querySelectorAll(".nav-link[data-roles]").forEach(function (link) {
+      var roles = (link.getAttribute("data-roles") || "").split(/\s+/).filter(Boolean);
+      link.hidden = !!role && roles.length > 0 && roles.indexOf(role) < 0;
+    });
+  }
+
+  function applyAdminNav(isAdmin, canSeeTeam, role) {
     window.__LLM_IS_ADMIN = !!isAdmin;
-    document.querySelectorAll(".nav-link[data-route]").forEach(function (link) {
+    applySectionRoles(role || "");
+    document.querySelectorAll(".page-tab[data-route]").forEach(function (tab) {
+      var route = tab.getAttribute("data-route");
+      if (ADMIN_ROUTES[route]) tab.hidden = !isAdmin;
+      else if (TEAM_ROUTES[route]) tab.hidden = !canSeeTeam;
+    });
+    document.querySelectorAll(".nav-link[data-route]:not([data-section])").forEach(function (link) {
       var route = link.getAttribute("data-route");
       if (ADMIN_ROUTES[route]) {
         link.hidden = !isAdmin;
@@ -77,10 +92,10 @@
         var canSeeTeam = !!(me && me.authenticated && (
           me.role === "Admin" || me.role === "Supervisor"
         ));
-        applyAdminNav(isAdmin, canSeeTeam);
+        applyAdminNav(isAdmin, canSeeTeam, me && me.authenticated ? me.role : "");
         if (!mount) return;
         if (!me || !me.authenticated) {
-          applyAdminNav(false, false);
+          applyAdminNav(false, false, "Translator");
           return;
         }
         mount.replaceChildren();
@@ -106,7 +121,7 @@
         window.__LLM_ME = null;
         window.__LLM_READY = true;
         window.dispatchEvent(new CustomEvent("llm-me"));
-        applyAdminNav(false, false);
+        applyAdminNav(false, false, "Translator");
       });
   }
 
@@ -173,6 +188,122 @@
     if (removeBtn) removeBtn.hidden = !(admin && live && live.options.length > 1 && live.value);
   }
   window.addEventListener("llm-me", syncRemove);
+
+  // "+ Add project" (Admin, ADR-167): folder path → preview → confirm → switch to it.
+  var addBtn = document.getElementById("project-add");
+  function syncAdd() {
+    var me = window.__LLM_ME;
+    if (addBtn) addBtn.hidden = !(me && me.authenticated && me.role === "Admin");
+  }
+  window.addEventListener("llm-me", syncAdd);
+  if (window.__LLM_READY) syncAdd();
+
+  function addProjectDialog() {
+    var old = document.getElementById("project-add-dialog");
+    if (old) old.remove();
+    var overlay = document.createElement("div");
+    overlay.id = "project-add-dialog";
+    overlay.className = "palette-overlay";
+    var box = document.createElement("form");
+    box.className = "palette proj-add";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", uiT("proj_add_title", "Add a project"));
+    function node(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    }
+    box.appendChild(node("h2", "proj-add-title", uiT("proj_add_title", "Add a project")));
+    box.appendChild(node("p", "proj-add-hint", uiT("proj_add_hint",
+      "The folder of an app on this computer. If it already has .llm-localize.toml it is added as it is; otherwise its message files are detected and the file is written.")));
+    var dirLabel = node("label", "proj-add-field");
+    dirLabel.appendChild(node("span", "", uiT("proj_add_dir", "Folder")));
+    var dir = node("input");
+    dir.type = "text";
+    dir.required = true;
+    dir.placeholder = "D:\\code\\my-app";
+    dirLabel.appendChild(dir);
+    box.appendChild(dirLabel);
+    var nameLabel = node("label", "proj-add-field");
+    nameLabel.appendChild(node("span", "", uiT("proj_add_name", "Name (optional)")));
+    var name = node("input");
+    name.type = "text";
+    nameLabel.appendChild(name);
+    box.appendChild(nameLabel);
+    var out = node("div", "proj-add-out");
+    out.setAttribute("role", "status");
+    box.appendChild(out);
+    var actions = node("div", "proj-add-actions");
+    var cancel = node("button", "btn", uiT("op_close", "Close"));
+    cancel.type = "button";
+    var go = node("button", "btn btn-primary", uiT("proj_add_check", "Check folder"));
+    go.type = "submit";
+    actions.appendChild(cancel);
+    actions.appendChild(go);
+    box.appendChild(actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    dir.focus();
+
+    var previewed = null;
+    function close() { overlay.remove(); }
+    cancel.addEventListener("click", close);
+    overlay.addEventListener("mousedown", function (e) { if (e.target === overlay) close(); });
+    overlay.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    [dir, name].forEach(function (input) {
+      input.addEventListener("input", function () {
+        previewed = null;
+        go.textContent = uiT("proj_add_check", "Check folder");
+      });
+    });
+
+    function showPreview(data) {
+      out.replaceChildren();
+      var dl = node("dl", "proj-add-preview");
+      function row(label, value) {
+        if (value == null || value === "") return;
+        dl.appendChild(node("dt", "", label));
+        dl.appendChild(node("dd", "", String(value)));
+      }
+      row(uiT("proj_add_dir", "Folder"), data.directory);
+      row(uiT("proj_add_name_short", "Name"), data.name);
+      row(uiT("proj_add_files", "Message files"), data.catalog_path);
+      row(uiT("proj_add_langs", "Languages"),
+        [data.source_locale].concat(data.targets || []).filter(Boolean).join(", "));
+      out.appendChild(dl);
+      out.appendChild(node("p", "proj-add-note", data.existing
+        ? uiT("proj_add_existing", "This folder already has .llm-localize.toml. It will be added as it is.")
+        : uiT("proj_add_new", "No .llm-localize.toml yet. One will be written with the settings above.")));
+    }
+
+    box.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var body = { directory: dir.value, name: name.value, confirm: !!previewed };
+      go.disabled = true;
+      LLMApi.apiPost("/api/projects/add", body).then(function (data) {
+        go.disabled = false;
+        if (!data || !data.ok) {
+          out.replaceChildren(node("p", "proj-add-error", (data && data.error) || "error"));
+          previewed = null;
+          go.textContent = uiT("proj_add_check", "Check folder");
+          return;
+        }
+        if (data.preview) {
+          previewed = data;
+          showPreview(data);
+          go.textContent = uiT("proj_add_confirm", "Add project");
+          return;
+        }
+        try { localStorage.setItem("llm_project", data.registered); } catch (err) { /* ignore */ }
+        window.location.reload();
+      }).catch(function (err) {
+        go.disabled = false;
+        out.replaceChildren(node("p", "proj-add-error", String(err && err.message || err)));
+      });
+    });
+  }
+  if (addBtn) addBtn.addEventListener("click", addProjectDialog);
   document.addEventListener("change", function (event) {
     if (event.target && event.target.id === "project-select") syncRemove();
   });
@@ -552,4 +683,26 @@ window.localePicker = function localePicker(catalog, taken, onAdd) {
   window.LLMShell = window.LLMShell || {};
   window.LLMShell.refreshReviewBadge = refresh;
   refresh();
+})();
+
+// Home badge: agent batches waiting for approval (ADR-164). Home paints its own.
+(function () {
+  var badge = document.getElementById("inbox-badge");
+  if (!badge || document.getElementById("agent-inbox")) return;
+  var tries = 0;
+  (function wait() {
+    var sel = document.getElementById("project-select");
+    if (!(sel && sel.value)) {
+      if (tries++ < 40) setTimeout(wait, 150);
+      return;
+    }
+    if (!(window.LLMApi && LLMApi.apiGet)) return;
+    LLMApi.apiGet("/api/agent-batches", { project: sel.value }).then(function (d) {
+      if (!d || !d.ok) return;
+      badge.hidden = !(d.pendingBatches > 0);
+      badge.textContent = d.pendingBatches > 0 ? String(d.pendingBatches) : "";
+      badge.title = (window.uiT || function (k, f) { return f; })(
+        "inbox_badge_title", "Agent batches waiting for review");
+    }).catch(function () {});
+  })();
 })();

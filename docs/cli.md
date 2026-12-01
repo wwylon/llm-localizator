@@ -24,6 +24,7 @@ error, `130` interrupted.
 | `cycle` | no | — | One pass: check keys, validate, status (`--translate` queues), review risk, hardcoded; one report; `--repair --follow` waits for the repair, revalidates those keys, retries once and lists the stuck ones |
 | `skill` | no | — | Install or check the agent guide as a Claude skill in the project |
 | `init` | no | — | Detect layout, write config, optionally generate blueprints |
+| `demo` | no | — | Smoke the bundled demo-app (or `--web` for its review UI) |
 | `validate` | no | `validate` | Every catalogue check (`--check-layout` → V28) |
 | `ingest-visual` | no | `ingest-visual` | Load consumer findings JSONL into `.llm-review` |
 | `scan` | no | — | Usage backrefs and hardcoded strings |
@@ -46,6 +47,7 @@ error, `130` interrupted.
 | `find-replace` | no | `find-replace` | Find and replace text in one locale's translations (lists unless `--confirm`) |
 | `apply-near` | no | `apply-near` | Copy one edited translation onto similar keys you pick (lists unless `--confirm`) |
 | `metrics` | no | `metrics` | Edit rate, cycle time and coverage trend from history |
+| `users` | no | — | Web accounts: `list`, `reset-password --user NAME` (ADR-166) |
 | `impact` | no | `impact` | Locales stale because the stored source hash changed |
 | `pseudo` | no | `pseudo` | Throwaway locale (`en-XA` accents+pad, or `en-XX` / `--style xxxx` marker Xs); no state |
 | `hardcoded-hunt` | no | `hardcoded-hunt` | Pseudo en-XX + crawl (dogfood presets or `[qa]`) + static refresh (Playwright outside package) |
@@ -129,6 +131,29 @@ to skip detection entirely — useful for new projects or non-standard layouts:
 llm-localizator init . --format json-flat --path "static/locales/{locale}.json" --name myproject
 ```
 
+## `demo`
+
+Smoke the bundled demo-app (`examples/demo-app` in a checkout, or the packaged
+`llm_localizator/demo_app` fixture): `status`, `agent-hardcoded`, and `validate`.
+The fixture intentionally contains one hardcoded string so the scanner report is
+non-empty. Pass `--web` to open the local review UI on that project instead
+(copies the packaged fixture to a temp dir so writes never touch site-packages).
+
+| Flag | Purpose |
+|------|---------|
+| `--web` | Open the review UI on the demo project (instead of the smoke checks) |
+| `--port N` | Web port for `--web` (default 8770) |
+| `--no-browser` | With `--web`, do not open a browser |
+| `--root DIR` | Explicit demo project directory |
+
+```bash
+llm-localizator demo
+llm-localizator demo --web
+llm-localizator demo --root path/to/examples/demo-app
+```
+
+See also [examples/demo-app/README.md](../examples/demo-app/README.md).
+
 ---
 
 ## `quality`
@@ -191,6 +216,8 @@ All checks in [validation-rules.md](validation-rules.md). No LLM.
 | `--semantic` | Enable semantic advisory family (V17/V21–V31) and V14. Refused on an unscoped full catalogue above **500** source keys — use `--namespace` instead. V30/V31 coherence is skipped per namespace above 500 keys. |
 | `--check-layout` | Enable V28 screenshot layout QA when context `screen`/`image` resolves |
 | `--diff-scope [FILE...]` | Only namespaces touching these files; with no arguments reads paths from stdin |
+| `--changed-only` | Same as `--diff-scope` filled from the current git change list (working tree + staged) |
+| `--since REF` | With `--changed-only`, also include files changed since this git ref |
 | `--unused` | Also report V41, source keys no scanned code references. Needs `[scan]`; runs the scanner, so off by default |
 | `--quiet` | Summary line only |
 | `--write-flags` | Append selected findings to the project flags file |
@@ -199,6 +226,7 @@ All checks in [validation-rules.md](validation-rules.md). No LLM.
 llm-localizator validate --format github --strict
 llm-localizator validate --check-layout --locale pl
 git diff --name-only origin/main | llm-localizator validate --diff-scope
+llm-localizator validate --changed-only --since origin/main
 ```
 
 ---
@@ -236,9 +264,15 @@ Read source code for `t()` call sites and hardcoded user-visible strings.
 | `--format text\|github\|json` | |
 | `--strict` | Exit 1 if any hardcoded string is found in a surface that is to be fixed. Never calls a model. |
 | `--surface a,b` | Only these `[scan.surfaces]` names (`other` is the part no surface matches) |
+| `--changed-only` | Scan only files changed in git (working tree + staged) |
+| `--since REF` | With `--changed-only`, also include files changed since this git ref |
+| `--paths FILE…` | Scan only these source files (relative to the project root) |
 
 The text report prints counts by confidence (and by surface), lists the first 100 findings, and
-says when it cut the list; `--format json` has all of them.
+says when it cut the list; `--format json` has all of them. For pull-request CI prefer
+`agent-hardcoded --changed-only` (paste-ready / JSON report) or the composite Action in
+[ci.md](ci.md); bare `scan --changed-only --strict` is the cheap gate when you only need
+exit status.
 
 **Surfaces.** Name the parts of a project and decide what to do with each:
 
@@ -367,7 +401,9 @@ llm-localizator adopt my-app --locales es --dry-run
 
 Emit keys an AI agent should still translate or retranslate (`missing`,
 `empty`, `no_state`, `stale`), with English source text. Default `--format
-prompt` is paste-ready markdown for Cursor.
+prompt` is paste-ready markdown for Cursor. Open reviewer notes for the agent (review
+tickets with reason `for-agent`, sent from the web Home) are appended under "Reviewer
+notes" and listed in JSON as `notes` (ADR-164).
 
 | Flag | Purpose |
 |------|---------|
@@ -462,6 +498,9 @@ This is the **static** half of hardcoded detection. Pair it with the visual
 | `--dry-run` | With `--llm`, list files and do not call the model |
 | `--refresh` | Rescan even when no source file changed. Without it an unchanged tree returns the report stored in `<state>/scan_cache.json` |
 | `--status` | Print scan-cache / en-XX readiness JSON (`next[]` hints); no rescan |
+| `--changed-only` | Scan only files changed in git (working tree + staged) |
+| `--since REF` | With `--changed-only`, also include files changed since this git ref |
+| `--paths FILE…` | Scan only these source files (relative to the project root) |
 
 Literal languages (Go, Python, TypeScript, ...) are included. A member named like its own
 label, `SAVE: "Save"`, is reported at medium confidence. Helper sinks
@@ -474,6 +513,7 @@ the cache invalidates.
 ```bash
 llm-localizator agent-hardcoded --status        # what next?
 llm-localizator agent-hardcoded my-app          # paste into Cursor; English only
+llm-localizator agent-hardcoded my-app --changed-only
 llm-localizator agent-hardcoded my-app --llm --dry-run
 ```
 
@@ -909,6 +949,18 @@ it is never rewritten. The gate is unchanged: mean back-translation >= 0.70 and 
 glossary-blocking rejects. Checklist: [model-evaluation.md](model-evaluation.md).
 
 ---
+
+## `users`
+
+Web UI accounts, used only when `[web] accounts = true` (see [web.md](web.md#accounts-and-login)).
+
+```
+llm-localizator users list
+llm-localizator users reset-password --user alice          # asks twice
+llm-localizator users reset-password --user alice --password '...'
+```
+
+Resetting signs the user out of every open session.
 
 ## `metrics`
 

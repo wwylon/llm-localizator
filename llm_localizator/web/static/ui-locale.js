@@ -376,9 +376,10 @@
       order: 1,
       icon: ICON_GLOBE,
       build: function (pop) {
+        // QA markers (en-XX / en-XA) stay reachable by URL (/en-XX/app) but are not offered here.
         window.LLMChrome.fillMenu(
           pop,
-          LANGS.map(function (item) {
+          BASE_LANGS.map(function (item) {
             return { value: item.code, label: item.label };
           }),
           self.current,

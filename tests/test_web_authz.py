@@ -63,6 +63,7 @@ _EDIT_BODIES = {
     "/api/flag": {"locale": "de", "namespace": "app", "key": "greet"},
     "/api/verify": {"locale": "de", "namespace": "app", "key": "greet"},
     "/api/revert": {"locale": "de", "namespace": "app", "key": "greet", "value": "x"},
+    "/api/agent-batches/reject": {"locale": "de", "keys": [{"namespace": "app", "key": "greet"}]},
     "/api/validate-key": {"locale": "de", "namespace": "app", "key": "greet", "value": "x"},
     "/api/mark-example": {"locale": "de", "namespace": "app", "key": "greet"},
     "/api/mark-intentional": {"locale": "de", "namespace": "app", "key": "greet"},

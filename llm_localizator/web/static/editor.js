@@ -136,7 +136,7 @@
     collection: "messages",
     locale: "",
     compare: [],
-    only: "all",
+    only: "needs_review",
     mode: "exact",
     query: "",
     fields: { key: true, source: true, translation: true, notes: false },
@@ -317,6 +317,14 @@
       detail: state.fields.notes ? "full" : "minimal",
     };
     if (state.nsPrefix) extra.nsPrefix = state.nsPrefix;
+    // One namespace (or prefix) validates quickly and is cached: show each row's first problem.
+    // The whole-project view skips it, so a big project never validates everything per page.
+    if (state.nsPrefix || (state.namespace && state.namespace !== "__all__")) extra.include = "findings";
+    if (state.only === "needs_review") {
+      // Worst first: a reviewer starts with the strings most likely to be wrong.
+      extra.sort = "score";
+      extra.dir = "asc";
+    }
     return apiGet("/api/messages", extra);
   }
 
@@ -342,9 +350,94 @@
     return Object.keys(state.selected).filter(function (key) { return state.selected[key]; });
   }
 
+  // Quick filters above the table: the four views a reviewer switches between.
+  var QUICK_FILTERS = [
+    { value: "needs_review", key: "ed_chip_needs_review", label: "Needs review" },
+    { value: "missing", key: "ed_chip_missing", label: "Missing" },
+    { value: "verified", key: "ed_chip_approved", label: "Approved" },
+    { value: "all", key: "ed_chip_all", label: "All" },
+  ];
+
+  function setOnly(value) {
+    state.only = value;
+    state.offset = 0;
+    var select = document.getElementById("editor-only");
+    if (select) select.value = value;
+    paintChips();
+    refreshList();
+  }
+
+  function paintChips() {
+    var host = document.getElementById("review-chips");
+    if (!host) return;
+    host.querySelectorAll("button[data-only]").forEach(function (b) {
+      var on = b.getAttribute("data-only") === state.only;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var hint = document.getElementById("review-chips-hint");
+    if (hint) {
+      hint.textContent = state.only === "needs_review"
+        ? uiT("ed_chips_sorted", "Lowest score first")
+        : "";
+    }
+  }
+
+  // Empty table: say what to do next instead of only "Nothing matches."
+  function emptyTableCell() {
+    var td = el("td", "empty-state");
+    td.colSpan = 6;
+    if (state.query) {
+      td.textContent = uiT("ed_nothing_matches", "Nothing matches.");
+      return td;
+    }
+    if (state.only === "needs_review") {
+      td.appendChild(el("strong", "", uiT("ed_empty_review_t", "Nothing is waiting for review.")));
+      td.appendChild(el("span", "", " " + uiT(
+        "ed_empty_review_b",
+        "Strings written by a model or your agent appear here until someone approves them."
+      ) + " "));
+      [["missing", "ed_chip_missing", "Missing"], ["all", "ed_chip_all", "All"]].forEach(function (f) {
+        var b = el("button", "btn btn-link", uiT("ed_empty_show", "Show {view}").replace("{view}", uiT(f[1], f[2])));
+        b.type = "button";
+        b.addEventListener("click", function () { setOnly(f[0]); });
+        td.appendChild(b);
+      });
+      return td;
+    }
+    if (state.only === "missing") {
+      td.textContent = uiT("ed_empty_missing", "Every string has a translation for this locale.");
+      return td;
+    }
+    td.textContent = uiT("ed_nothing_matches", "Nothing matches.");
+    return td;
+  }
+
+  function reviewChips() {
+    var row = el("div", "review-chips");
+    row.id = "review-chips";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", uiT("ed_chips_aria", "Quick filters"));
+    QUICK_FILTERS.forEach(function (f) {
+      var b = el("button", "chip", uiT(f.key, f.label));
+      b.type = "button";
+      b.setAttribute("data-only", f.value);
+      b.addEventListener("click", function () { setOnly(f.value); });
+      row.appendChild(b);
+    });
+    var hint = el("span", "review-chips-hint", state.only === "needs_review"
+      ? uiT("ed_chips_sorted", "Lowest score first")
+      : "");
+    hint.id = "review-chips-hint";
+    row.appendChild(hint);
+    return row;
+  }
+
   function render() {
     body.replaceChildren();
     body.appendChild(toolbar());
+    body.appendChild(reviewChips());
+    paintChips();
     if (state.collection && state.collection !== "messages") {
       var host = el("div", "editor-table-host");
       host.id = "string-list";
@@ -360,6 +453,7 @@
 
   function statusOptions() {
     return [
+      { value: "needs_review", label: uiT("filterNeedsReview", "needs review") },
       { value: "all", label: uiT("filterAll", "all statuses") },
       { value: "missing", label: uiT("filterMissing", "missing") },
       { value: "stale", label: uiT("filterStale", "stale") },
@@ -518,6 +612,7 @@
     if (domainChoiceList.length > 1) bar.appendChild(domain);
 
     var only = document.createElement("select");
+    only.id = "editor-only";
     only.setAttribute("aria-label", uiT("ed_aria_status", "Status"));
     statusOptions().forEach(function (item) {
       var option = el("option", "", item.label);
@@ -528,6 +623,7 @@
     only.addEventListener("change", function () {
       state.only = only.value;
       state.offset = 0;
+      paintChips();
       refreshList();
     });
     bar.appendChild(only);
@@ -784,9 +880,7 @@
     });
     if (!rows.length) {
       var empty = el("tr", "");
-      var td = el("td", "empty-state", uiT("ed_nothing_matches", "Nothing matches."));
-      td.colSpan = 6;
-      empty.appendChild(td);
+      empty.appendChild(emptyTableCell());
       tbody.appendChild(empty);
     }
     table.appendChild(tbody);
@@ -796,9 +890,11 @@
 
   function tableRow(row) {
     var id = rowId(row);
+    var risk = scoreClass(row.qualityScore);
     var tr = el("tr", "editor-row"
       + (state.row && rowId(state.row) === id ? " is-active" : "")
-      + (state.editedSession[id] ? " is-recent" : ""));
+      + (state.editedSession[id] ? " is-recent" : "")
+      + (risk === "score-low" ? " is-risk-high" : ""));
     tr.dataset.llmNs = row.namespace;
     tr.dataset.llmKey = row.key;
 
@@ -856,11 +952,21 @@
       if (area.value !== original) saveCell(row, area);
     });
     tdLoc.appendChild(area);
+    var problems = row.findings || [];
+    if (problems.length) {
+      var issue = el("div", "cell-issue", String(problems[0]));
+      issue.title = problems.join("\n");
+      if (problems.length > 1) issue.appendChild(el("span", "cell-issue-more", " +" + (problems.length - 1)));
+      tdLoc.appendChild(issue);
+      tr.classList.add("has-issue");
+    }
     tr.appendChild(tdLoc);
 
     var status = rowStatus(row);
     tr.appendChild(el("td", "c-status")).appendChild(el("span", "pill pill-" + status, status));
-    tr.appendChild(el("td", "c-score " + scoreClass(row.qualityScore), scoreText(row.qualityScore)));
+    var tdScore = el("td", "c-score");
+    tdScore.appendChild(el("span", "score-badge " + risk, scoreText(row.qualityScore)));
+    tr.appendChild(tdScore);
 
     tr.addEventListener("click", function (event) {
       if (event.target && event.target.tagName === "TEXTAREA") return;
@@ -1069,8 +1175,10 @@
     bar.appendChild(el("span", "", (keys.length === 1
       ? uiT("ed_selected_one", "{n} string selected")
       : uiT("ed_selected_other", "{n} strings selected")).replace("{n}", String(keys.length))));
-    var translate = el("button", "btn btn-primary", uiT("ed_translate_selected", "Translate selected"));
+    var translate = el("button", "btn", uiT("ed_translate_selected", "Translate selected"));
     translate.type = "button";
+    translate.id = "bulk-translate";
+    translate.setAttribute("aria-keyshortcuts", "T");
     translate.addEventListener("click", function () {
       var locale = state.locale;
       if ((state.lite.frozenLocales || []).indexOf(locale) >= 0) {
@@ -1094,13 +1202,18 @@
         bar.appendChild(el("span", "", data.summary || data.error || "queued"));
       });
     });
-    var approve = el("button", "btn", uiT("ed_approve_all", "Approve all"));
+    var approve = el("button", "btn btn-primary", uiT("ed_approve_selected", "Approve selected"));
     approve.type = "button";
+    approve.id = "bulk-approve";
+    approve.setAttribute("aria-keyshortcuts", "A");
     approve.addEventListener("click", function () {
       Promise.all(keys.map(function (id) {
         var parts = id.split("\t");
         return post("/api/verify", { locale: state.locale, namespace: parts[0], key: parts[1], verify: true });
-      })).then(function () { refreshList(); });
+      })).then(function () {
+        state.selected = {};
+        refreshList();
+      });
     });
     var exp = el("button", "btn", uiT("ed_export_selection", "Export selection"));
     exp.type = "button";
@@ -1172,11 +1285,16 @@
         bar.appendChild(el("span", "", data.summary || data.error || "queued"));
       }).catch(showError);
     });
-    bar.appendChild(translate);
-    bar.appendChild(reverify);
-    bar.appendChild(bulkClear(uiT("ed_clear_stale", "Clear stale"), { stale_to_source: true }));
-    bar.appendChild(bulkClear(uiT("ed_purge_old", "Purge old machine text"), { purge_machine_older_than: 90 }));
-    bar.appendChild(bulkClear(uiT("ed_requeue_broken", "Requeue broken text"), { invalid: true, latin_leftover: true }));
+    // Daily actions stay on the bar; maintenance actions go under "More".
+    var more = el("details", "bulk-more");
+    var moreSummary = el("summary", "btn", uiT("ed_more", "More"));
+    more.appendChild(moreSummary);
+    var moreMenu = el("div", "bulk-more-menu");
+    more.appendChild(moreMenu);
+    moreMenu.appendChild(reverify);
+    moreMenu.appendChild(bulkClear(uiT("ed_clear_stale", "Clear stale"), { stale_to_source: true }));
+    moreMenu.appendChild(bulkClear(uiT("ed_purge_old", "Purge old machine text"), { purge_machine_older_than: 90 }));
+    moreMenu.appendChild(bulkClear(uiT("ed_requeue_broken", "Requeue broken text"), { invalid: true, latin_leftover: true }));
     var improve = el("button", "btn", uiT("ed_improve_selected", "Improve selected"));
     improve.type = "button";
     improve.addEventListener("click", function () {
@@ -1192,8 +1310,30 @@
         bar.appendChild(el("span", "", data.summary || data.error || "queued"));
       });
     });
-    bar.appendChild(improve);
+    var reject = el("button", "btn", uiT("ed_reject_selected", "Reject agent edits"));
+    reject.type = "button";
+    reject.id = "bulk-reject";
+    reject.setAttribute("aria-keyshortcuts", "R");
+    reject.title = uiT("ed_reject_hint", "Put back the value from before the agent's edit (only unapproved agent strings)");
+    reject.addEventListener("click", function () {
+      post("/api/agent-batches/reject", {
+        locale: state.locale,
+        keys: keys.map(function (id) {
+          var parts = id.split("\t");
+          return { namespace: parts[0], key: parts[1] };
+        }),
+      }).then(function (data) {
+        state.selected = {};
+        refreshList();
+        if (data && data.skipped && !data.restored && !data.removed) {
+          showError(new Error(uiT("ed_reject_none", "Nothing to reject: the selection has no unapproved agent edits.")));
+        }
+      }).catch(showError);
+    });
     bar.appendChild(approve);
+    bar.appendChild(reject);
+    bar.appendChild(improve);
+    bar.appendChild(translate);
     function setLocked(locked) {
       Promise.all(keys.map(function (id) {
         var parts = id.split("\t");
@@ -1211,16 +1351,52 @@
     var unlock = el("button", "btn", uiT("ed_unlock", "Unlock"));
     unlock.type = "button";
     unlock.addEventListener("click", function () { setLocked(false); });
-    bar.appendChild(lock);
-    bar.appendChild(unlock);
+    moreMenu.appendChild(lock);
+    moreMenu.appendChild(unlock);
     var fr = el("button", "btn", uiT("ed_find_replace", "Find & replace"));
     fr.type = "button";
     fr.addEventListener("click", function () { findReplacePanel(bar); });
-    bar.appendChild(exp);
-    bar.appendChild(fr);
+    moreMenu.appendChild(exp);
+    moreMenu.appendChild(fr);
+    bar.appendChild(more);
     bar.appendChild(clear);
+    bar.appendChild(el("span", "bulk-keys", uiT("ed_bulk_keys", "A approve · R reject · T translate · J/K move · Esc clear")));
     return bar;
   }
+
+  // Review shortcuts, only when focus is not in a field: A approves the selection, R rejects agent
+  // edits, T translates,
+  // J/K move between rows (and select the row), Esc clears the selection.
+  document.addEventListener("keydown", function (event) {
+    var t = event.target;
+    var tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    var key = event.key;
+    var shortcut = { a: "bulk-approve", r: "bulk-reject", t: "bulk-translate" }[String(key).toLowerCase()];
+    if (shortcut) {
+      var btn = document.getElementById(shortcut);
+      if (btn) { event.preventDefault(); btn.click(); }
+      return;
+    }
+    if (key === "Escape" && selectedKeys().length) {
+      state.selected = {};
+      refreshList();
+      return;
+    }
+    if (key !== "j" && key !== "k") return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#editor-tbody tr.editor-row"));
+    if (!rows.length) return;
+    var idx = rows.findIndex(function (r) { return r.classList.contains("is-cursor"); });
+    idx = key === "j" ? Math.min(rows.length - 1, idx + 1) : Math.max(0, idx - 1);
+    rows.forEach(function (r) { r.classList.remove("is-cursor"); });
+    var row = rows[idx];
+    row.classList.add("is-cursor");
+    row.scrollIntoView({ block: "nearest" });
+    var box = row.querySelector('input[type="checkbox"]');
+    if (box && !box.checked) box.click();
+    event.preventDefault();
+  });
 
   function b64ToBlob(b64, type) {
     var binary = atob(b64 || "");

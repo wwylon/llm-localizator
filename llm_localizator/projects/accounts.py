@@ -468,6 +468,22 @@ class AccountStore:
             return {"ok": True, "user": user.to_public()}
         return {"ok": False, "error": "user not found"}
 
+    def set_password(self, username: str, password: str) -> dict[str, Any]:
+        """Replace a user's password (CLI recovery, ADR-166) and sign out their sessions."""
+        with _MUTEX:
+            self._reload()
+            if len(password) < 8:
+                return {"ok": False, "error": "password must be at least 8 characters"}
+            users = self._load_users()
+            target = next((u for u in users if u.username.lower() == username.strip().lower()), None)
+            if target is None:
+                return {"ok": False, "error": "user not found"}
+            target.password_hash = hash_password(password)
+            target.updated_at = now_iso()
+            self._save_users(users)
+            self._drop_user_sessions(target.id)
+            return {"ok": True, "user": target.to_public()}
+
     def remove(self, user_id: str) -> dict[str, Any]:
         with _MUTEX:
             self._reload()

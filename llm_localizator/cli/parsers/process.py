@@ -60,6 +60,16 @@ def _add_metrics(sub: argparse._SubParsersAction) -> None:
                     help="With --why-low: score below which a key counts as low (default 0.55)")
 
 
+def _add_users(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: users (web accounts, ADR-166)."""
+    us = sub.add_parser("users", help="Web UI accounts: list users, reset a forgotten password")
+    add_project_args(us)
+    us.add_argument("action", choices=["list", "reset-password"], help="What to do")
+    us.add_argument("--user", dest="username", default=None, help="Account name (reset-password)")
+    us.add_argument("--password", default=None,
+                    help="New password (omit to be asked; avoids shell history)")
+
+
 def _add_workflow(sub: argparse._SubParsersAction) -> None:
     """Subcommands: workflow."""
     wf = sub.add_parser("workflow", help="Run a named workflow script (route, improve, review)")
