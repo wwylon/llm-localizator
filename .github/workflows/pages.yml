@@ -1,5 +1,6 @@
 # Build the public site with scripts/build_site.py and deploy it to GitHub Pages.
 # Pages source must be "GitHub Actions" (build_type=workflow); site/ is a build output.
+# Split build/deploy jobs so deploy-pages can see the uploaded artifact (same-job race).
 name: pages
 on:
   push:
@@ -16,10 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,5 +33,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
