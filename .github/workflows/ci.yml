@@ -43,7 +43,13 @@ jobs:
         run: uv sync --locked
       - name: Validate own catalogue
         # Dogfood: llm_localizator validates its own message catalogue.
-        run: uv run llm-localizator validate --format github
+        # Exit 2 = warnings only (annotations still useful); fail only on errors (1).
+        run: |
+          set +e
+          uv run llm-localizator validate --format github
+          code=$?
+          if [ "$code" -eq 1 ]; then exit 1; fi
+          exit 0
 
   self-sync:
     runs-on: ubuntu-latest

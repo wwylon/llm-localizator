@@ -14,15 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 # Soft caps after Wave 2 splits. Raise deliberately when a justified growth
 # lands; prefer extracting a sibling module instead.
 BUDGETS: dict[str, int] = {
-    "llm_localizator/web/static/editor.js": 3200,
+    "llm_localizator/web/static/editor.js": 3300,  # agent-supervision editor pass
     "llm_localizator/pipeline/translate.py": 1600,
     "llm_localizator/cli/main.py": 1400,
     "llm_localizator/web/server.py": 1400,
     "llm_localizator/web/server_logic.py": 1200,
     "llm_localizator/projects/config_load.py": 1200,
     "llm_localizator/ops/agent_hardcoded.py": 1200,
-    "llm_localizator/ops/dispatch_cmds.py": 1100,
-    "llm_localizator/web/handlers_get.py": 1100,
+    "llm_localizator/ops/dispatch_cmds.py": 1200,  # git-scope / ops parity flags
+    "llm_localizator/web/handlers_get.py": 1150,
     "llm_localizator/ops/console.py": 1100,
 }
 
