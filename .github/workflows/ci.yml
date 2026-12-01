@@ -1,4 +1,4 @@
-# Runs on push and pull requests. If GitHub Actions is disabled for the repository (billing, see plan/CI_POSTPONED.md),
+# Runs on push and pull requests. If GitHub Actions is disabled for the repository (billing),
 # enable it with `gh workflow enable CI`; the same checks run locally with `make quick`, `make types`, `make audit`.
 
 name: CI
