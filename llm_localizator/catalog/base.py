@@ -94,7 +94,7 @@ class Catalog(abc.ABC):
         self.path_template = path_template
         self.source_locale = source_locale
         # path → (mtime_ns, payload). Absent files are not stored. Capped at 256.
-        self._cache: OrderedDict[str, tuple[int, FlatMessages]] = OrderedDict()
+        self._cache: OrderedDict[str, tuple[tuple[int, int], FlatMessages]] = OrderedDict()
 
     @staticmethod
     def _validate_component(value: str, label: str) -> None:
@@ -214,7 +214,10 @@ class Catalog(abc.ABC):
         """
         key = str(path)
         try:
-            mtime = path.stat().st_mtime_ns
+            st = path.stat()
+            # Size joins the stamp: Windows timestamps tick every ~16 ms, so two quick
+            # writes can share an mtime and a stale payload would be served.
+            mtime = (st.st_mtime_ns, st.st_size)
         except FileNotFoundError:
             return {}
         # The web server shares one catalogue between request threads (M0, audit ops #31).

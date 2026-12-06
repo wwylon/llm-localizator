@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
+### Fixed
+
+- The catalogue file cache compares size as well as modification time, so two quick rewrites
+  within one Windows clock tick are no longer served stale (flaky `cycle --follow` repair check).
+
 ## [0.5.0] - 2026-12-05
 
 ### Security
