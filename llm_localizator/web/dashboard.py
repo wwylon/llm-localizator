@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..projects.collections import configured_collections
+from ..ops.status import untranslated_copy
 from . import timing as web_timing
 from .server_logic import (
     FULL_FINDINGS_THRESHOLD,
@@ -58,18 +59,21 @@ def overview_lite(st: AppState) -> dict:
 def _overview_from_index(st: AppState, index) -> dict:
     """Coverage counts from a warm full-project message index."""
     counts = {
-        loc: {"translated": 0, "stale": 0, "missing": 0}
+        loc: {"translated": 0, "stale": 0, "missing": 0, "no_record": 0}
         for loc in st.cfg.targets
     }
     for row in index.rows:
         for loc in st.cfg.targets:
             status = row.statuses.get(loc, "missing")
             bucket = counts[loc]
-            if status == "missing":
+            value = row.values.get(loc)
+            if status == "missing" and isinstance(value, str) and value.strip() and value != row.source:
+                bucket["no_record"] += 1
+            elif status == "missing":
                 bucket["missing"] += 1
             elif status == "stale":
                 bucket["stale"] += 1
-            else:
+            elif not untranslated_copy(row.source, value, {"status": status}, loc):
                 bucket["translated"] += 1
     source_total = len(index.rows)
     locales_data = []
@@ -81,6 +85,7 @@ def _overview_from_index(st: AppState, index) -> dict:
             "translated": translated,
             "stale": row["stale"],
             "missing": row["missing"],
+            "no_record": row["no_record"],
             "total": source_total,
             "coverage": round(translated / source_total * 100, 1) if source_total else 0.0,
             "frozen": st.cfg.is_frozen(locale),

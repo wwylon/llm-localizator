@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.editor_source import EDITOR_FILES, editor_source
 import json
 from pathlib import Path
 
@@ -582,7 +583,7 @@ def test_page_is_self_contained(app) -> None:
     assert "<!DOCTYPE html>" in html
     for remote in ("http://", "https://", "cdn."):
         assert remote not in html
-    for name in ("app.css", "shell.js", "editor.js", "ops.js", "dashboard.js"):
+    for name in ("app.css", "shell.js", *EDITOR_FILES, "ops.js", "dashboard.js"):
         text = _static(name)
         assert "http://" not in text
         assert "https://" not in text
@@ -605,7 +606,7 @@ def test_page_includes_ops_drawer() -> None:
 
 
 def test_editor_boot_shows_loading_and_errors() -> None:
-    js = _static("editor.js")
+    js = editor_source()
     assert 'empty-state", "Loading…"' in js or "Loading…" in js
     assert "Select a project…" in js
     assert "overview-lite" in js
@@ -718,7 +719,7 @@ def test_overview_has_context_when_configured(app) -> None:
 
 
 def test_page_editable_context_fields() -> None:
-    editor = _static("editor.js")
+    editor = editor_source()
     assert "/api/context" in editor
     assert "Context note" in editor
 
@@ -739,7 +740,7 @@ def test_page_validate_write_flags_option() -> None:
 
 
 def test_page_uses_row_ns_helper() -> None:
-    editor = _static("editor.js")
+    editor = editor_source()
     assert "row.namespace" in editor
 
 
@@ -780,7 +781,7 @@ def test_save_appends_history_after_state(app) -> None:
 
 
 def test_page_has_translate_key_action() -> None:
-    editor = _static("editor.js")
+    editor = editor_source()
     assert "translateBody" in editor
     assert "/api/ops/translate" in editor
 
@@ -839,7 +840,7 @@ def test_stale_row_carries_the_source_change(app) -> None:
 
 
 def test_editor_script_labels_every_quality_dimension() -> None:
-    js = (Path(__file__).parent.parent / "llm_localizator" / "web" / "static" / "editor.js").read_text(encoding="utf-8")
+    js = editor_source()
     for name in ("placeholder_ok", "glossary_ok", "fluency", "bt_overlap", "length"):
         assert name + ":" in js
 
@@ -849,7 +850,7 @@ def test_validate_key_carries_the_docs_url_and_editor_links_codes(app) -> None:
     assert validate_key(app, "pl", "app", "greet", "Witaj")["docsUrl"] == ""
     app.cfg.docs_url = "https://docs.example.test/docs"
     assert validate_key(app, "pl", "app", "greet", "Witaj")["docsUrl"] == "https://docs.example.test/docs"
-    assert '"checks.md#"' in _static("editor.js")
+    assert '"checks.md#"' in editor_source()
 
 
 def test_docs_checks_has_an_anchor_per_code() -> None:

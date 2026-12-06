@@ -70,4 +70,5 @@ def run_pseudo(args: argparse.Namespace) -> int:
         locale=args.locale,
         length_factor=args.length_factor,
         style=getattr(args, "style", "") or "",
+        key_ids=bool(getattr(args, "key_ids", False)),
     )))

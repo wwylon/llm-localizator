@@ -11,7 +11,7 @@
       Translator: "role_translator",
       Developer: "role_developer",
     };
-    return uiT(keys[role] || ("role_" + String(role).toLowerCase()), role);
+    return uiT(keys[role] || ("role_" + String(role).toLowerCase()));
   }
 
   var ADMIN_ROUTES = {
@@ -161,6 +161,10 @@
       var option = document.createElement("option");
       option.value = project.name;
       option.textContent = project.name;
+      if (project.exists === false) {
+        option.dataset.missing = "1";
+        option.textContent = project.name + " (" + uiT("shell_folder_missing", "folder missing") + ")";
+      }
       live.appendChild(option);
     });
     var saved = localStorage.getItem("llm_project");
@@ -216,7 +220,7 @@
     }
     box.appendChild(node("h2", "proj-add-title", uiT("proj_add_title", "Add a project")));
     box.appendChild(node("p", "proj-add-hint", uiT("proj_add_hint",
-      "The folder of an app on this computer. If it already has .llm-localize.toml it is added as it is; otherwise its message files are detected and the file is written.")));
+      "The folder of an app on this computer. If it already has .llm-localize.toml it is added as it is; otherwise its message files are detected and the file is written. An app that is not localized yet is set up to find its hardcoded texts first.")));
     var dirLabel = node("label", "proj-add-field");
     dirLabel.appendChild(node("span", "", uiT("proj_add_dir", "Folder")));
     var dir = node("input");
@@ -268,10 +272,19 @@
       }
       row(uiT("proj_add_dir", "Folder"), data.directory);
       row(uiT("proj_add_name_short", "Name"), data.name);
-      row(uiT("proj_add_files", "Message files"), data.catalog_path);
+      if (data.scan_only) row(uiT("proj_add_scan_dirs", "Find texts in"), (data.src_dirs || []).join(", "));
+      row(uiT("proj_add_files", "Message files"), data.scan_only
+        ? data.catalog_path + " " + uiT("proj_add_files_later", "(created when you accept the first texts)")
+        : data.catalog_path);
       row(uiT("proj_add_langs", "Languages"),
         [data.source_locale].concat(data.targets || []).filter(Boolean).join(", "));
       out.appendChild(dl);
+      if (data.scan_only) {
+        out.appendChild(node("p", "proj-add-note", uiT("proj_add_scan_only",
+          "This app is not localized yet: it has no message files. It will be set up to find its hardcoded " +
+          "texts first, and you go to Find strings after adding it. Change the folders or the path later in " +
+          ".llm-localize.toml.")));
+      }
       out.appendChild(node("p", "proj-add-note", data.existing
         ? uiT("proj_add_existing", "This folder already has .llm-localize.toml. It will be added as it is.")
         : uiT("proj_add_new", "No .llm-localize.toml yet. One will be written with the settings above.")));
@@ -296,6 +309,12 @@
           return;
         }
         try { localStorage.setItem("llm_project", data.registered); } catch (err) { /* ignore */ }
+        if (data.scan_only) {
+          // Nothing to translate yet: the first useful page is the hardcoded-text finder.
+          var loc = window.uiLocale && window.uiLocale.current;
+          window.location.assign((loc && loc !== "en" ? "/" + loc : "") + "/app/hardcoded");
+          return;
+        }
         window.location.reload();
       }).catch(function (err) {
         go.disabled = false;
@@ -428,7 +447,10 @@
   function dropPageSelectListeners() {
     var live = document.getElementById("project-select");
     if (!live || !live.parentNode) return;
-    live.replaceWith(live.cloneNode(true));
+    // A clone drops a selection set from JS, so carry the value over.
+    var copy = live.cloneNode(true);
+    copy.value = live.value;
+    live.replaceWith(copy);
   }
 
   function markActive(pathname) {
@@ -500,9 +522,12 @@
     return { current: current, imported: imported };
   }
 
+  // The page now shown, without hash: a hash-only change must not re-render it.
+  var shownPath = location.pathname + location.search;
+
   function go(url, push) {
-    var next = url.pathname + url.search;
-    if (next === location.pathname + location.search && push) return Promise.resolve();
+    var next = url.pathname + url.search + url.hash;
+    if (next === location.pathname + location.search + location.hash && push) return Promise.resolve();
     var seq = ++navSeq;
     return fetch(next, { credentials: "same-origin" }).then(function (response) {
       if (!response.ok) throw new Error("nav " + response.status);
@@ -520,6 +545,7 @@
       document.title = doc.title || document.title;
       markActive(url.pathname);
       if (push) history.pushState({ llmNav: 1 }, "", next);
+      shownPath = url.pathname + url.search;
       window.__LLM_NAV_GEN = (window.__LLM_NAV_GEN || 0) + 1;
       return runScripts(pageScriptSrcs(doc)).then(function () {
         if (seq !== navSeq) {
@@ -561,8 +587,9 @@
     if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
     var url = appURL(link.href);
     if (!url || url.origin !== location.origin || !isAppPath(url)) return;
-    // Same URL (active nav): swallow the click — do not full-reload.
+    // Same page: a hash link works natively; an active nav link is swallowed.
     if (url.pathname + url.search === location.pathname + location.search) {
+      if (url.hash) return;
       event.preventDefault();
       return;
     }
@@ -573,6 +600,7 @@
   window.addEventListener("popstate", function () {
     var url = appURL(location.href);
     if (!url || !isAppPath(url)) return;
+    if (url.pathname + url.search === shownPath) return;
     go(url, false);
   });
 })();

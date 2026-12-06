@@ -31,6 +31,7 @@ GET_POLICY: dict[str, Policy] = {
     "/api/findings": "auth",
     "/api/export": "auth",
     "/api/screenshot": "auth",
+    "/api/screens": "auth",
     "/api/commands": "auth",
     "/api/version": "anonymous",
     "/api/bootstrap-token": "anonymous",
@@ -63,6 +64,7 @@ GET_POLICY: dict[str, Policy] = {
     "/api/usage/export": "auth",
     "/api/progress": "auth",
     "/api/translator-activity": "auth",
+    "/api/actions": "auth",
     "/api/metrics": "auth",
     "/api/status": "auth",
     "/api/scan/status": "auth",
@@ -75,6 +77,14 @@ GET_POLICY: dict[str, Policy] = {
     "/api/translator-lookup": "anonymous",
     "/api/translator-bundle": "anonymous",
     "/api/translator-config": "anonymous",
+    # Localization mode (ADR-172): the script and the pairing page are public; the page asks to pair.
+    "/locmode.js": "anonymous",
+    "/overlay/pair": "anonymous",
+    "/api/live/events": "auth",
+    "/api/live/pending": "auth",
+    "/api/live/catalog": "auth",
+    "/api/live/status": "auth",
+    "/api/live/ui-project": "auth",
 }
 
 

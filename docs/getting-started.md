@@ -33,11 +33,11 @@ For long GPU runs, install [tqdaemon](https://github.com/wwylon/tqdaemon) so `tq
 Without it, `translate` still runs in this terminal — see
 [taskqueue-integration.md](taskqueue-integration.md).
 
-**taskqueue is optional.** Without `tq` on PATH every command runs where you start it: in the
+**tqdaemon is optional.** Without `tq` on PATH every command runs where you start it: in the
 terminal, or in the web server while the page waits. Only four things need it and say so when
 it is missing: `sync --submit-translate`, `documents --submit`, `bakeoff --submit` and the
-web **Model eval** run. The web **Queue** page then shows "taskqueue is not installed" instead
-of an empty list, and Operations hides **Submit to taskqueue**.
+web **Model eval** run. The web **Queue** page then shows "tqdaemon is not installed" instead
+of an empty list, and Operations hides **Submit to tqdaemon**.
 
 ## 2. Install Ollama (required for local translation)
 
@@ -77,7 +77,7 @@ the translate step). Use `--no-input` / `--json` for scripts and agents.
 | Create project | `.llm-localize.toml` exists with source keys | `llm-localizator init` |
 | Choose languages | at least one **active** target | `llm-localizator add-locale --locale pl` |
 | Pick a model | model pulled and smoke test ok | `ollama pull <tag>`, `llm-localizator guide --smoke-test` |
-| Translate | active locales have no missing/stale keys | `llm-localizator translate` (or `run-translate` without taskqueue) |
+| Translate | active locales have no missing/stale keys | `llm-localizator translate` (or `run-translate` without tqdaemon) |
 | Review and fix | `validate` has **0 errors** | `llm-localizator validate`, then `llm-localizator web` |
 | Keep current | you know how to re-sync | `llm-localizator sync` when English changes |
 
@@ -109,12 +109,12 @@ Formats: `json-nested`, `json-flat`, `yaml`, `po`, `arb`, `android-xml`
 
 ```bash
 llm-localizator status
-llm-localizator translate                 # prefers taskqueue when `tq` is on PATH
+llm-localizator translate                 # prefers tqdaemon when `tq` is on PATH
 llm-localizator run-translate --dry-run   # preview work, no model calls
 ```
 
-Without taskqueue, `translate` runs in this terminal (same as `run-translate`).
-With taskqueue:
+Without tqdaemon, `translate` runs in this terminal (same as `run-translate`).
+With tqdaemon:
 
 ```bash
 llm-localizator init --taskqueue   # once
@@ -132,6 +132,18 @@ default 50). Operator `translate` always bypasses that floor.
 llm-localizator status
 llm-localizator validate          # exit 0 clean, 1 errors, 2 warnings only
 llm-localizator validate --strict # warnings also fail
+```
+
+### See every string on screen (optional)
+
+With a `[qa]` section (base URL, pages, start command), `capture-screens` opens your app in a browser,
+boxes each string on a screenshot in every language and flags translations that do not fit. It needs
+the engine checkout and Playwright (`pip install llm_localizator[e2e]`). Browse the result on the web
+UI's Screenshots page; the zip export carries it to translators. Details: [cli.md](cli.md#capture-screens).
+
+```bash
+llm-localizator capture-screens <project> start --serve   # first run: every page, every language
+llm-localizator capture-screens <project>                 # counts, new or outdated strings, layout problems
 ```
 
 ### Cursor / agent edits outside the pipeline
@@ -174,8 +186,11 @@ Without wiring your own repo:
 ```bash
 pip install llm_localizator
 llm-localizator demo          # status + hardcoded scan + validate on the bundled fixture
-llm-localizator demo --web    # open the local review UI on that project
+llm-localizator demo --web    # open the review UI on the packed demo
 ```
+
+The packed demo is llm-localizator localizing its own web UI into four languages, with screenshots.
+A plain `llm-localizator web` opens it too when you have no project yet.
 
 Details: [cli.md § demo](cli.md#demo), [examples/demo-app](../examples/demo-app/).
 
@@ -186,7 +201,7 @@ Prefer the reusable Action (validate + optional hardcoded scan, no LLM) — full
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+- uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
 ```
 
 Or the short form:

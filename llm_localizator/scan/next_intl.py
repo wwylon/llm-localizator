@@ -69,7 +69,7 @@ def _looks_like_code(text: str) -> bool:
 
 class NextIntlScanner(Scanner):
     @property
-    def routing_note(self) -> str:
+    def default_routing_note(self) -> str:
         return (
             "Replace the literal with t() using this file's useTranslations or "
             "getTranslations namespace. If the file has none, add one that matches "

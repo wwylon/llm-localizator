@@ -39,4 +39,4 @@ def test_judge_score_fails_leaks(src: str, out: str) -> None:
 ])
 def test_real_translations_pass(src: str, out: str) -> None:
     assert check_chat_answer(src, out) is None
-    assert score_translation(src, out, "pl" if "ä" not in out else "de").score > 0
+    assert score_translation(src, out, "de" if "Ä" in out else "pl").score > 0

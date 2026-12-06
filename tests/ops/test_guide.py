@@ -87,7 +87,7 @@ def test_untranslated_project_prefers_translate_when_tq_available(
     setup_project(project_root, {"a": "A", "b": "B"})
     steps = _steps(op_guide(make_config(project_root), _req()))
     assert steps["translate"]["cli"] == "llm-localizator translate"
-    assert "Taskqueue" in steps["translate"]["detail"]
+    assert "tqdaemon" in steps["translate"]["detail"]
 
 
 def test_finished_project_completes_the_guide(

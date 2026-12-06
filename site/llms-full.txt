@@ -16,6 +16,9 @@ Short index: llms.txt
 4. **Review** in a local Web UI (`web`): side-by-side locales, TM, glossary, scores,
    history, roles — writes back to configured catalogue paths.
 5. **Automate** via MCP (`mcp`), `agent-backlog`, task-queue blueprints, CI templates.
+6. **See** every string on screen (`capture-screens`, needs `[qa]` and Playwright): a box per
+   string and language, layout checks (cut off, overflow, wrap growth, direction), resumable runs,
+   `screens.json` + offline viewer in the export zip. `start` runs the app: ask first.
 
 ## Install
 
@@ -90,5 +93,6 @@ chrome-messages, csv.
 - CLI: docs/cli.md
 - Scanners: docs/scanners.md
 - Web: docs/web.md
+- Moving projects (pack / unpack, built-in demo via `demo --web`): docs/moving-projects.md
 - CI: docs/ci.md
 - Roadmap: https://llm-localizator.dev/roadmap/

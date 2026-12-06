@@ -39,7 +39,13 @@ class LocaleJsonStore:
         hit = self._cache.get(locale)
         if hit is not None and hit[0] == mtime:
             return hit[1]
+        # Records not yet saved must survive a reload (another writer changed the file).
+        unsaved: dict | None = None
+        if hit is not None and hit[1] != json.loads(self._base_text.get(locale, "{}")):
+            unsaved = hit[1]
         if mtime < 0:
+            if unsaved is not None:
+                return unsaved
             payload: dict = {}
             self._base_text[locale] = "{}"
         else:
@@ -51,6 +57,9 @@ class LocaleJsonStore:
             if not isinstance(raw, dict):
                 raise ValueError(f"{path} must contain a JSON object at the top level")
             payload = raw
+            if unsaved is not None:
+                # Same object, so references held by callers stay live.
+                payload = self._three_way(unsaved, raw, locale)
             self._base_text[locale] = text
         self._cache[locale] = (mtime, payload)
         return payload
@@ -132,6 +141,10 @@ class LocaleJsonStore:
             raise ValueError(
                 f"cannot merge {path}: disk JSON unreadable ({exc})"
             ) from exc
+        return self._three_way(data, disk, locale)
+
+    def _three_way(self, data: dict, disk: dict, locale: str) -> dict:
+        """Update ``data`` in place: the disk contents with our changes since the last read on top."""
         try:
             raw_base = json.loads(self._base_text.get(locale, "{}"))
             base = raw_base if isinstance(raw_base, dict) else {}

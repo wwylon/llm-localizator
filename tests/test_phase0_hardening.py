@@ -28,7 +28,11 @@ def test_review_queue_accepts_real_locales(tmp_path: Path, good: str) -> None:
 def test_web_review_helper_returns_400_style_error_for_traversal() -> None:
     # cfg is never touched: the guard runs first.
     out = list_review_tickets(None, locale="../../x")  # type: ignore[arg-type]
-    assert out == {"ok": False, "error": "invalid locale"}
+    assert out == {
+        "ok": False,
+        "error": "invalid locale",
+        "error_key": "api_err_invalid_locale",
+    }
 
 
 def test_parse_named_keys_dedupes() -> None:

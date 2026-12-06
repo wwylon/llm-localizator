@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from .api_messages import err_payload
+
 
 class AuthRoutesMixin:
     """Handlers share the ``(url, body, st, actor, project)`` signature."""
 
     def _post_auth_register(self, url, body, st, actor, project):
         if not getattr(self._accounts_cfg(), "web_accounts", False):
-            return self._send({"ok": False, "error": "accounts are off; set [web] accounts = true"}, 409)
+            return self._send(
+                err_payload("api_err_accounts_are_off_set_web_accounts_true"), 409,
+            )
         from .auth import SESSION_COOKIE, accounts_for, public_me
 
         store = accounts_for(self._accounts_cfg())
@@ -36,20 +40,22 @@ class AuthRoutesMixin:
 
     def _post_auth_login(self, url, body, st, actor, project):
         if not getattr(self._accounts_cfg(), "web_accounts", False):
-            return self._send({"ok": False, "error": "accounts are off; set [web] accounts = true"}, 409)
+            return self._send(
+                err_payload("api_err_accounts_are_off_set_web_accounts_true"), 409,
+            )
         from .auth import SESSION_COOKIE, accounts_for, public_me, Actor
 
         store = accounts_for(self._accounts_cfg())
         if store.is_locked(str(body.get("username") or "")):
             return self._send(
-                {"ok": False, "error": "too many failed attempts; try again in a minute"}, 429,
+                err_payload("api_err_too_many_failed_attempts_try_again_in_a_minute"), 429,
             )
         user = store.authenticate(
             str(body.get("username") or ""),
             str(body.get("password") or ""),
         )
         if user is None:
-            return self._send({"ok": False, "error": "invalid credentials"}, 403)
+            return self._send(err_payload("api_err_invalid_credentials"), 403)
         token = store.create_session(user)
         actor = Actor(kind="user", role=user.role, user=user)
         payload = public_me(actor)
@@ -80,7 +86,7 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         store = accounts_for(self._accounts_cfg())
         return self._send({
@@ -97,7 +103,7 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         store = accounts_for(self._accounts_cfg())
         result = store.set_role(
@@ -114,7 +120,7 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         result = accounts_for(self._accounts_cfg()).deny(
             str(body.get("id") or ""),
@@ -128,7 +134,7 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         target_id = str(body.get("id") or "")
         if (
@@ -136,16 +142,14 @@ class AuthRoutesMixin:
             and actor.user is not None
             and actor.user.id == target_id
         ):
-            return self._send(
-                {"ok": False, "error": "cannot remove yourself"}, 400,
-            )
+            return self._send(err_payload("api_err_cannot_remove_yourself"), 400)
         store = accounts_for(self._accounts_cfg())
         before = store.users_path.read_bytes() if store.users_path.exists() else b""
         result = store.remove(target_id)
         if not result.get("ok"):
             after = store.users_path.read_bytes() if store.users_path.exists() else b""
             if after != before:
-                return self._send({"ok": False, "error": "file changed on reject"}, 500)
+                return self._send(err_payload("api_err_file_changed_on_reject"), 500)
         return self._send(result, 200 if result.get("ok") else 400)
 
     def _post_auth_smoke_test(self, url, body, st, actor, project):
@@ -156,14 +160,16 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         if st.cfg.provider.kind not in ("ollama", "null") and not body.get("confirm"):
-            return self._send({
-                "ok": False,
-                "error": f"'{st.cfg.provider.kind}' is a paid provider; "
-                         "confirm to send one short test string",
-            }, 400)
+            return self._send(
+                err_payload(
+                    "api_err_x_is_a_paid_provider_confirm_to_send_one_short_t",
+                    name=st.cfg.provider.kind,
+                ),
+                400,
+            )
         model = str(body.get("model") or "").strip() or None
         ok, message = run_smoke_test(st.cfg, model=model)
         return self._send({"ok": ok, "message": message})
@@ -175,6 +181,6 @@ class AuthRoutesMixin:
         denied = require_mutation(actor)
         if denied is not None or not actor.is_admin:
             return self._send(
-                denied or {"ok": False, "error": "Admin required"}, 403,
+                denied or err_payload("api_err_admin_required"), 403,
             )
         return self._post_setup(url, body, st, actor, project)

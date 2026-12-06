@@ -29,6 +29,7 @@ languages, glossary, approach, and review.
 - the decisions only a person makes;
 - the workflow as commands;
 - how to read `check-keys`, `validate` and QA crawl reports;
+- screenshots per string and translations that do not fit (Runs → Screenshots, `capture-screens`);
 - what to run in CI;
 - known traps.
 

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from ..ops.permissions import ROLE_TRANSLATOR
 from ..catalog import (
     Catalog, HistoryStore, ScoreStore, StateStore, build_catalog,
     make_entry, needs_translation,
@@ -77,6 +78,7 @@ __all__ = [
 from .handlers_get import GetRoutesMixin
 from .handlers_auth import AuthRoutesMixin
 from .handlers_post import PostRoutesMixin
+from .handlers_live import LiveRoutesMixin
 from .server_logic import (
     _MODELS_CACHE,
     ProjectAccessError,
@@ -162,6 +164,10 @@ def default_op_targets(cmd: str, cfg) -> list[str]:
     """
     from ..ops.command_descriptor import by_name
 
+    if cmd == "reconcile":
+        return cfg.active_targets()
+    if cmd in ("capture-screens", "capture_screens"):
+        return []  # the capture's own default: English first (layout baseline), then active targets
     desc = by_name().get(cmd.replace("_", "-"))
     return cfg.active_targets() if desc is not None and desc.llm else list(cfg.targets)
 
@@ -169,19 +175,14 @@ def default_op_targets(cmd: str, cfg) -> list[str]:
 _LOG = logging.getLogger("llm_localizator.web")
 
 
-class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, BaseHTTPRequestHandler):
+class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, LiveRoutesMixin,
+               BaseHTTPRequestHandler):
     states: dict[str, AppState]   # injected by serve()
     default_project: str
     timeout = 60  # idle sockets must not pin a handler thread forever
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
         pass
-
-    def handle_error(self, request, client_address) -> None:
-        exc = sys.exc_info()[1]
-        if isinstance(exc, _CLIENT_GONE):
-            return
-        super().handle_error(request, client_address)
 
     def _stream_op(
         self, cfg, cmd: str, body: dict, *, actor_role: str | None = None,
@@ -256,6 +257,18 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
             })
         finally:
             stop_heartbeat.set()
+
+    def _forget_states(self, names: list[str]) -> None:
+        """Drop cached project state after its files or folder changed; it reloads on next use."""
+        with _STATES_LOCK:
+            for name in names:
+                entry = load_registry().get(name)
+                if name not in self.states or entry is None:
+                    continue
+                if name == self.default_project:
+                    self.states[name] = build_state(load_config(entry.config_path))
+                else:
+                    del self.states[name]
 
     def _state(self, project: str, *, check_access: bool = True) -> AppState:
         # Auth pages and early paint often send project="" — treat as default.
@@ -423,6 +436,8 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/usage/export":           "_get_usage_export",
         "/api/progress":               "_get_progress",
         "/api/translator-activity":    "_get_translator_activity",
+        "/api/actions":                "_get_actions",
+        "/api/screens":                "_get_screens",
         "/api/metrics":                "_get_metrics",
         "/api/status":                 "_get_status",
         "/api/scan/status":            "_get_scan_status",
@@ -435,6 +450,13 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/translator-lookup":      "_get_translator_lookup",
         "/api/translator-bundle":      "_get_translator_bundle",
         "/api/translator-config":      "_get_translator_config",
+        "/locmode.js":                 "_get_locmode_js",
+        "/overlay/pair":               "_get_overlay_pair",
+        "/api/live/events":            "_get_live_events",
+        "/api/live/pending":           "_get_live_pending",
+        "/api/live/catalog":           "_get_live_catalog",
+        "/api/live/status":            "_get_live_status",
+        "/api/live/ui-project":        "_get_live_ui_project",
     }
 
     def _redirect(self, location: str, *, cookie: str | None = None, no_store: bool = False) -> None:
@@ -546,6 +568,8 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
                             {"ok": False, "error": "authentication required"},
                             401,
                         )
+                    if not actor.approved:  # a self-registered account waiting for an Admin
+                        return self._send({"ok": False, "error": "account is not approved yet"}, 403)
                 elif get_pol == "admin":
                     actor = self._actor()
                     if not actor.is_admin:
@@ -638,6 +662,10 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/push-strings":      "_post_push_strings",
         "/api/export":            "_post_export",
         "/api/save":              "_post_save",
+        "/api/live/focus":        "_post_live_focus",
+        "/api/live/served":       "_post_live_served",
+        "/api/live/grant":        "_post_live_grant",
+        "/api/live/save-source":  "_post_live_save_source",
         "/api/preview":           "_post_preview",
         "/api/collection-file":   "_post_collection_file",
         "/api/mark-example":      "_post_mark_example",
@@ -651,6 +679,9 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         "/api/revert":            "_post_revert",
         "/api/agent-batches/reject": "_post_agent_reject",
         "/api/projects/add":       "_post_projects_add",
+        "/api/projects/pack":      "_post_projects_pack",
+        "/api/projects/restore":   "_post_projects_restore",
+        "/api/projects/relocate":  "_post_projects_relocate",
         "/api/import":            "_post_import",
         "/api/settings":          "_post_settings",
         "/api/project-config":    "_post_project_config",
@@ -694,7 +725,11 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
                 shell = (getattr(self, "shell_token", "") or "").encode("utf-8")
                 if not (secrets.compare_digest(got, expected.encode("utf-8"))
                         or (shell and secrets.compare_digest(got, shell))):
-                    return self._send({"error": "missing token"}, 403)
+                    from .live import HUB
+
+                    # A page paired in localization mode proves itself with its grant, from its own origin.
+                    if HUB.actor_for(self.headers.get("X-LLM-Grant"), self.headers.get("Origin")) is None:
+                        return self._send({"error": "missing token"}, 403)
             origin = self.headers.get("Origin")
             if not _origin_allowed(origin):
                 return self._send({"error": "origin not allowed"}, 403)
@@ -736,7 +771,7 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
 
             actor = self._actor(st.cfg)
             from .auth import locale_allowed, require_mutation
-            from .post_policy import POST_OPS, body_locales, policy_for
+            from .post_policy import POST_NOT_TRANSLATOR, POST_OPS, body_locales, policy_for
 
             policy = policy_for(url.path)
             if policy in ("admin", "edit", "read"):
@@ -753,6 +788,8 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
                             {"ok": False, "error": f"locale {loc} is not allowed for this user"},
                             403,
                         )
+                if url.path in POST_NOT_TRANSLATOR and actor.role == ROLE_TRANSLATOR and not actor.is_admin:
+                    return self._send({"ok": False, "error": "not allowed for a Translator"}, 403)
                 op_name = POST_OPS.get(url.path)
                 if op_name is not None and not actor.is_admin:
                     from .auth import require_op
@@ -831,6 +868,10 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         denied = require_op(actor, cmd, cfg=st.cfg)
         if denied is not None:
             return self._send(denied, 403)
+        if (cmd == "task" and str(body.get("action") or "list") != "list"
+                and actor.role == ROLE_TRANSLATOR and not actor.is_admin):
+            # A task grants write access (contribute_in_tasks_only), so a Translator cannot make their own.
+            return self._send({"ok": False, "error": "a Translator may only list tasks"}, 403)
         from .auth import resolve_locales
 
         raw_locales = body.get("locales")
@@ -900,6 +941,9 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         refresh_cmd = cmd.replace("-", "_") in {
             c.replace("-", "_") for c in _OPS_REFRESH_SIDECARS
         }
+        # Sync is asked for after outside edits, so even its preview drops cached numbers.
+        if cmd == "reconcile" and body.get("dry_run"):
+            refresh_sidecars_from_disk(st, bust_catalog=True)
         # Sidecar-writing ops use their own StateStore; refresh AppState.
         # Import refreshes even when ok is false, as long as rows were written.
         if (
@@ -957,6 +1001,12 @@ class _LoopbackServer(ThreadingHTTPServer):
     share 8770 and answer with each other's tokens. Off there; kept elsewhere for quick restarts (TIME_WAIT)."""
 
     allow_reuse_address = os.name != "nt"
+
+    def handle_error(self, request, client_address) -> None:
+        # A browser dropping an idle or preconnected socket is routine, not worth a traceback.
+        if isinstance(sys.exc_info()[1], _CLIENT_GONE):
+            return
+        super().handle_error(request, client_address)
 
 
 def _port_busy(port: int) -> bool:

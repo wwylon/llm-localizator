@@ -10,7 +10,7 @@ Every finding from `llm-localizator validate` (and the web UI) carries a V-code.
 | <a id="v03"></a>V03 | error | Plural lost, or required CLDR plural categories missing | Add every category the locale requires |
 | <a id="v04"></a>V04 | error | Glossary: do-not-translate term dropped or forbidden variant used | Use the glossary form |
 | <a id="v05"></a>V05 | error | Empty, over-long, or unexpected-newline output | Retranslate |
-| <a id="v06"></a>V06 | warning | Translation identical to source | Translate, or mark `intentional` |
+| <a id="v06"></a>V06 | warning | Translation identical to source. `status` does not count unchanged English prose as translated | Translate, or mark `intentional` |
 | <a id="v07"></a>V07 | warning | Stale: source changed since translation | Retranslate |
 | <a id="v08"></a>V08 | warning | Structure signature no longer matches source | Retranslate; run `migrate-state` if source is unchanged |
 | <a id="v09"></a>V09 | warning | Exceeds `maxChars` budget | Shorten |
@@ -34,6 +34,7 @@ Every finding from `llm-localizator validate` (and the web UI) carries a V-code.
 | <a id="v50"></a>V50 | error | Invented markup: `**`, `__` or backticks absent from the source, or text moved outside a whole-ICU message | Retranslate or `set` the plain text |
 | <a id="v51"></a>V51 | error | A leading `~ ≈ ± < > ×` was dropped or spelled out ("Około {t}"); the normalizer restores the common spellings | Keep the symbol |
 | <a id="v52"></a>V52 | error | A translation whose status is listed in `[review] require_approval_for` (`agent`, `machine`, `imported`) that no person has approved yet. Off unless that list is set (ADR-164) | Approve it in the review UI (Review → Needs review), or run `llm-localizator verify` |
+| <a id="v53"></a>V53 | error | Written in another language: Chinese/Japanese/Korean letters the source lacks, a non-Latin locale without its own script, or another Latin language's words and letters (ADR-173) | Retranslate: `llm-localizator improve` or clear the key and `translate`. If the text is right, mark it `intentional` |
 | <a id="v48"></a>V48 | warning | One glossary term is rendered several ways across keys (for example "bid" as zapowiedź, licytacja and oferta). Reported per term with the keys using a minority rendering; `term-report --json` lists them | Use the approved term, or the majority rendering when none is approved |
 | <a id="v47"></a>V47 | error | ICU structure changed: an argument's kind differs (`select` became `plural`), an ICU argument was dropped, or a `select`'s branch keys differ from the source | Restore the source's ICU structure; only plural categories may differ by locale |
 | <a id="v35"></a>V35 | warning | A source string reads as a fragment of a longer sentence (ends in a conjunction, comma or colon, or starts with a preposition) | Make it one sentence with placeholders |

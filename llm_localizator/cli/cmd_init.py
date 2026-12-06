@@ -106,6 +106,7 @@ def run(
         domain=args.domain or answers.get("domain"),
         provider=args.provider,
         approach=getattr(args, "approach", None) or answers.get("approach"),
+        scan_only=bool(getattr(args, "scan_only", False)),
     ))
     for line in result.lines:
         print(line)

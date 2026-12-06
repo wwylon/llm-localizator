@@ -7,6 +7,8 @@ from .base import LocaleProfile
 PROFILE = LocaleProfile(
     code="fi",
     name="Finnish",
+    stopwords=frozenset("ja ei on että tai ovat tämä kun jos myös vain sekä voit".split()),
+    letters="äöå",
     expansion_band=(1.2, 1.7),
     hyphenate=True,
     decimal_mark=",",

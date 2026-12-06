@@ -24,6 +24,7 @@ FORMATS = {
     "resx": "{namespace}.{locale}.resx",
     "qt-ts": "{namespace}_{locale}.ts",
     "chrome-messages": "_locales/{locale}/{namespace}.json",
+    "js-module": "{locale}.js",
 }
 
 DATA = {"greet": "Hello", "bye": "Goodbye, {name}", "quote": 'Say "hi"', "multi": "a\nb"}

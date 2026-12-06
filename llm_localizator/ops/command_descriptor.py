@@ -78,6 +78,7 @@ COMMANDS: tuple[CommandDescriptor, ...] = (
     CommandDescriptor("source-diff", "inspect", read_only=True),
     CommandDescriptor("patch", "review", path_keys=("out_dir",)),
     CommandDescriptor("ingest-visual", "review", path_keys=("file", "path")),
+    CommandDescriptor("capture-screens", "review"),
 )
 
 

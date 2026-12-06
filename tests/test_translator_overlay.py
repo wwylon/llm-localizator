@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.editor_source import editor_source
 import json
 import threading
 import urllib.request
@@ -193,7 +194,7 @@ def test_page_includes_translator_overlay() -> None:
     from pathlib import Path
     from llm_localizator.web.assets import WEB_FEATURES
 
-    editor = (Path(__file__).resolve().parents[1] / "llm_localizator" / "web" / "static" / "editor.js").read_text(encoding="utf-8")
+    editor = editor_source()
     assert "translator_overlay" in WEB_FEATURES
     # Overlay remains available via overlay.js; toolbar no longer ships Translator mode.
     assert "translator-mode-btn" not in editor

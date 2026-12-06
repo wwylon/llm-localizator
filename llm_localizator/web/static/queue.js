@@ -1,5 +1,5 @@
 (function () {
-  // Queue page (W3): the project's taskqueue blueprints with their status, read-only. The page never starts the
+  // Queue page (W3): the project's tqdaemon blueprints with their status, read-only. The page never starts the
   // daemon; the only write is "switch engine" (Admin), which rewrites blueprints that already exist.
   var page = document.getElementById("page");
   var root = document.getElementById("page-body");
@@ -54,11 +54,11 @@
     var dot = el("span", "status-dot status-offline");
     box.appendChild(dot);
     var text = !daemon.db
-      ? uiT("q_db_missing", "The taskqueue database was not found or could not be read, so task status is unknown.")
-      : uiT("q_daemon_down", "The taskqueue daemon is not running: queued tasks wait until it starts.");
+      ? uiT("q_db_missing", "The tqdaemon database was not found or could not be read, so task status is unknown.")
+      : uiT("q_daemon_down", "tqdaemon is not running: queued tasks wait until it starts.");
     box.appendChild(el("span", "", " " + text));
     box.appendChild(el("p", "field-hint", uiT(
-      "q_daemon_hint", "Start it from a terminal (tqdaemon); this page only reads the queue.")));
+      "q_daemon_hint", "Start it from a terminal with tq start; this page only reads the queue.")));
     return box;
   }
 
@@ -165,9 +165,9 @@
     if (data.tqAvailable === false) {
       // Optional dependency: without it every operation simply runs in this server process.
       var note = el("div", "settings-card");
-      note.appendChild(el("div", "section-label", uiT("q_no_tq_title", "taskqueue is not installed")));
+      note.appendChild(el("div", "section-label", uiT("q_no_tq_title", "tqdaemon is not installed")));
       note.appendChild(el("p", "field-hint", uiT("q_no_tq_body",
-        "That is fine: operations run here, in the web server, while you wait. Install taskqueue only if you want long translation runs to continue in the background and be listed on this page.")));
+        "That is fine: operations run here, in the web server, while you wait. Install tqdaemon only if you want long translation runs to continue in the background and be listed on this page.")));
       root.appendChild(note);
     }
     var b = banner(data.daemon || {});
@@ -176,7 +176,7 @@
     var head = el("div", "settings-card-head");
     head.appendChild(el("div", "section-label", uiT("q_title", "Queued jobs")));
     head.appendChild(el("p", "field-hint", uiT(
-      "q_hint", "Blueprints in experiments/operator_queue that run llm-localizator, with their taskqueue status.")));
+      "q_hint", "Blueprints in experiments/operator_queue that run llm-localizator, with their tqdaemon status.")));
     card.appendChild(head);
     if (!data.tasks || !data.tasks.length) {
       card.appendChild(el("p", "empty-state", uiT(

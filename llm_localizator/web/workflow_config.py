@@ -22,6 +22,7 @@ from ..core.workflow_rules import (
     normalize_workflow,
     script_warnings,
 )
+from .api_messages import err_payload
 from ..ops.workflow import (
     WorkflowSpec,
     get_workflow,
@@ -139,7 +140,7 @@ def get_named_workflow(cfg: ProjectConfig, name: str) -> dict[str, Any]:
     if spec is None and name == "default" and not (cfg.workflows or {}):
         spec = WorkflowSpec(name="default")
     if spec is None:
-        return {"ok": False, "error": f"unknown workflow {name!r}"}
+        return err_payload("api_err_unknown_workflow_x", name=name)
     return {
         "ok": True,
         **_spec_json(spec),
@@ -217,16 +218,16 @@ def save_workflows(
 ) -> dict[str, Any]:
     path = cfg.config_path
     if path is None:
-        return {"ok": False, "error": "config path is not set"}
+        return err_payload("api_err_config_path_is_not_set")
     if not isinstance(workflows, dict) or not workflows:
-        return {"ok": False, "error": "workflows must be a non-empty object"}
+        return err_payload("api_err_workflows_must_be_a_non_empty_object")
     doc = tomlkit.parse(path.read_text(encoding="utf-8"))
     table = tomlkit.table()
     for name, row in workflows.items():
         if not str(name).strip():
-            return {"ok": False, "error": "workflow name must not be empty"}
+            return err_payload("api_err_workflow_name_must_not_be_empty")
         if not isinstance(row, dict):
-            return {"ok": False, "error": f"workflow {name!r} must be an object"}
+            return err_payload("api_err_workflow_x_must_be_an_object", name=name)
         try:
             inner = _workflow_table(row, name)
         except ValueError as exc:
@@ -239,7 +240,7 @@ def save_workflows(
 
         bad = validate_webhook_url(hook)
         if bad:
-            return {"ok": False, "error": f"webhook URL: {bad}"}
+            return err_payload("api_err_webhook_url_x", name=bad)
         if "notify" not in doc:
             doc["notify"] = tomlkit.table()
         doc["notify"]["webhook"] = hook
@@ -264,9 +265,9 @@ def add_workflow(
     path = cfg.config_path
     name = str(name or "").strip()
     if path is None:
-        return {"ok": False, "error": "config path is not set"}
+        return err_payload("api_err_config_path_is_not_set")
     if not name:
-        return {"ok": False, "error": "workflow name must not be empty"}
+        return err_payload("api_err_workflow_name_must_not_be_empty")
     row = dict(row)
     dropped: list[str] = []
     if row.get("locales"):
@@ -278,7 +279,7 @@ def add_workflow(
     doc = tomlkit.parse(path.read_text(encoding="utf-8"))
     existing = doc.get("workflows")
     if existing is not None and name in existing and not overwrite:
-        return {"ok": False, "error": f"workflow {name!r} already exists in the target project"}
+        return err_payload("api_err_workflow_x_already_exists_in_the_target_project", name=name)
     try:
         inner = _workflow_table(row, name)
     except ValueError as exc:

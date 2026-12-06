@@ -31,7 +31,7 @@ translate run can cost money.
    ```bash
    llm-localizator translate --locales de
    ```
-   It queues through taskqueue when installed and runs inline otherwise. Never start a
+   It queues through tqdaemon when installed and runs inline otherwise. Never start a
    full sweep in a background shell.
    - **Agent approach:** you write the words yourself. Run `llm-localizator agent-backlog --locales de`,
      fill the catalogue, then run `llm-localizator adopt --locales de`.

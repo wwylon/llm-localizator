@@ -1,7 +1,7 @@
-"""Queue view and engine switch for the project's taskqueue blueprints (W3).
+"""Queue view and engine switch for the project's tqdaemon blueprints (W3).
 
 ``queue_payload`` is read-only: it lists the blueprint files under ``experiments/operator_queue`` that run
-llm-localizator and joins each with its row in the taskqueue SQLite DB, opened with ``mode=ro`` (the daemon owns
+llm-localizator and joins each with its row in tqdaemon's SQLite DB, opened with ``mode=ro`` (the daemon owns
 that file; the web UI never writes it and never starts the daemon).
 
 ``op_queue_engine`` rewrites only blueprints that already exist, with ``--engine <id>`` baked into ``args`` and
@@ -62,9 +62,12 @@ def _pid_alive(pid: int) -> bool:
 
 
 def daemon_running(home: Path) -> bool:
-    """True when ``daemon.pid`` names a live process. A missing or unreadable pid file means down."""
+    """True when ``daemon.pid`` names a live process. A missing or unreadable pid file means down.
+
+    tqdaemon writes ``<pid>:<process start time>``; older versions wrote the pid alone.
+    """
     try:
-        pid = int((home / "daemon.pid").read_text(encoding="utf-8").split()[0])
+        pid = int((home / "daemon.pid").read_text(encoding="utf-8").split()[0].split(":")[0])
     except (OSError, ValueError, IndexError):
         return False
     return _pid_alive(pid)

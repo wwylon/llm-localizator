@@ -1,4 +1,4 @@
-"""``llm-localizator queue-engine`` -- rewrite existing taskqueue blueprints for one engine (W3)."""
+"""``llm-localizator queue-engine`` -- rewrite existing tqdaemon blueprints for one engine (W3)."""
 
 from __future__ import annotations
 

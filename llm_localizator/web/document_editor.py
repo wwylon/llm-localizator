@@ -21,6 +21,8 @@ from ..projects.collections import (
 )
 from ..render import preview
 
+from .api_messages import err_payload
+
 __all__ = [
     "doc_namespace",
     "section_heading",
@@ -144,7 +146,7 @@ def save_collection_section(
     from ..catalog.provenance import PROVIDERS
 
     if index < 0:
-        return {"ok": False, "error": "section index out of range"}
+        return err_payload("api_err_section_index_out_of_range")
 
     raw_provider = None if provider is None else str(provider).strip().lower()
     if raw_provider is None or raw_provider == "":
@@ -163,7 +165,7 @@ def save_collection_section(
         stamp_status = "machine"
         trigger = "web-edit"
     else:
-        return {"ok": False, "error": f"unknown provider {provider!r}"}
+        return err_payload("api_err_unknown_provider_x", name=provider)
 
     cfg = st.cfg
     try:
@@ -184,7 +186,7 @@ def save_collection_section(
         pad_i = len(tgt_sections)
         tgt_sections.append(src_sections[pad_i] if pad_i < len(src_sections) else "")
     if index >= len(tgt_sections):
-        return {"ok": False, "error": "section index out of range"}
+        return err_payload("api_err_section_index_out_of_range")
 
     prev = tgt_sections[index]
     next_text = text if text.endswith("\n") or text == "" else text + "\n\n"

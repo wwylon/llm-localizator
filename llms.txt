@@ -41,6 +41,8 @@ llm-localizator skill install   # with user OK
 - `validate`, `scan`, `status`, `check-keys`, `agent-backlog` and `agent-hardcoded` need no
   model and no network: safe in CI. Prefer `--changed-only` on a dirty tree / PR.
 - Reusable GitHub Action: `wwylon/llm-localizator/.github/actions/check` (docs/ci.md).
+- `capture-screens <project>` (read-only status) reports screenshots per string and translations that
+  do not fit; `capture-screens <project> start` starts the app and rewrites en-XX: ask first.
 - Cloud engines run only with `[privacy] allow_cloud = true` and a monthly budget.
 - Do not invent commands or config keys; `llm-localizator --help` and docs/cli.md are the source.
 
@@ -50,4 +52,5 @@ llm-localizator skill install   # with user OK
 - Validation rules: https://github.com/wwylon/llm-localizator/blob/main/docs/validation-rules.md
 - Providers and engines: https://github.com/wwylon/llm-localizator/blob/main/docs/providers.md
 - Web UI: https://github.com/wwylon/llm-localizator/blob/main/docs/web.md
+- Moving projects (pack / unpack): https://github.com/wwylon/llm-localizator/blob/main/docs/moving-projects.md
 - Design decisions: https://github.com/wwylon/llm-localizator/tree/main/docs/decisions

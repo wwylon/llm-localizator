@@ -15,7 +15,7 @@
 > files, installing runtimes, starting servers, or using a cloud engine.
 
 جرّب الأداة قبل ربط تطبيقك: `llm-localizator demo` (فحوص سريعة) أو
-`llm-localizator demo --web` (واجهة مراجعة محلية على المثال المرفق).
+`llm-localizator demo --web` (واجهة المراجعة على العرض التوضيحي المدمج مع لقطات الشاشة).
 
 يطلب دليل الوكيل منه أن يسألك قبل أن يلمس تطبيقك. ويبقى القرار لك في اختيار اللغات
 والمسرد، ومن يكتب النصوص (`approach`)، وما الذي يُنشر.
@@ -67,11 +67,12 @@ llm-localizator approach <project> --set hybrid   # who writes the translations
 llm-localizator runtime install <project>         # plain JS apps: the shipped i18n.js ([web] runtime_path)
 # wire the UI: i18n.t('key') / data-i18n (agents follow `help agent` section 3)
 llm-localizator check-keys <project>              # every used key exists; en-XX current
-llm-localizator translate <project>               # queued (taskqueue); `tq status` to watch
+llm-localizator translate <project>               # queued (tqdaemon); `tq status` to watch
 llm-localizator validate <project>                # catalogue checks
 llm-localizator validate <project> --changed-only # after a PR: only namespaces touching git changes
 llm-localizator agent-hardcoded <project> --changed-only
 llm-localizator hardcoded-hunt <project> --serve  # en-XX crawl: what is still English on screen
+llm-localizator capture-screens <project> start --mode new --serve  # screenshot every string; layout per language
 llm-localizator web                               # review and fix in the editor
 llm-localizator cycle <project>                   # all of the checks above in one report
 llm-localizator review-risk <project> --locale pl # the translations to read first
@@ -102,6 +103,10 @@ llm-localizator review-risk <project> --locale pl # the translations to read fir
 | V50 | خطأ | ترميز غير موجود في المصدر (`**`، علامات الاقتباس المائلة)، أو نص خرج من رسالة ICU |
 | V51 | خطأ | حُذف رمز في البداية (`~` أو `≈` أو `<`) أو كُتب بالحروف |
 
+**لقطات الشاشة** (التشغيلات ← لقطات الشاشة، أو `capture-screens <project>`): كل نص داخل إطار في الصفحة التي يُستخدم فيها، بكل لغة. افتح لقطة لترى كل نصوصها؛ الإطارات الحمراء ترجمات لا تتسع (مقطوعة، أو تتجاوز حدودها، أو تلتف على أسطر أكثر من الإنجليزية). المشكلات الموجودة أصلًا في الإنجليزية مسألة تصميم لا ترجمة. تعرض الحالة أمر `improve --keys` للنصوص التي يجب تقصيرها. وفي المحرر يعرض *أين يُستخدم هذا النص* الإطارات نفسها. انقر على إطار أو نص في اللقطة لتصحيح الترجمة في مكانها؛ ويعيد *إعادة الإنشاء* التقاط الصفحة (فورًا أو بعد انتهاء الالتقاط الجاري)، ويسمّي *إضافة عنوان ووصف* الشاشة للجميع.
+
+**وضع التوطين** (تطبيقات JavaScript البسيطة مع وقت التشغيل المرفق، على localhost): اضغط *Ctrl+Shift+L* أو انقر على الزر الدائري *Aa* في تطبيقك العامل، ثم انقر *اربط* مرة واحدة، ثم انقر على أي نص لتصحيحه في مكانه (Enter يحفظ). اختر *على الشاشة الأخرى* لفتحه في المحرر على شاشة ثانية مع تفعيل *اتبع التطبيق*. يعني الخط البرتقالي أن التصحيح محفوظ لكن التطبيق ما زال يقدّم نسخة أقدم (حزمة مثبّتة أو بناء)؛ ويصبح أخضر حين يعرضه التطبيق. الإعداد: `docs/web-runtime.md`.
+
 **تقرير جولة الفحص** (`~/.llm_localize/data/<name>/qa/<ts>/index.md`):
 - **البقايا**: نص لا يزال بالإنجليزية في وضع en-XX. الصفوف الموسومة *dynamic* ليست في
   الكود المصدري؛ إنها تأتي من الخادم أو من واجهة برمجية، أو هي بيانات مستخدم.
@@ -131,7 +136,7 @@ llm-localizator import-review <project> review.csv --locale pl
 - [ ] `llm-localizator cycle <project>` لا يبلّغ عن أخطاء تحقق في هذه اللغة.
 - [ ] قرأ التسميات القصيرة والأزرار شخص يتحدث اللغة (القسم 6).
 - [ ] جولة en-XX لا تُظهر نصًا إنجليزيًا سوى الأسماء والبيانات والوحدات.
-- [ ] التخطيط مفحوص في لقطات الجولة للغات الطويلة أو المكتوبة من اليمين إلى اليسار.
+- [ ] التخطيط مُراجَع في صفحة لقطات الشاشة (*فقط ما فيه مشكلات في التخطيط*) لكل لغة تُصدرها.
 - [ ] أوامر CI في القسم 5 تنجح.
 
 ## 5. الإبقاء عليه في CI
@@ -190,3 +195,5 @@ llm-localizator check-keys <project>      # no missing keys, en-XX not stale
 - الإعدادات: `.llm-localize.toml` في مستودع التطبيق. المرجع هو `docs/configuration.md`.
 - الحالة والتقييمات والسجل والتقارير موجودة في `~/.llm_localize/data/<name>/`.
   لا يُكتب شيء في مستودع التطبيق سوى الكتالوجات، و`i18n.js` إن ثبّتّه.
+- لنقل المشاريع إلى حاسوب آخر: `llm-localizator pack` ثم `unpack` هناك. راجع
+  `docs/moving-projects.md`.

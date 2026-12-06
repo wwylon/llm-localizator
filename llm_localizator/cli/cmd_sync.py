@@ -37,7 +37,7 @@ def run_execute(args: argparse.Namespace) -> int:
     cfg = resolve(args.project, args.config)
     catalog = catalog_for(cfg)
     # Default gather-only. Opt in to in-process enqueue with --submit-translate
-    # (discouraged when the task is already under taskqueue — use on_complete).
+    # (discouraged when the task is already under tqdaemon — use on_complete).
     submit_translate = bool(getattr(args, "submit_translate", False)) and not args.dry_run
     if getattr(args, "no_translate", False):
         submit_translate = False

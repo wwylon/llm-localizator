@@ -50,6 +50,24 @@ def test_link_list_unlink(tmp_path, monkeypatch):
     assert not op_screenshot_link(cfg, ScreenshotLinkRequest(action="unlink", link=link_id)).ok
 
 
+def test_flat_catalogue_links_with_empty_namespace(tmp_path, monkeypatch):
+    # A flat catalogue (one file per locale) has namespace "". Uploads from the editor were saved but never
+    # linked, so no image appeared; listing one key must also not return every link in the project.
+    cfg = _cfg(tmp_path, monkeypatch)
+    res = op_screenshot_link(cfg, ScreenshotLinkRequest(
+        action="link", file="screenshots/home.png", namespace="", key="title"))
+    assert res.ok, res.summary
+    assert res.summary.endswith("to title")
+    other = op_screenshot_link(cfg, ScreenshotLinkRequest(
+        action="link", file="screenshots/home.png", namespace="", key="subtitle"))
+    assert other.ok
+    listed = op_screenshot_link(cfg, ScreenshotLinkRequest(namespace="", key="title")).data["links"]
+    assert [(l["namespace"], l["key"]) for l in listed] == [("", "title")]
+    assert len(op_screenshot_link(cfg, ScreenshotLinkRequest()).data["links"]) == 2
+    assert not op_screenshot_link(cfg, ScreenshotLinkRequest(
+        action="link", file="screenshots/home.png", namespace="", key="")).ok
+
+
 def test_refuses_bad_files_and_regions(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     for bad in ("../x.png", "screenshots/missing.png", "notes.txt"):

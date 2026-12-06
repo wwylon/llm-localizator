@@ -1,7 +1,8 @@
 """Read-only report of hardcoded product strings for an external agent.
 
 The engine does not rewrite consumer source and does not invent keys.
-``scan`` still writes usage artefacts; this command writes nothing.
+It never edits the consumer's source or catalogues. It does write the engine's
+own scan cache, and report files when a large report is split.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from ..projects.paths import project_path
 __all__ = ["op_agent_hardcoded", "catalogue_gap_audit", "scan_cache_status"]
 
 # Bump when a scanner change should invalidate every stored per-file result.
-_SCAN_VERSION = 71  # bump on any scanner change; history: docs/scanners.md "Scanner versions"
+_SCAN_VERSION = 73  # bump on any scanner change; history: docs/scanners.md "Scanner versions"
 
 _PROMPT = (
     "List user-visible string literals in this source file that are NOT already "
@@ -652,12 +653,20 @@ def scan_cache_status(cfg: ProjectConfig, *, max_age: float = 0.0) -> dict:
     from ..catalog.scan_decisions import ScanDecisions, hit_id
 
     live = {hit_id(h.get("file", ""), h.get("text", "")) for h in _cached_hits(cached)}
+    # Findings still waiting for a decision: what the guide step counts.
+    decided = ScanDecisions.for_project(cfg).items()
+    undecided = dict.fromkeys(counts, 0)
+    for hit in _cached_hits(cached):
+        if hit_id(hit.get("file", ""), hit.get("text", "")) not in decided:
+            level = hit.get("confidence", "medium")
+            undecided[level] = undecided.get(level, 0) + 1
     next_steps = _hardcoded_next_steps(
-        cfg, cached=True, stale=stale, counts=counts, en_xx=en_xx, help_xx=help_xx,
+        cfg, cached=True, stale=stale, counts=undecided, en_xx=en_xx, help_xx=help_xx,
     )
     out = {
         "decisions": ScanDecisions.for_project(cfg).summary(live),
-        "cached": True, "stale": stale, "counts": counts, "ts": cached.get("ts"),
+        "cached": True, "stale": stale, "counts": counts, "undecided": undecided,
+        "ts": cached.get("ts"),
         "filesScanned": cached.get("filesScanned", 0), "total": sum(counts.values()),
         "qaLocales": qa_locales, "enXx": en_xx, "next": next_steps,
         "qaCrawl": latest_qa_report(cfg),
@@ -676,11 +685,14 @@ def cached_hit_rows(
     offset: int = 0,
     limit: int | None = DEFAULT_HIT_PAGE,
     confidence: str | None = None,
+    undecided_only: bool = False,
 ) -> dict:
     """Hits of the last stored scan with decision ids; never scans (W5 findings page).
 
     ``id`` is :func:`hit_id` (file + text), the id ``scan-decide`` takes. Ignored hits stay in the list so the page can
-    show and reset them. ``limit`` defaults to :data:`DEFAULT_HIT_PAGE`; pass ``limit=None`` for every hit.
+    show and reset them, unless ``undecided_only``: then they are dropped *before* paging, so a page is never empty
+    while undecided hits remain. ``undecided`` counts the hits still waiting per confidence tier.
+    ``limit`` defaults to :data:`DEFAULT_HIT_PAGE`; pass ``limit=None`` for every hit.
     """
     from ..catalog.scan_decisions import ScanDecisions, hit_id
 
@@ -688,7 +700,7 @@ def cached_hit_rows(
     if cached is None:
         return {
             "cached": False, "ts": None, "hits": [], "filesScanned": 0,
-            "total": 0, "filteredTotal": 0, "offset": 0, "limit": limit,
+            "total": 0, "filteredTotal": 0, "offset": 0, "limit": limit, "undecided": {},
         }
     decided = ScanDecisions.for_project(cfg).items()
     hits = []
@@ -699,8 +711,15 @@ def cached_hit_rows(
         h["decision"] = entry.get("status") if entry else None
         hits.append(h)
     total = len(hits)
+    undecided = {"high": 0, "medium": 0, "low": 0}
+    for h in hits:
+        if not h["decision"]:
+            level = h.get("confidence") or "medium"
+            undecided[level] = undecided.get(level, 0) + 1
     if confidence and confidence != "all":
         hits = [h for h in hits if (h.get("confidence") or "medium") == confidence]
+    if undecided_only:
+        hits = [h for h in hits if not h["decision"]]
     filtered = len(hits)
     start = max(0, int(offset or 0))
     if limit is None:
@@ -710,7 +729,7 @@ def cached_hit_rows(
     return {
         "cached": True, "ts": cached.get("ts"), "hits": page,
         "filesScanned": cached.get("filesScanned", 0),
-        "total": total, "filteredTotal": filtered, "offset": start, "limit": limit,
+        "total": total, "filteredTotal": filtered, "offset": start, "limit": limit, "undecided": undecided,
     }
 
 

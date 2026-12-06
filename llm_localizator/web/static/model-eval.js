@@ -228,7 +228,7 @@
     actions.appendChild(dryBtn);
     actions.appendChild(el(
       "span", "field-hint",
-      uiT("me_queue_hint", "Queued in taskqueue (ADR-28). Time depends on model and sample size."),
+      uiT("me_queue_hint", "Queued in tqdaemon (ADR-28). Time depends on model and sample size."),
     ));
     setup.appendChild(actions);
     panel.appendChild(setup);

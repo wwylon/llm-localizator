@@ -324,7 +324,31 @@ def _payload(
     batch_item.risk = level
     label = f"{item.namespace}.{item.key}" if item.namespace else item.key
     batch_item.ui_role = _roles_for(cfg).get(label) or _roles_for(cfg).get(item.key) or ""
+    if getattr(cfg, "ui_context", False):
+        batch_item.ui_screen = _screens_for(cfg).get(label, "")
     return batch_item
+
+
+_SCREEN_CACHE: dict[str, tuple[float, dict[str, str]]] = {}
+
+
+def _screens_for(cfg) -> dict[str, str]:
+    """Key -> captured UI context line (ADR-170), cached by ``current.json`` mtime."""
+    from pathlib import Path
+
+    from ..catalog.screens import SCREENS_DIR, ui_context_by_key
+
+    try:
+        root = Path(cfg.data_root())
+        mtime = (root / SCREENS_DIR / "current.json").stat().st_mtime
+    except (OSError, TypeError, AttributeError):
+        return {}
+    cached = _SCREEN_CACHE.get(str(root))
+    if cached and cached[0] == mtime:
+        return cached[1]
+    lines = ui_context_by_key(root, cfg.source_locale)
+    _SCREEN_CACHE[str(root)] = (mtime, lines)
+    return lines
 
 
 _ROLE_CACHE: dict[str, tuple[float, dict[str, str]]] = {}

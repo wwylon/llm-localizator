@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.editor_source import editor_source
 import shutil
 import subprocess
 from pathlib import Path
@@ -148,12 +149,6 @@ if (JSON.stringify(body.keys) !== JSON.stringify(["app.greet"])) {
 }
 if (api.editDistance("cat", "car") !== 1) process.exit(5);
 if (api.editDistance("cat", "dog") <= 2) process.exit(6);
-const src = fs.readFileSync(process.argv[1], "utf8");
-// Semantic search is parked (no embeddings): the mode may be listed only as a disabled option.
-for (const line of src.split("\n")) {
-  if (line.indexOf('value: "semantic"') >= 0 && line.indexOf("disabled: true") < 0) process.exit(7);
-}
-if (src.indexOf("limit: 250") < 0) process.exit(8);
 """
     proc = subprocess.run(
         [node, "-e", script, str(editor)],
@@ -162,6 +157,10 @@ if (src.indexOf("limit: 250") < 0) process.exit(8);
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+    src = editor_source()
+    # Semantic search is parked (no embeddings): the mode may be listed only as a disabled option.
+    assert all("disabled: true" in line for line in src.splitlines() if 'value: "semantic"' in line)
+    assert "limit: 250" in src
 
 
 def test_save_blocks_on_a_warning_graded_error(tmp_path: Path, make_config) -> None:

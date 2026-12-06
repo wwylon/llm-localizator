@@ -8,6 +8,7 @@ from ..projects import ProjectConfig
 from .init import op_init
 from .types import GuideRequest, InitRequest
 from .dispatch_cmds import STREAMABLE, _REGISTRY
+from ..catalog.action_log import log_action
 from .dispatch_util import (
     Reporter,
     _READ_ONLY_OPS,
@@ -123,6 +124,15 @@ def _dispatch_op_inner(
 
     try:
         result = _dispatch_op_body(cfg, command, body, report=report)
+        if cfg is not None and not _page_load(command, body):
+            log_action(
+                cfg, op_name, source="web", user=actor_name or "",
+                locales=body.get("locales") or body.get("locale"),
+                exit_code=int(result.get("exit_code", 0 if result.get("ok", True) else 1)),
+                seconds=time.perf_counter() - started,
+                summary=("preview: " if body.get("dry_run") else "")
+                + str(result.get("summary") or result.get("error") or ""),
+            )
         exit_code = int(result.get("exit_code", 0 if result.get("ok", True) else 1))
     except FieldError as exc:
         return {"ok": False, "error": str(exc), "exit_code": 64, "summary": str(exc)}
@@ -158,6 +168,24 @@ def _dispatch_op_inner(
     return result
 
 
+#: Asked by pages on their own; recording them would bury the real actions.
+_UNRECORDED = frozenset({"guide", "help", "commands", "projects", "source_review_queue", "estimate_cost"})
+
+
+def _page_load(command: str, body: dict) -> bool:
+    """True for a call that only fills a page: recorded history is what someone started."""
+    if command in _UNRECORDED:
+        return True
+    action = str(body.get("action") or "")
+    if command == "engine":
+        return action not in ("apply", "fetch")
+    if command == "places":
+        return action not in ("set", "unset")
+    if command == "approach":
+        return not (body.get("set_to") or body.get("set"))
+    return command == "workflow" and not body.get("name")
+
+
 def _dispatch_op_body(
     cfg: ProjectConfig | None,
     command: str,
@@ -190,6 +218,7 @@ def _dispatch_op_body(
             model=body.get("model") or None,
             domain=body.get("domain") or None,
             provider=body.get("provider") or None,
+            scan_only=bool(body.get("scan_only")),
         )
         if not req.directory and cfg is not None:
             req.directory = str(cfg.root)

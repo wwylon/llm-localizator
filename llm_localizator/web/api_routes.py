@@ -27,6 +27,7 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/export", "Export catalogue slice"),
     ("POST", "/api/export", "Export with posted filter"),
     ("GET", "/api/screenshot", "Screenshot for a key"),
+    ("GET", "/api/screens", "Captured screenshots of a key, with boxes"),
     ("GET", "/api/commands", "Ops command manifest"),
     ("GET", "/api/version", "Package version and UI digest"),
     ("GET", "/api/history", "History events for a key"),
@@ -81,11 +82,12 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/usage/export", "Ledger events as CSV for a period"),
     ("GET", "/api/progress", "Progress and ETA"),
     ("GET", "/api/translator-activity", "Per-translator edit activity"),
+    ("GET", "/api/actions", "History of actions run on the project"),
     ("GET", "/api/metrics", "Edit rate, cycle time and coverage trend; by=user|locale|locale+user with format=csv for the activity report (Admin/Supervisor)"),
     ("GET", "/api/status", "Coverage summary; group_by=screen groups by screen"),
     ("GET", "/api/scan/status", "Hardcoded-string scan cache: age, counts, stale flag"),
     ("GET", "/api/scan/hits", "Hits of the stored hardcoded-string scan with decision ids and status (no scan)"),
-    ("GET", "/api/queue", "Blueprint tasks with taskqueue status, engine, model, VRAM and lane (read-only)"),
+    ("GET", "/api/queue", "Blueprint tasks with tqdaemon status, engine, model, VRAM and lane (read-only)"),
     ("GET", "/api/analysis", "Pre-run TM analysis"),
     ("GET", "/api/analysis/report", "Pre-translation report: due strings, TM bands, effort, cost"),
     ("GET", "/api/review/tickets", "Review tickets"),
@@ -98,6 +100,15 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/api/translator-lookup", "Overlay key lookup"),
     ("GET", "/api/translator-bundle", "Overlay translation bundle"),
     ("GET", "/api/translator-config", "Overlay config"),
+    ("GET", "/api/live/events", "Localization mode stream: focus and saved events for a project (ADR-172)"),
+    ("GET", "/api/live/pending", "Saved fixes the running app may not serve yet, with the repo catalogue hash"),
+    ("GET", "/api/live/catalog", "Flat catalogue of one locale as the repo holds it now"),
+    ("GET", "/api/live/status", "Status of every string in one locale (missing, machine, stale, …)"),
+    ("GET", "/api/live/ui-project", "Which project holds this web UI's own texts (localization mode on the UI)"),
+    ("POST", "/api/live/focus", "The app reports the string you clicked or hover"),
+    ("POST", "/api/live/served", "The app reports values it serves; matching pending fixes clear"),
+    ("POST", "/api/live/grant", "Pair a page on another local port (same-origin approval only)"),
+    ("POST", "/api/live/save-source", "Fix one source-language text in place (same placeholders; translations go stale)"),
     ("POST", "/api/save", "Save a translation"),
     ("POST", "/api/flag", "Flag a key"),
     ("POST", "/api/verify", "Mark verified"),
@@ -118,6 +129,9 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/revert", "Revert to a history value"),
     ("POST", "/api/agent-batches/reject", "Undo pending agent edits (restore pre-agent values)"),
     ("POST", "/api/projects/add", "Register a project folder (preview; confirm=true writes, Admin)"),
+    ("POST", "/api/projects/pack", "Download one project or all as a .llmpack file (Admin)"),
+    ("POST", "/api/projects/restore", "Restore a .llmpack from this machine (preview; confirm=true writes, Admin)"),
+    ("POST", "/api/projects/relocate", "Point a project at the folder it moved to (Admin)"),
     ("POST", "/api/retranslate", "Retranslate selected keys"),
     ("POST", "/api/reload", "Reload project from disk"),
     ("POST", "/api/save-ui-locale", "Save a UI chrome string"),
@@ -147,15 +161,15 @@ _GROUP_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Glossary and config", ("/api/glossary", "/api/project-config", "/api/settings")),
     ("Workflows and branches", ("/api/workflow", "/api/branches")),
     ("Reporting", ("/api/usage", "/api/progress", "/api/metrics", "/api/status",
-                   "/api/scan/", "/api/analysis", "/api/translator-activity",
+                   "/api/scan/", "/api/analysis", "/api/translator-activity", "/api/actions",
                    "/api/overview")),
     ("Review", ("/api/review/",)),
-    ("Overlay", ("/api/translator-", "/api/resolve")),
+    ("Overlay", ("/api/translator-", "/api/resolve", "/api/live/")),
     ("Translation", ("/api/ops/", "/api/retranslate", "/api/model", "/api/provider-status",
                      "/api/translate-enabled", "/api/commands")),
     ("Strings", ("/api/messages", "/api/save", "/api/flag", "/api/verify", "/api/context",
                  "/api/mark-", "/api/history", "/api/findings", "/api/lock", "/api/revert",
-                 "/api/preview", "/api/validate-key", "/api/screenshot",
+                 "/api/preview", "/api/validate-key", "/api/screens",
                  "/api/collection")),
     ("Projects", ("/api/projects", "/api/locales", "/api/add-locale", "/api/remove-locale",
                   "/api/reload", "/api/ui-locales", "/api/save-ui-locale", "/api/version")),
@@ -201,9 +215,7 @@ API_DETAILS: dict[tuple[str, str], dict] = {
                    '  "key": "save",\n  "value": "Änderungen speichern",\n'
                    '  "provider": "agent",   // optional\n  "model": "…"           // optional\n}',
         "response": '// Success\n{ "ok": true, … }\n\n// Rejected by validation\n{ "ok": false, "error": "…" }',
-        "note": "Runs the same validation rules as the editor. Provider "
-                "<code>agent</code> keeps agent edits distinguishable from human edits "
-                "in history (ADR-19).",
+        "note_key": "mkt_api_detail_save_note",
     },
     ("POST", "/api/push-strings"): {
         "request": '{\n  "project": "bridge",\n  "namespace": "onboarding",\n'
@@ -211,9 +223,7 @@ API_DETAILS: dict[tuple[str, str], dict] = {
                    '    "step2.title": "Connect your repo"\n  },\n  "dry_run": false\n}',
         "response": '{\n  "ok": true,\n  "added": 2,\n  "updated": 0,\n'
                     '  "skipped": 0,\n  "stale_marked": 0\n}',
-        "note": "New strings are written into the source catalogue; changed values "
-                "mark existing translations stale. Needs a token. Use from CI after "
-                "extracting strings.",
+        "note_key": "mkt_api_detail_push_note",
     },
     ("GET", "/api/bundle"): {
         "params": (
@@ -227,14 +237,12 @@ API_DETAILS: dict[tuple[str, str], dict] = {
         "response": '{\n  "ok": true,\n  "locale": "de",\n  "etag": "a3f9e1b2…",\n'
                     '  "generated_at": "2026-10-19T08:00:00Z",\n'
                     '  "messages": { "common": { "save": "Änderungen speichern" } }\n}',
-        "note": "Read-only and CORS-checked against allowed origins. Send "
-                "<code>If-None-Match</code> with the ETag for a 304 instead of the full bundle.",
+        "note_key": "mkt_api_detail_bundle_note",
     },
     ("POST", "/api/ops/{command}"): {
         "request": "POST /api/ops/translate\n"
                    '{ "project": "bridge", "locales": ["de", "pl"], "dry_run": false }',
         "response": "// Same result shape as the CLI command (see docs/cli.md)",
-        "note": "Any command listed by the commands endpoint runs through the same "
-                "operation layer as the CLI.",
+        "note_key": "mkt_api_detail_ops_note",
     },
 }

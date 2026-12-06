@@ -6,10 +6,15 @@ import json
 import re
 from pathlib import Path
 
+from typing import TYPE_CHECKING
+
 from ..catalog import FlagStore
 from ..catalog.io import atomic_write_text
-from .server import AppState
 from ..catalog.io import read_json
+from .api_messages import err_payload, _load_web_ui_en, web_ui_locales_dir
+
+if TYPE_CHECKING:
+    from .server_logic import AppState
 
 __all__ = [
     "WEB_UI_NS",
@@ -24,35 +29,16 @@ __all__ = [
     "translator_config_web_ui",
     "web_ui_locales_dir",
     "web_ui_overrides_dir",
+    "_load_web_ui_en",
 ]
 
 WEB_UI_NS = "__web_ui__"
 _LOCALE_RE = re.compile(r"^[a-z]{2}(?:-[A-Z][a-z]+)?$")
-_WEB_UI_EN: tuple[int, dict[str, str]] | None = None
-
-
-def web_ui_locales_dir() -> Path:
-    return Path(__file__).parent / "locales"
 
 
 def web_ui_overrides_dir(state_root: Path) -> Path:
     """Per-project overrides for chrome strings (writable; package dir is not)."""
     return Path(state_root) / "web_ui"
-
-
-def _load_web_ui_en() -> dict[str, str]:
-    global _WEB_UI_EN
-    path = web_ui_locales_dir() / "en.json"
-    try:
-        mtime = path.stat().st_mtime_ns
-    except OSError:
-        mtime = -1
-    if _WEB_UI_EN is not None and _WEB_UI_EN[0] == mtime:
-        return _WEB_UI_EN[1]
-    data = read_json(path)
-    parsed = {k: str(v) for k, v in data.items()}
-    _WEB_UI_EN = (mtime, parsed)
-    return parsed
 
 
 def _read_locale_json(path: Path) -> dict[str, str]:
@@ -216,17 +202,14 @@ def save_web_ui_string(
     state_root: Path | None = None,
 ) -> dict:
     if locale == "en":
-        return {"ok": False, "error": "English is the source locale; edit en.json in the package"}
+        return err_payload("api_err_english_is_the_source_locale_edit_en_json_in_the")
     if not _LOCALE_RE.fullmatch(locale):
-        return {"ok": False, "error": "invalid locale"}
+        return err_payload("api_err_invalid_locale")
     en = _load_web_ui_en()
     if key not in en:
-        return {"ok": False, "error": f"{key} is not a web UI string key"}
+        return err_payload("api_err_x_is_not_a_web_ui_string_key", name=key)
     if state_root is None:
-        return {
-            "ok": False,
-            "error": "state root required to save UI locale overrides",
-        }
+        return err_payload("api_err_state_root_required_to_save_ui_locale_overrides")
     out_dir = web_ui_overrides_dir(state_root)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{locale}.json"
@@ -272,7 +255,7 @@ def flag_key(st: AppState, locale: str, namespace: str, key: str,
 
     store = FlagStore(st.cfg.flags_path)
     if not store.path:
-        return {"ok": False, "error": "no [state] flags path configured"}
+        return err_payload("api_err_no_state_flags_path_configured")
     with project_mutation_lock(st.cfg):
         added = store.append({
             "locale": locale,

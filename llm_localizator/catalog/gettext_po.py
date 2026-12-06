@@ -86,6 +86,8 @@ class PoEntry:
     references: list[str] = field(default_factory=list)    # '#: '
     flags: list[str] = field(default_factory=list)         # '#, '
     obsolete: bool = False
+    previous: list[str] = field(default_factory=list)      # '#| ' lines, as written
+    raw_obsolete: list[str] = field(default_factory=list)  # '#~' lines, as written
 
     @property
     def key(self) -> str:
@@ -105,6 +107,8 @@ def _copy_po_entry(entry: PoEntry) -> PoEntry:
         references=list(entry.references),
         flags=list(entry.flags),
         obsolete=entry.obsolete,
+        previous=list(entry.previous),
+        raw_obsolete=list(entry.raw_obsolete),
     )
 
 
@@ -145,6 +149,9 @@ def parse_po(text: str) -> list[PoEntry]:
                 current.flags.extend(f.strip() for f in line[2:].split(","))
             elif line.startswith("#~"):
                 current.obsolete = True
+                current.raw_obsolete.append(line)
+            elif line.startswith("#|"):
+                current.previous.append(line)
             else:
                 current.comments.append(line[1:].strip())
             continue
@@ -246,6 +253,11 @@ def render_po(entries: list[PoEntry], width: int | None = None) -> str:
             out.append(f"#: {r}")
         if entry.flags:
             out.append("#, " + ", ".join(dict.fromkeys(entry.flags)))
+        out += entry.previous
+        if entry.raw_obsolete:
+            out += entry.raw_obsolete
+            out.append("")
+            continue
         if entry.msgctxt is not None:
             out += _emit_field("msgctxt", entry.msgctxt, width)
         out += _emit_field("msgid", entry.msgid, width)
@@ -413,8 +425,12 @@ class GettextPoCatalog(Catalog):
                 entry.msgstr = value
                 entry.msgstr_plural = {}
 
-            # A machine translation is no longer fuzzy.
-            entry.flags = [f for f in entry.flags if f != "fuzzy"]
+            # A rewritten translation is no longer fuzzy; an unchanged one still is.
+            if cached is None or (entry.msgstr, entry.msgstr_plural) != (
+                cached.msgstr, cached.msgstr_plural
+            ):
+                entry.flags = [f for f in entry.flags if f != "fuzzy"]
+                entry.previous = []
             out.append(entry)
 
         # Keep obsolete (#~) entries not rewritten; drop live orphans so
@@ -422,9 +438,7 @@ class GettextPoCatalog(Catalog):
         written = set(messages)
         out += [
             _copy_po_entry(e) for e in existing
-            if e.key not in written
-            and e.obsolete
-            and not (e.msgid == "" and not e.msgctxt)
+            if e.obsolete and (e.raw_obsolete or e.key not in written)
         ]
 
         path.parent.mkdir(parents=True, exist_ok=True)

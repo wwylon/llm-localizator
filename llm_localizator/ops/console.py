@@ -361,13 +361,14 @@ def usage_export_csv(cfg: ProjectConfig, period: str = "month", *, today: date |
     start, end = _period_bounds(period, today, first)
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(["ts", "locale", "provider", "model", "input_tokens", "output_tokens", "characters", "usd"])
+    writer.writerow(["ts", "locale", "provider", "model", "input_tokens", "output_tokens", "characters", "usd",
+                     "cache_read_tokens", "cache_write_tokens"])
     for e in ledger:
         if start <= e["_day"] <= end:
             writer.writerow([
                 e.get("ts", ""), e.get("locale", ""), e.get("kind", ""), e.get("model", ""),
                 e.get("input_tokens", ""), e.get("output_tokens", ""), e.get("characters", ""),
-                e.get("usd", ""),
+                e.get("usd", ""), e.get("cache_read_tokens", ""), e.get("cache_write_tokens", ""),
             ])
     return buf.getvalue()
 

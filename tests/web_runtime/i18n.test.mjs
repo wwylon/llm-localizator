@@ -1,5 +1,5 @@
-// node --test tests/web_runtime  — the shipped browser runtime (ADR-118).
-// Runs llm_localize/web_runtime/i18n.js in a vm context with a fake window.
+// node --test tests/web_runtime/i18n.test.mjs  — the shipped browser runtime (ADR-118).
+// Runs llm_localizator/web_runtime/i18n.js in a vm context with a fake window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const SRC = readFileSync(
-  fileURLToPath(new URL('../../llm_localize/web_runtime/i18n.js', import.meta.url)), 'utf8');
+  fileURLToPath(new URL('../../llm_localizator/web_runtime/i18n.js', import.meta.url)), 'utf8');
 
 function storage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -22,9 +22,16 @@ class El {
   constructor(tag, attrs = {}, kids = []) {
     this.nodeType = 1; this.tagName = tag; this.attrs = { ...attrs }; this.childNodes = kids;
     this.id = attrs.id || '';
+    this.style = {}; this.listeners = {};
   }
   getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; }
   setAttribute(n, v) { this.attrs[n] = String(v); }
+  removeAttribute(n) { delete this.attrs[n]; }
+  addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  fire(type, ev = {}) {
+    (this.listeners[type] || []).forEach((fn) => fn({ preventDefault() {}, stopPropagation() {}, ...ev }));
+  }
+  remove() { this.removed = true; }
   get textContent() { return this.childNodes.map((k) => k.nodeValue ?? k.textContent).join(''); }
   set textContent(v) { this.childNodes = [{ nodeType: 3, nodeValue: v }]; }
   matches(sel) {
@@ -37,12 +44,18 @@ function text(v) { return { nodeType: 3, nodeValue: v }; }
 
 function makeDoc(elements = []) {
   const head = { kids: [], appendChild(n) { this.kids.push(n); } };
+  const body = { kids: [], appendChild(n) { this.kids.push(n); } };
+  const keyListeners = [];
   return {
-    readyState: 'complete', cookie: '', head,
+    readyState: 'complete', cookie: '', head, body, keyListeners,
+    pressKey(ev) {
+      keyListeners.forEach((fn) => fn({ preventDefault() {}, ctrlKey: false, shiftKey: false, altKey: false,
+        metaKey: false, ...ev }));
+    },
     documentElement: { lang: '', dir: '' },
     createElement: (tag) => new El(tag),
     getElementById: (id) => head.kids.find((k) => k.id === id) || null,
-    addEventListener() {},
+    addEventListener(type, fn) { if (type === 'keydown') keyListeners.push(fn); },
     querySelectorAll: (sel) => elements.filter((e) => e.matches(sel)),
   };
 }
@@ -103,7 +116,7 @@ const AR = {
 
 test('version header and API', async () => {
   const { i18n } = await load({ catalogs: { en: EN } });
-  assert.match(SRC.slice(0, 120), /llm-localize web runtime v\d+\.\d+\.\d+/);
+  assert.match(SRC.slice(0, 120), /llm-localizator web runtime v\d+\.\d+\.\d+/);
   assert.equal(i18n.version, SRC.match(/v(\d+\.\d+\.\d+)/)[1]);
   assert.equal(i18n.locale, 'en');
 });
@@ -235,7 +248,9 @@ test('overlay gating: localhost + ?translate=1, remembered, off with ?translate=
   const overlay = { enabled: true, api: 'http://127.0.0.1:8770/', project: 'demo' };
   const off = await load({ config: { overlay } });
   assert.equal(off.i18n.overlay, false);
-  assert.equal(off.win.__LLM_TRANSLATOR__, undefined);
+  // Localization mode (ADR-172) is available on localhost without ?translate=1; nothing is loaded yet.
+  assert.equal(off.i18n.localizationMode, true);
+  assert.equal(off.win.document.head.kids.length, 0);
   const remote = await load({ href: 'https://app.example.com/?translate=1', config: { overlay } });
   assert.equal(remote.i18n.overlay, false);
   const on = await load({ href: 'http://127.0.0.1:5000/?translate=1', config: { overlay } });
@@ -259,4 +274,51 @@ test('overlay applyTranslation updates the live catalogue', async () => {
   });
   win.__LLM_TRANSLATOR__.applyTranslation({ key: 'hi', value: 'Howdy {name}' });
   assert.equal(i18n.t('hi', { name: 'B' }), 'Howdy B');
+});
+
+test('localization mode: hotkey and button load locmode.js on localhost only (ADR-172)', async () => {
+  const overlay = { enabled: true, api: 'http://127.0.0.1:8770', project: 'demo' };
+  const page = await load({ config: { overlay }, catalogs: { en: EN } });
+  const doc = page.win.document;
+  assert.equal(doc.body.kids.length, 1, 'floating button shown');
+  const button = doc.body.kids[0];
+  assert.equal(button.className, 'llm-locmode-button');
+  doc.pressKey({ key: 'l', ctrlKey: true });
+  assert.equal(doc.head.kids.length, 0, 'Ctrl+L alone belongs to the browser');
+  doc.pressKey({ key: 'L', ctrlKey: true, shiftKey: true });
+  const script = doc.head.kids.find((k) => k.tagName === 'script');
+  assert.equal(script.src, 'http://127.0.0.1:8770/locmode.js');
+  assert.equal(page.win.localStorage.getItem('llm_locmode'), '1');
+  button.fire('click');
+  assert.equal(doc.head.kids.length, 1, 'a second toggle while loading does not inject twice');
+
+  const remote = await load({ href: 'https://app.example.com/', config: { overlay } });
+  assert.equal(remote.i18n.localizationMode, false);
+  assert.equal(remote.win.document.body.kids.length, 0);
+  const noButton = await load({ config: { overlay: { ...overlay, button: false, hotkey: 'alt+shift+t' } } });
+  assert.equal(noButton.win.document.body.kids.length, 0);
+  noButton.win.document.pressKey({ key: 't', altKey: true, shiftKey: true });
+  assert.equal(noButton.win.document.head.kids.length, 1);
+  const auto = await load({ config: { overlay: { ...overlay, button: 'auto' } } });
+  assert.equal(auto.win.document.body.kids.length, 0, 'auto: hidden until first use');
+  const hidden = await load({ config: { overlay }, local: { llm_locmode_button_hidden: '1' } });
+  assert.equal(hidden.win.document.body.kids.length, 0);
+  const resumed = await load({ config: { overlay }, local: { llm_locmode: '1' } });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(resumed.win.document.head.kids.length, 1, 'mode left on: loads again after a reload');
+});
+
+test('bridge keeps what the app served apart from fixes shown on top', async () => {
+  const { win, i18n } = await load({
+    config: { source: 'en', locales: ['en', 'pl'], overlay: { enabled: true } },
+    href: 'http://localhost/?lang=pl', catalogs: { en: EN, pl: PL },
+  });
+  const bridge = win.__LLM_TRANSLATOR__;
+  bridge.applyTranslation({ key: 'hi', value: 'Witaj {name}' });
+  assert.equal(i18n.t('hi', { name: 'A' }), 'Witaj A');
+  assert.equal(bridge.served('hi'), 'Cześć {name}');
+  assert.equal(bridge.served('nope'), null);
+  bridge.applyCatalog({ only_en: 'Tylko angielski' });
+  assert.equal(i18n.t('only_en'), 'Tylko angielski');
+  assert.equal(bridge.sourceText('only_en'), 'English only');
 });

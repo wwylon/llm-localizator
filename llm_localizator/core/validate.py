@@ -14,6 +14,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
+from .wrong_language import check_wrong_language
 from .cldr import required_plural_categories
 from .dnt_spans import check_dnt_spans
 from .locales import profile
@@ -47,6 +48,8 @@ __all__ = [
 
 # Trailing catalogue pollution from models echoing prompt annotations.
 _KEY_TRAILER_RE = re.compile(r"\s*\[key:\s*[^\]]+\]\s*", re.IGNORECASE)
+# The same echo without "key:": a trailing [snake_case_name].
+_KEY_NAME_TRAILER_RE = re.compile(r"\s\[[a-z][a-z0-9]*(?:_[a-z0-9]+)+\]\s*$")
 # Whole-value quote wrappers left by models ("Translated text").
 _WRAPPED_QUOTES_RE = re.compile(r'^["“”„«»](.+)["“”»«]$', re.DOTALL)
 # Translator deliberation leaked into product copy (any language).
@@ -425,6 +428,8 @@ def classify_failure(reason: str) -> str:
     One mapping for ``validate``, import, the web editor and the translate pipeline, so the
     same defect never carries two different ids.
     """
+    if reason.startswith("wrong language"):
+        return "V53"
     if "leaked prompt text" in reason:
         return "V46"
     if "leaked project description" in reason:
@@ -447,7 +452,7 @@ def classify_failure(reason: str) -> str:
         return "V32"
     if "backslash" in reason:
         return "V39"
-    if "[key:" in reason.lower() or "wrapped in quotes" in reason:
+    if "[key:" in reason.lower() or "[key_name]" in reason or "wrapped in quotes" in reason:
         return "V43"
     return "V05"
 
@@ -458,6 +463,9 @@ def check_agent_artifacts(en_val: str, translated: str) -> str | None:
         return "translation contains [key: …] trailer (do not echo message keys)"
     en = (en_val or "").strip()
     tr = (translated or "").strip()
+    trailer = _KEY_NAME_TRAILER_RE.search(tr)
+    if trailer and trailer.group(0).strip() not in en:
+        return "translation ends with a [key_name] trailer (do not echo message keys)"
     if _WRAPPED_QUOTES_RE.match(tr) and not _WRAPPED_QUOTES_RE.match(en):
         return "translation is wrapped in quotes (strip model quoting)"
     return None
@@ -710,7 +718,8 @@ def validate_translation(
       5. newlines not present in the source
       6. glossary violations
       7. HTML tag integrity (when source has tags, or ``check_html=True``)
-      8. agent artefacts (``[key:]`` trailer / whole-value quotes — V43)
+      8. another language than the target (V53, ADR-173)
+      9. agent artefacts (``[key:]`` trailer / whole-value quotes — V43)
     """
     if not translated or not str(translated).strip():
         return False, "empty or whitespace-only translation"
@@ -719,6 +728,10 @@ def validate_translation(
     artifact = check_agent_artifacts(en_val, translated)
     if artifact:
         return False, artifact
+
+    wrong = check_wrong_language(en_val, translated, locale)
+    if wrong:
+        return False, wrong
 
     spec = standard or get_standard("icu")
     en_ph = spec.tokens(en_val)

@@ -15,16 +15,18 @@ error, `130` interrupted.
 |---------|------|-------------------------|---------|
 | `guide` | no* | `guide` | Checklist of what to do next (`--json` / `--no-input` for agents) |
 | `engine` | no | — | Pick the provider + model for every pipeline role (Claude, DeepSeek, OpenAI, local by VRAM): `list`, `recommend`, `show ID`, `apply ID` |
-| `queue-engine` | no | `queue-engine` | Rewrite the existing taskqueue blueprints for one engine; before/after table (task, model, VRAM, lane); never creates a blueprint |
+| `queue-engine` | no | `queue-engine` | Rewrite the existing tqdaemon blueprints for one engine; before/after table (task, model, VRAM, lane); never creates a blueprint |
 | `approach` | no | `approach` | How the project can be localized (local, cloud, agent, human, hybrid); `--set` records the choice |
 | `help` | no | — | Print the operator guide (`human`) or the agent guide (`agent`) |
 | `set` | no | — | Write one translation through the candidate gate, stamped agent or human |
 | `review-risk` | no | — | Rank a locale's translations for human review (text, JSON, CSV) |
-| `onboard` | no | — | Set up a project in one step: init, approach, frozen locales, runtime path, taskqueue check |
+| `onboard` | no | — | Set up a project in one step: init, approach, frozen locales, runtime path, tqdaemon check |
 | `cycle` | no | — | One pass: check keys, validate, status (`--translate` queues), review risk, hardcoded; one report; `--repair --follow` waits for the repair, revalidates those keys, retries once and lists the stuck ones |
 | `skill` | no | — | Install or check the agent guide as a Claude skill in the project |
 | `init` | no | — | Detect layout, write config, optionally generate blueprints |
-| `demo` | no | — | Smoke the bundled demo-app (or `--web` for its review UI) |
+| `demo` | no | — | Smoke the bundled demo-app; `--web` opens the packed demo |
+| `pack` | no | — | Save projects to a `.llmpack` file |
+| `unpack` | no | — | Restore projects from a `.llmpack` file |
 | `validate` | no | `validate` | Every catalogue check (`--check-layout` → V28) |
 | `ingest-visual` | no | `ingest-visual` | Load consumer findings JSONL into `.llm-review` |
 | `scan` | no | — | Usage backrefs and hardcoded strings |
@@ -49,8 +51,10 @@ error, `130` interrupted.
 | `metrics` | no | `metrics` | Edit rate, cycle time and coverage trend from history |
 | `users` | no | — | Web accounts: `list`, `reset-password --user NAME` (ADR-166) |
 | `impact` | no | `impact` | Locales stale because the stored source hash changed |
-| `pseudo` | no | `pseudo` | Throwaway locale (`en-XA` accents+pad, or `en-XX` / `--style xxxx` marker Xs); no state |
+| `pseudo` | no | `pseudo` | Throwaway locale (`en-XA` accents+pad, or `en-XX` / `--style xxxx` marker Xs); no state. `--key-ids` adds an invisible id per string for `capture-screens` (ADR-170) |
+| `capture-screens` | no | `capture-screens` | Screenshot per string and layout checks per locale, found with id-marked en-XX (ADR-170) |
 | `hardcoded-hunt` | no | `hardcoded-hunt` | Pseudo en-XX + crawl (dogfood presets or `[qa]`) + static refresh (Playwright outside package) |
+| `reconcile` | no | `reconcile` | Record outside translations (web Sync) |
 | `adopt` | no | `adopt` | Stamp catalogue-only keys into state (agent provenance) |
 | `agent-backlog` | no | `agent-backlog` | Prompt/JSON list of keys an AI agent should still translate |
 | `estimate-cost` | no | `estimate-cost` | Maximum USD for due strings on a cloud provider; no API call |
@@ -82,7 +86,7 @@ error, `130` interrupted.
 | `check-keys` | no | — | Keys used in source vs the source catalogue, unused keys, stale en-XX; CI exit codes |
 
 \* `translate`, `improve`, `review`, and `rescore` without `run-*` submit to
-taskqueue by default; the web UI can run inline or submit via **Submit tq**.
+tqdaemon by default; the web UI can run inline or submit via **Submit tq**.
 `guide --smoke-test` may call the model once.
 
 ---
@@ -122,6 +126,7 @@ Probe for a known catalogue layout and write `.llm-localize.toml`.
 | `--taskqueue` | Also generate blueprint YAML into `experiments/operator_queue/` |
 | `--no-register` | Skip the `~/.llm_localize/projects.yaml` entry |
 | `--force` | Overwrite an existing config |
+| `--scan-only` | The app is not localized yet (no message files): set it up to find its hardcoded texts first. Picks the folders with UI files (else source files) as `[scan] src_dirs`, the `source` scanner, and a `json-flat` catalogue path next to the UI code that is created when you accept the first texts. **Add project** in the web UI does this by itself when it finds no message files. |
 
 Detection covers `apps/web/messages/`, `src/messages/`, `messages/`,
 `locales/`, and `public/locales/`. If none match, pass `--format` and `--path`
@@ -136,12 +141,17 @@ llm-localizator init . --format json-flat --path "static/locales/{locale}.json" 
 Smoke the bundled demo-app (`examples/demo-app` in a checkout, or the packaged
 `llm_localizator/demo_app` fixture): `status`, `agent-hardcoded`, and `validate`.
 The fixture intentionally contains one hardcoded string so the scanner report is
-non-empty. Pass `--web` to open the local review UI on that project instead
-(copies the packaged fixture to a temp dir so writes never touch site-packages).
+non-empty.
+
+`--web` opens the review UI on the **packed demo**: llm-localizator localizing its own web UI, with
+screenshots. It is unpacked once into `~/.llm_localize/demo/` and registered as
+`llm-localizator-demo`. Cloud calls are off in it. If you remove it, it stays removed until
+`demo --reset`.
 
 | Flag | Purpose |
 |------|---------|
-| `--web` | Open the review UI on the demo project (instead of the smoke checks) |
+| `--web` | Open the review UI on the packed demo (instead of the smoke checks) |
+| `--reset` | Restore the packed demo; its current state is backed up first |
 | `--port N` | Web port for `--web` (default 8770) |
 | `--no-browser` | With `--web`, do not open a browser |
 | `--root DIR` | Explicit demo project directory |
@@ -153,6 +163,21 @@ llm-localizator demo --root path/to/examples/demo-app
 ```
 
 See also [examples/demo-app/README.md](../examples/demo-app/README.md).
+
+---
+
+## `pack`, `unpack`, `projects relocate`
+
+Move projects between computers. Guide: [moving-projects.md](moving-projects.md).
+
+| Command | Purpose |
+|---|---|
+| `pack NAME… [--all] [--out FILE] [--data-only]` | Write a `.llmpack`; `--data-only` also works when the folder is gone |
+| `unpack FILE [--dry-run]` | Unpack and register; any clash writes nothing |
+| `unpack FILE --project NAME --dest DIR` | Choose one project and its folder |
+| `unpack FILE --as NEW_NAME` | A second copy |
+| `unpack FILE --replace` | Overwrite, after a backup in `~/.llm_localize/backups/` |
+| `projects relocate NAME FOLDER` | Point a registered project at its new folder |
 
 ---
 
@@ -374,6 +399,21 @@ pl: 34 key(s) need translation
 
 ---
 
+## `reconcile`
+
+Counts translations written outside the engine (an AI agent or a hand edit). The web UI calls it **Sync** on Home
+and shows a preview first.
+
+```bash
+llm-localizator reconcile my-app --dry-run
+llm-localizator reconcile my-app
+```
+
+It records, with `agent` provenance (still awaiting approval): text with no state record, text edited outside the
+engine, and outdated keys whose translation changed since it was recorded. It leaves alone: outdated keys whose
+translation did not change, values equal to the source, and edits under `human`, `intentional` or locked entries.
+Catalogue files are never rewritten. Default locales are the active targets.
+
 ## `adopt`
 
 Stamp keys that already have a non-empty target catalogue value but **no**
@@ -524,6 +564,52 @@ constructs a provider.
 Every hit carries a stable `id` and a `decision` (`null`, `accepted`, `applied`). Hits you
 ignored are hidden; `--show-ignored` lists them again (ADR-55).
 
+## `capture-screens`
+
+Finds where each string is shown and keeps a screenshot of it in every language (ADR-170).
+- It runs `pseudo --key-ids` first, so each en-XX value carries an invisible id.
+- It then runs `experiments/visual_qa/capture_keys.py` (Playwright, extra `e2e`, outside the package) over the `[qa]` pages: first en-XX, to see which key sits where, then each target locale.
+- It stores one box per string and locale, and keeps a 1280×800 WebP tile when the tile shows a string seen on fewer than `--k` kept tiles.
+- Each locale is checked against English for text that overflows, is cut off, clipped, overlapping, off screen, in the wrong direction, wraps onto more lines or grows its box.
+
+Everything goes to `~/.llm_localize/data/<project>/screens/`, never into the project repo. A run works page by page in each locale, so it can stop at any time and continue later.
+
+```
+llm-localizator capture-screens my-app                       # status: counts, new, outdated, layout problems
+llm-localizator capture-screens my-app start --mode new --locales pl,de
+llm-localizator capture-screens my-app stop         # ends after the page in progress
+llm-localizator capture-screens my-app resume       # continues the last stopped run
+llm-localizator capture-screens my-app merge        # use what a stopped run captured
+llm-localizator capture-screens my-app ingest       # layout problems -> review queue
+llm-localizator capture-screens my-app prune        # keep 2 runs, drop unused images
+llm-localizator capture-screens my-app start --pages /app/settings --locales en,pl --queue   # after the running one
+llm-localizator capture-screens my-app note --page /app/settings --title "Settings" --description "Engine and keys"
+llm-localizator capture-screens my-app dequeue --request <id>   # drop a waiting request (ids in status)
+```
+
+While a capture runs, `status` prints a progress line (page, state, percent, time left) and the requests
+waiting for it. `start --queue` adds a request to that list instead of refusing; the running capture takes the
+waiting requests one by one when it finishes (ADR-171).
+
+A *screen* is a page, or a page after its n-th set of `[qa]` clicks (`--step`). `note` gives it a title and a
+description, kept across recaptures. Empty title and description delete the note. With `[prompt] ui_context`
+on, the title and the first sentence of the description are added to the prompt hint.
+
+| Argument / flag | Purpose |
+|------|---------|
+| `status\|start\|stop\|resume\|merge\|prune\|ingest\|note\|dequeue` | The action (positional); default `status` |
+| `--queue` | `start`: when a capture is running, wait for it instead of refusing |
+| `--page`, `--step`, `--title`, `--description` | `note`: which screen, and its title and description |
+| `--request ID` | `dequeue`: the waiting request to drop |
+| `--mode all\|new\|stale` | `all` recaptures every page; `new` only strings without a screenshot; `stale` strings whose English or translation changed |
+| `--pages`, `--locales`, `--keys` | Limit the run; a run over some pages only replaces those pages |
+| `--k N` | Keep a tile while a string is on fewer than N kept tiles (default 2) |
+| `--quality N` | WebP quality 1–100 (lossy); default lossless |
+| `--serve` | Start the app with `[qa] start` |
+| `--background` | Start and return; the web page always runs in the background |
+
+`[prompt] ui_context = true` feeds a one-line `[on screen: …]` hint from these captures into translation prompts. It is off by default, and needs a bakeoff before you turn it on (ADR-12).
+
 ## `hardcoded-hunt`
 
 Orchestrator for the **visual** half of hardcoded detection (ADR-110,
@@ -573,7 +659,7 @@ Say which scan results are worth localizing. Ids come from `agent-hardcoded --fo
 | `accept\|ignore\|reset\|status` | What to do (default `status`: counts and the apply mode) |
 | `--ids A,B` | Ids from the report |
 | `--confidence high\|medium\|low` | Every pending hit of that confidence |
-| `--file GLOB` | Pending hits in files matching the glob |
+| `--file GLOB` | Pending hits in files matching the glob (low-confidence ones only with `--confidence low`) |
 | `--all-pending` | Every pending item |
 | `--key NAME` | Catalogue key for one accepted hit; refused if it holds other text |
 | `--note TEXT` / `--by NAME` | Stored with the decision |
@@ -614,12 +700,14 @@ Markdown export is the file, not a remote unit.
 
 ## `web`
 
+With no project named, registered or in the current folder, `web` opens the packed demo (see `demo`).
+
 Serve the local translation browser. See [web.md](web.md) for the full UI,
 API, and **Translator mode** (CTRL-hover English tips + in-page edit overlay).
 
 | Flag | Purpose |
 |------|---------|
-| `--port N` | App port (default 8770), clear of taskqueue's 8765/8766 |
+| `--port N` | App port (default 8770), clear of tqdaemon's 8765/8766 |
 | `--marketing-port N` | Marketing site port (default 8760; ADR-45) |
 | `--no-marketing` | Do not bind the marketing site |
 | `--no-browser` | Do not open a browser window |
@@ -668,7 +756,7 @@ channels from `model` / `verified_by` heuristics and does not change hashes.
 
 ## `translate` / `run-translate`
 
-`translate` submits to taskqueue and exits. `run-translate` does the work and is
+`translate` submits to tqdaemon and exits. `run-translate` does the work and is
 what the blueprint invokes — see [taskqueue-integration.md](taskqueue-integration.md).
 
 | Flag | Purpose |
@@ -777,7 +865,7 @@ trusted over the validator.
 
 Gather work without a watcher daemon (ADR-1). Runs `scan` when configured,
 counts missing/stale keys, writes `proposed_keys.json` for hardcoded findings,
-and submits an incremental `translate` job to taskqueue.
+and submits an incremental `translate` job to tqdaemon.
 
 | Flag | Purpose |
 |------|---------|
@@ -810,7 +898,7 @@ llm-localizator check --min-coverage 0.95 --locales pl,de
 
 Run a named workflow script (ADR-62/63): route keys, then improve and review
 blocks. `--route-only` does no LLM work; `--dry-run` counts what each block would
-do; `--submit` sends LLM blocks to the taskqueue, `--inline` runs them here.
+do; `--submit` sends LLM blocks to tqdaemon, `--inline` runs them here.
 A run that stops at an approval block prints its id; `--resume RUN_ID` continues it.
 
 The `validate` block runs the catalogue checks on the keys that reach it, logs the findings and
@@ -1257,7 +1345,7 @@ llm-localizator init --approach agent           # choose while creating the conf
 
 One step from an app folder to a project ready to translate: `init` when there is
 no config, then frozen layout locales, the approach and `[web] runtime_path`. It
-installs the runtime only with `--install-runtime`, reports whether taskqueue knows
+installs the runtime only with `--install-runtime`, reports whether tqdaemon knows
 the project (it never edits `~/.taskqueue/projects.yaml`), and prints the next
 commands.
 
@@ -1276,7 +1364,7 @@ llm-localizator translate myproject --locales zh,ar --sample layout:40
 
 `cycle` runs the loop's read-only steps in order and writes one report to
 `~/.llm_localize/data/<name>/reports/cycle-<ts>.md`; `--translate` also queues the
-due strings through taskqueue (ADR-126). `review-risk` is the "read these first"
+due strings through tqdaemon (ADR-126). `review-risk` is the "read these first"
 list on its own; `--format csv` gives a sheet with a `decision` column.
 
 ```bash

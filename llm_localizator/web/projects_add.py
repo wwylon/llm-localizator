@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..projects import CONFIG_FILENAME, ConfigError, load_config, register_project
-from ..projects.init_layout import detect_layout, survey_layout
+from ..projects.init_layout import detect_layout, suggest_scan_only, survey_layout
 from ..projects.registry import load_registry
 
 __all__ = ["add_project"]
@@ -62,19 +62,26 @@ def add_project(body: dict[str, Any]) -> dict[str, Any]:
         )
     else:
         detected = detect_layout(root, source_locale)
-        if detected is None:
-            return _error(
-                f"no '{source_locale}' message files found in that folder; run "
-                "`llm-localizator init --path ...` in a terminal to name them yourself",
-                **preview,
-            )
-        fmt, template, _scanner = detected
-        namespaces, locales = survey_layout(root, template, fmt, source_locale)
         name = str(body.get("name") or "").strip() or root.name
-        preview.update(
-            name=name, catalog_format=fmt, catalog_path=template, source_locale=source_locale,
-            targets=[loc for loc in locales if loc != source_locale], namespaces=len(namespaces),
-        )
+        if detected is None:
+            # Not localized yet: set it up to find hardcoded texts first, rather than refuse.
+            plan = suggest_scan_only(root, source_locale)
+            if not plan["ui_files"] and not plan["code_files"]:
+                return _error(
+                    f"no '{source_locale}' message files and no source code found in that folder", **preview,
+                )
+            preview.update(
+                name=name, scan_only=True, catalog_format=plan["catalog_format"],
+                catalog_path=plan["catalog_path"], source_locale=source_locale, targets=[], namespaces=0,
+                src_dirs=plan["src_dirs"], adapter=plan["adapter"],
+            )
+        else:
+            fmt, template, _scanner = detected
+            namespaces, locales = survey_layout(root, template, fmt, source_locale)
+            preview.update(
+                name=name, catalog_format=fmt, catalog_path=template, source_locale=source_locale,
+                targets=[loc for loc in locales if loc != source_locale], namespaces=len(namespaces),
+            )
     clash = _clash(name, root)
     if clash:
         return _error(clash, **preview)
@@ -87,6 +94,7 @@ def add_project(body: dict[str, Any]) -> dict[str, Any]:
 
         result = op_init(InitRequest(
             directory=str(root), name=name, source_locale=source_locale, no_register=True,
+            scan_only=bool(preview.get("scan_only")),
         ))
         if not result.ok:
             return _error(result.summary, lines=result.lines, **preview)

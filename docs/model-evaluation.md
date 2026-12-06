@@ -72,7 +72,7 @@ want to keep reports across machines.
 
 Ctrl-C / `tq stop` is safe: JSONL flushes per **cell**; retry the same task
 and finished cells are **skipped** (checkpoint). Use `--force-cells` to redo.
-Progress lines use taskqueue’s `(N%)` form when queued.
+Progress lines use tqdaemon’s `(N%)` form when queued.
 
 ## 5. Lighter dual-track (two models)
 

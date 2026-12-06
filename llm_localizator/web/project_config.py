@@ -11,6 +11,7 @@ from ..pipeline.prompts import PROMPT_FAMILIES
 from ..projects.config import ConfigError, ProjectConfig, load_config
 from ..projects.context import effective_glossary_for, glossary_conflicts
 from ..projects.registry import load_registry
+from .api_messages import err_payload
 from .config_write import write_config_atomically
 
 __all__ = [
@@ -234,7 +235,7 @@ def save_project_config(
     """Mutate prompt/glossary fields. Replace the file only after load_config accepts it."""
     path = cfg.config_path
     if path is None:
-        return {"ok": False, "error": "config path is not set"}
+        return err_payload("api_err_config_path_is_not_set")
     original = path.read_text(encoding="utf-8")
     doc = tomlkit.parse(original)
 
@@ -245,7 +246,7 @@ def save_project_config(
     if locale_families is not None:
         locales = doc.get("locales")
         if not isinstance(locales, dict):
-            return {"ok": False, "error": f"{path}: [locales] table is missing"}
+            return err_payload("api_err_x_locales_table_is_missing", name=str(path))
         table = tomlkit.table()
         for loc, fam in locale_families.items():
             table[str(loc)] = str(fam)
@@ -311,13 +312,13 @@ def save_project_config(
     if source_locale is not None:
         project = doc.get("project")
         if not isinstance(project, dict):
-            return {"ok": False, "error": f"{path}: [project] table is missing"}
+            return err_payload("api_err_x_project_table_is_missing", name=str(path))
         _set_text(project, "source_locale", source_locale)
 
     if display_name is not None:
         project = doc.get("project")
         if not isinstance(project, dict):
-            return {"ok": False, "error": f"{path}: [project] table is missing"}
+            return err_payload("api_err_x_project_table_is_missing", name=str(path))
         _set_text(project, "display_name", display_name)
 
     for key, value in (
@@ -388,7 +389,7 @@ def save_project_config(
     if pivots is not None:
         locales = doc.get("locales")
         if not isinstance(locales, dict):
-            return {"ok": False, "error": f"{path}: [locales] table is missing"}
+            return err_payload("api_err_x_locales_table_is_missing", name=str(path))
         wanted_pivots = {str(k): str(v) for k, v in pivots.items() if k and v}
         if wanted_pivots:
             table = tomlkit.table()
@@ -400,7 +401,7 @@ def save_project_config(
 
     if scan is not None:
         if not isinstance(scan, dict):
-            return {"ok": False, "error": "scan must be an object"}
+            return err_payload("api_err_scan_must_be_an_object")
         scan_err = _apply_scan(doc, scan)
         if scan_err:
             return {"ok": False, "error": scan_err}

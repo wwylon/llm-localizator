@@ -87,6 +87,7 @@ class BatchItem:
     context: str = ""
     llm_note: str = ""
     ui_role: str = ""  # from the element the key renders into (ADR-129)
+    ui_screen: str = ""  # captured place on screen, opt-in `ui_context` (ADR-170)
     pivot: str | None = None
     max_chars: int | None = None
     examples: list[tuple[str, str]] | None = None  # (en, target) few-shots
@@ -143,6 +144,8 @@ def _item_annotations(item: BatchItem) -> str:
         role = item.ui_role or _role_from_key(item.message_key)
         if role:
             bits.append(f"[role: {role}]")
+    if item.ui_screen:
+        bits.append(f"[on screen: {item.ui_screen}]")
     if item.context:
         bits.append(f"[context: {item.context}]")
     if item.llm_note:

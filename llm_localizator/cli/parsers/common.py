@@ -6,7 +6,7 @@ import argparse
 
 from ...ops.types import parse_csv_list
 
-#: Kept out of taskqueue's 8765/8766 range so both can run at once.
+#: Kept out of tqdaemon's 8765/8766 range so both can run at once.
 DEFAULT_WEB_PORT = 8770
 DEFAULT_MARKETING_PORT = 8760
 

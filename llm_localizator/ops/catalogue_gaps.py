@@ -29,7 +29,7 @@ class CatalogueGap:
     target: str | None
 
 
-def _edited_outside(entry: dict, text: str) -> bool:
+def edited_outside(entry: dict, text: str) -> bool:
     recorded = entry.get("tgt_sha")
     return isinstance(recorded, str) and recorded != src_hash(text.strip())
 
@@ -104,7 +104,7 @@ def iter_catalogue_gaps(
                             reason = "no_state"
                         elif needs_translation(src, entry):
                             reason = "stale"
-                        elif _edited_outside(entry, text):
+                        elif edited_outside(entry, text):
                             reason = "external_edit"
 
                 if reason is None or reason not in wanted:

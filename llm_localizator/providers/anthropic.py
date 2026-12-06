@@ -250,6 +250,7 @@ class AnthropicProvider(Provider):
         self.last_usage = {
             "input_tokens": total_in,
             "output_tokens": total_out,
+            "batch": True,  # priced at the batch rate
         }
         if total_cache_read:
             self.last_usage["cache_read_input_tokens"] = total_cache_read

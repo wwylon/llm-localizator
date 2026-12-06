@@ -97,7 +97,7 @@ class ImproveResult:
     def exit_code(self) -> int:
         if self.dry_run:
             return 0
-        # Exit 1 retries the whole taskqueue job. Only do that when nothing
+        # Exit 1 retries the whole tqdaemon job. Only do that when nothing
         # was written; a partial improve that already saved keys must exit 0.
         if self.improved == 0 and self.failed > 0:
             return 1

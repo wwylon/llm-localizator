@@ -264,6 +264,10 @@ def record_provider_spend(project, provider: Provider, locale: str, *, model: st
         amount, locale=locale, model=model, note=note, kind=kind,
         input_tokens=_count("input_tokens"), output_tokens=_count("output_tokens"),
         characters=_count("billed_characters"),
+        # Absent means "the API reported none" (the providers drop zero counts).
+        cache_read_tokens=next((n for n in map(_count, (
+            "cache_read_input_tokens", "prompt_cache_hit_tokens", "cached_tokens")) if n is not None), None),
+        cache_write_tokens=_count("cache_creation_input_tokens"),
     )
 
 

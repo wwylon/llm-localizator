@@ -309,7 +309,7 @@ def s7_translation_sample(ctx: Ctx) -> StageResult:
     res = StageResult("S7", "translation sample", SKIPPED)
     wanted = resolve_locales(ctx.locales)
     res.metrics["locales"] = wanted
-    res.notes.append("model-backed sample is queued via taskqueue (ADR-28); no provider called in-process")
+    res.notes.append("model-backed sample is queued via tqdaemon (ADR-28); no provider called in-process")
     return res
 
 

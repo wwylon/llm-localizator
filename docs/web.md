@@ -104,6 +104,11 @@ A dropdown in the header lets you switch between them with no restart. The URL
 does not change; the switcher controls a `?project=` parameter appended to
 all API requests.
 
+**Back up / restore** (Admin) downloads one or all projects as a `.llmpack`, or restores from a pack
+file on this computer: preview first, then confirm (`POST /api/projects/pack`, `/restore`,
+`/relocate`). A project whose folder is gone shows **folder missing**; the same dialog can point it
+at the new folder. See [moving-projects.md](moving-projects.md).
+
 ## Coverage cards
 
 One card per target locale: percentage translated, done / stale / missing
@@ -195,7 +200,7 @@ Agent / Cursor edits should call save with `"provider": "agent"` (and optional
 Click **+ Locale** in the header to open the add-locale modal. Enter a locale
 code (e.g. `de`, `ja`, `pt-BR`) and optionally a model name, then click
 **Add & queue**. This patches `targets = [...]` in the project's TOML and
-reloads state. Run `llm-localizator translate` (or queue it via taskqueue) to
+reloads state. Run `llm-localizator translate` (or queue it via tqdaemon) to
 fill the new locale.
 
 ## Getting started: the dashboard card and the setup wizard
@@ -295,7 +300,7 @@ a write is HTTP 400.
 itself loads offline. Ops → status on a remote collection is the exception: that
 command calls the content API from this machine.
 
-**Port 8770** (app) and **8760** (marketing), clear of taskqueue's 8765 / 8766,
+**Port 8770** (app) and **8760** (marketing), clear of tqdaemon's 8765 / 8766,
 so all three can run simultaneously.
 
 ## Operations drawer
@@ -305,7 +310,7 @@ The command list is grouped by task: **Check**, **Find strings**, **Translate**,
 `ops/manifest.py`), with a search box over names and descriptions and up to six **Most used**
 commands on top. Commands that have their own page (glossary import/export, scan decisions,
 engine, editor tools, review tickets) are links under **On their own page** (`HAS_PAGE`). The
-`run-*` variants are not listed: while taskqueue is installed, a queued command shows **Run
+`run-*` variants are not listed: while tqdaemon is installed, a queued command shows **Run
 here, not in the queue**, which sends the run to its `run-*` twin.
 
 Click **⚙ Ops** in the header to open the operations panel. It exposes the
@@ -325,7 +330,7 @@ call `t()`; use CLI `agent-hardcoded --status` (or guide) for scan/en-XX
 readiness and `next[]` hints. **Hardcoded-hunt** (dogfood) runs pseudo en-XX +
 crawl/intersect + static refresh — long browser work; prefer CLI over a casual
 Ops “Run now”. Model off on agent-hardcoded: **Run** prints the markdown and
-writes nothing. **Ask local model** is off by default; with taskqueue up, that
+writes nothing. **Ask local model** is off by default; with tqdaemon up, that
 pass submits instead of running inline. **Discover** lists proposed collections
 and writes nothing.
 
@@ -334,6 +339,18 @@ The agent-hardcoded findings panel lets an Admin or Developer decide (ADR-55): *
 **Show ignored**. A note under the filter says what accepting does in this project's
 `[apply] mode`. Decisions persist across rescans. The dashboard has a **Hardcoded strings**
 card with the pending, accepted, applied and ignored counts.
+
+On the **Find strings** page the tier buttons count only undecided findings unless **Show decided** is
+ticked. **Explain** opens the finding in three parts: the **Code** (the line with three lines around it),
+**Why it was reported** (the confidence tier in plain words and the scanner's note), and the other texts on
+that line that were not reported; the scanner's steps fold away below. **Prompt for AI agent** gives a
+ready task for a coding agent (Claude Code, Cursor, …) with a **Copy** button: localize the text through
+the source catalogue and the project's translation call, or, when users never see it, add an
+`l10n-ignore` comment; it ends with the `explain-scan` command that checks the result. The same prompt is
+in `explain-scan`'s JSON (`data.prompt`). **Prompt for AI agent: all shown** in the filter bar gives one prompt
+for every finding the current filter shows (the rules once, then each finding with its code; at most 40 per
+prompt, so pick a tier first; `GET /api/scan/hits?prompt=1`). The wording of the routing step comes from
+`[scan] routing_note` when the project sets it.
 
 The header collection switcher lists `messages`, configured file trees such as `legal`, locale directories found on disk (a `content/help` tree shows up as `help` without a toml edit), and a remote collection declared as `kind = "remote"`. A file collection is a file list: path, coverage, stale. Open a file to see its `##` sections (same split as `documents`); each section has source, a tall translation field, markdown preview, history, and comments. Identity is `doc:<collection>/<path>` + section index (ADR-109). Save rewrites the joined file. A remote collection has no files; Ops → status reports each unit's source language. See [content-api.md](content-api.md).
 
@@ -345,12 +362,15 @@ returns filled HTML via `render_message` (optional `mode=samples` for all plural
 arms). Markdown and HTML use the same endpoint. Preview never rewrites stored text.
 
 After Ops → adopt / import / migrate-state, overview cards refresh from disk automatically.
+
+**Sync** on Home counts translations written outside the app (`reconcile`): it shows a preview, then records
+them. **Reports → History** lists what was run on the project, from the web and the CLI (Admin and Supervisor).
 If you ran `llm-localizator adopt` from the CLI while the UI was open, click **↺**
 in the header (or `POST /api/reload`) so sidecars re-read `.state`.
 
 When `tq` is on PATH (`taskqueueAvailable` on `/api/overview`), translate /
 improve / review / rescore **always submit** for non-dry-run work — the UI hides
-**Run locally** and shows **Submit to taskqueue**. Translate enqueues **one job
+**Run locally** and shows **Submit to tqdaemon**. Translate enqueues **one job
 per selected locale** (`localize_ui_messages__vi`, …). Dry-run stays local. If
 `tq` is missing, **Run locally** is available with an explicit hint.
 
@@ -359,6 +379,32 @@ and the last Operations tab are restored from `localStorage` on reload.
 
 The quick **Translate** popover (▶) always submits **only the current table
 locale** (it resets the Operations locale picker before enqueueing).
+
+## Follow the app (second monitor, ADR-172)
+
+Tick **Follow the app** next to the quick filters in the editor (optionally **also on hover**). When the
+running app is in localization mode (`Ctrl+Shift+L`, "On the other screen"), clicking a text there opens
+it here, in the app's language. Saving here updates the app without a reload, and opening a row here
+scrolls the app to that text. The stream is `GET /api/live/events`; the app's page is paired once through
+`/overlay/pair` instead of a pasted token. Setup, delays and marks: [web-runtime.md](web-runtime.md).
+
+## Localization mode on this web UI
+
+The same mode works on the web UI's own texts when `llm-localizator web` runs with the project that owns
+`llm_localizator/web/locales` (the `.llm-localize.toml` at the root of the llm-localizator checkout).
+Press `Ctrl+Shift+L` on any page; the round **Aa** button appears after the first use. There is no
+**Connect** step: the page is already signed in. Click a text, fix it, press Enter; the fix is saved to
+`web/locales/<language>.json` as a stamped human edit and shown at once. Other open pages show it after a
+reload (amber until then, green after).
+
+In the source language (English here) you fix the source text itself (`POST /api/live/save-source`, the
+same in a consumer app). Its translations then show as outdated (stale) for review. The parts in curly
+braces must stay the same, because the code fills them in; an empty text is refused.
+
+Texts marked with `data-i18n` are always clickable. Texts built in JavaScript are found by matching their
+whole text against the catalogue, so a text with filled-in values (`3 waiting`) or one inside a longer
+sentence cannot be clicked: find it in the editor instead. With another project only, the mode says the UI's
+texts are not one of the projects here. `GET /api/live/ui-project` names the owning project.
 
 ## Translator mode (in-page overlay)
 
@@ -488,6 +534,42 @@ translation → keys). The server ignores client-aborted bundle responses
 - Very long visible text (>500 chars under cursor) is skipped for reverse lookup.
 - Closed shadow roots and duplicate translations require explicit tagging for edit.
 
+## Screenshots per string
+
+Runs → Screenshots runs `capture-screens` (ADR-170). It shows how many strings have a screenshot, how
+many new strings have none and how many screenshots are outdated, with a button for each: capture
+the new ones, update the outdated ones, or capture everything again. Pick pages and languages
+first to run only part of it. While it runs, Stop ends after the page in progress; Resume
+continues later, and "Use what was captured" keeps a stopped run as it is. Translations that do not
+fit (overflow, cut off, wraps more than English…) are listed per language and can be sent to the
+review queue.
+
+While a capture runs, a progress bar shows the page and language in progress, which click state is being
+captured, the percent done and an estimate of the time left. Requests made meanwhile wait in a list under it
+(each with Remove) and run when the capture ends (ADR-171).
+
+Below the run controls, *Browse screenshots* lists every kept screenshot of one language (search by
+page, screen title, key or text, or only those with layout problems). *Regenerate these* recaptures the
+pages of the screenshots shown, now or after the running capture. Open one to see it with the list of its texts:
+translation, English, key (a link to the editor), role, outdated and layout badges.
+- Boxes are faint until the pointer is over them; *Show all boxes* shows every box with its number.
+- Clicking a box selects its text in the list. Clicking a box or a text opens a small editor: Save
+  (Ctrl+Enter) writes the translation like the editor does (`POST /api/save`), Esc cancels, and
+  *Advanced editing* opens the full editor. A saved text is marked as changed since the screenshot, with a
+  *Regenerate this screenshot* button.
+- *Regenerate* recaptures this page in this language and English.
+- *Add a title and description* names the screen (a page, or a page after clicks) for everyone who browses
+  it, and for prompts when `[prompt] ui_context` is on.
+
+Links take the form `/app/screens?project=…&key=<key>#shot=<image>&locale=pl`; with `key` and no `shot`
+the gallery is filtered to that text.
+
+In the editor, "Where this text is used" shows small screenshots of the string in the current language
+and English, boxed (red when it has a layout problem), with outdated badges and the other pages it appears
+on. Clicking one opens a lightbox with every screenshot of the string (←/→ to step, Esc to close). Each
+has *Open in Screenshots* and *Regenerate*; *All screenshots of this text* opens the filtered gallery.
+Uploaded screenshots can be linked by drawing a box over the text.
+
 ## Export and import
 
 Operations → export downloads a handoff. Choose which rows (the same status
@@ -495,7 +577,10 @@ filters as the table), the format (`csv`, `xliff`, `json`, or `xlsx`), how many
 files to write, and — when that number is 1 — whether the download is one
 file or a zip split per locale or per namespace. A count of 2 or more
 divides the selected rows into that many files (a zip). Screenshots are
-optional and force a zip. `json` is a handoff document
+optional and force a zip. With captured screenshots (ADR-170) the zip also
+carries `screens/*.webp`, `screens.json` (key → locale, page, image, boxes,
+role, heading, layout findings; `schema_version` 1) and `context.html`, an
+offline viewer that draws the boxes. `json` is a handoff document
 (`format: llm-localizator-handoff`), not a message catalogue.
 
 The log lists each file, filled vs empty per locale, status mix, and the
@@ -510,7 +595,8 @@ exactly one locale is selected and the columns are still in export order
 translation that were left unquoted are rejoined. Keep the header when you can.
 
 Import stamps `provider=import`, `status=human`, and the **localized by**
-name as `model`. It does not mark rows verified and it does not keep the old
+name as `model`. It does not mark rows verified (a verification is dropped from text that changed), leaves
+locked keys alone, and does not keep the old
 quality score on text that changed. The log shows what was written, what was
 rejected, and the coverage change (`pl: 820/1518 translated → 901/1518`).
 Download report saves the full JSON. A file that cannot be parsed, or an
@@ -538,7 +624,7 @@ The page is a thin client over these endpoints:
 
 | Endpoint | |
 |---|---|
-| `GET /api/projects` | `{projects: [{name}], default}` — all loaded projects |
+| `GET /api/projects` | `{projects: [{name, exists}], default}` — all loaded projects; `exists: false` means the config file is gone |
 | `GET /api/overview?project=` | Combined lite + stats (backward compatible) |
 | `GET /api/scan/status?project=` | Hardcoded-string scan cache: `cached`, `stale`, `counts`, `decisions` (pending, accepted, applied, ignored, orphaned), `ts` (Admin, Developer) |
 | `GET /api/status?project=&group_by=screen` | Coverage grouped by screen (`data.screens`) |
@@ -550,6 +636,8 @@ The page is a thin client over these endpoints:
 | `POST /api/save` | `{project, locale, namespace, key, value, provider?, model?, verified_by?}` → `{ok}` or `{ok: false, error}` |
 | `POST /api/add-locale` | `{project, locale, model?}` → `{ok}` |
 | `GET /api/ui-locales` | `{locales: ["en", "de", "pl", ...]}` — available UI translations |
+| `GET /api/screens?project=&ns=&key=&locale=` | Captured places of one key in the source locale and `locale`: `{rows: [{locale, page, image, regions, context, findings, stale}]}` (ADR-170) |
+| `GET /api/screenshot?project=&capture=<sha12>.webp` | One captured tile from the data home (name-checked) |
 | `POST /api/export` | JSON body `{locales, namespaces, format, layout, only, screenshots, file_count}` → `{ok, filename, content_type, file_base64, report, lines}` |
 | `GET /api/export?project=&locales=&format=csv\|xliff\|json\|xlsx\|zip&files=` | file bytes (`zip` means CSV + screenshots; `files` is the file count) |
 | `POST /api/import` | `{project, csv\|xliff\|json, locales, dry_run?, model?}` (or `{xlsx_base64, filename}` for a workbook) → import report |
@@ -584,7 +672,7 @@ The page is a thin client over these endpoints:
 | `GET /api/bundle?project=&locale=&namespace=` | Catalogue JSON + `etag`; `If-None-Match` → 304 empty body. Loopback only; no new CORS |
 | `GET /api/workflow?project=&name=` | Named workflows (`script`, `warnings`, `rules`, `maxImproveLoops`, `notify`, `locales`, `lastRun`, `run`, plus `options` and `assignments`) or one by name (ADR-63) |
 | `POST /api/workflow` | `{workflows:{name:{script|rules|high+low, maxImproveLoops, notify, locales}}, notifyWebhook?}` — `script` is a nested block tree (`{type, field, op, value, then[], else[]}`); validated like the config loader; the canonical pipeline is written compactly as high/low |
-| `POST /api/ops/workflow` | `{name?, route_only?, dry_run?, locales?}` — runs the script; `data.run` carries status and per-block `counts` (`-1` = whole scope). Under taskqueue LLM blocks park the run as `waiting` |
+| `POST /api/ops/workflow` | `{name?, route_only?, dry_run?, locales?}` — runs the script; `data.run` carries status and per-block `counts` (`-1` = whole scope). Under tqdaemon LLM blocks park the run as `waiting` |
 | `GET /api/workflow/run?id=&project=` | Run status (read-only) |
 | `POST /api/workflow/resume` | `{id}` — advances a `waiting` run when its queue task has finished (idempotent, edit role) |
 | `POST /api/workflow/cancel` | `{id}` — cancels a waiting run (edit role) |
@@ -617,11 +705,11 @@ The page is a thin client over these endpoints:
 | `GET /api/project-config?project=` | Prompt family, per-locale families, glossary path, domain map; ADR-60: description, audience, domain, locale notes, model variants, localize mode, bridge, pivots, glossary rows with term counts, attachable projects, conflict mode and conflicting terms |
 | `POST /api/project-config` | `{family?, locale_families?, glossary?, glossary_domains?, glossary_shared?, tm_shared?, tm_write?, display_name?, description?, audience?, domain?, localize?, glossary_conflict?, locale_notes?, models?, bridge?, pivots?, source_locale?}` — only the keys sent change; the result is probed via `load_config` and the file is replaced only if it loads (an invalid bridge locale, bad enum or over-long text returns `{ok:false,error}` and leaves the file unchanged). Keys: [ADR-60](decisions/ADR-60-project-config-prompt-bridge-identity.md) |
 | `GET /api/model-eval` | Bakeoff markdown reports and Winner comparison rows, plus setup hints (`locales`, `pinned`, `limit`). Does not expose `[locales.models]`. `?report=NAME.md` returns that report's text |
-| `POST /api/model-eval/run` | `{locale, model?, limit?, corpus?, dry_run?}` — with `model` or `dry_run`, goes through `op_bakeoff` (dry run counts only; a real run is submitted to taskqueue). Locale-only body enqueues `quality_bakeoff_matrix_*.yaml` via `tq`; refuses without it (ADR-28) |
+| `POST /api/model-eval/run` | `{locale, model?, limit?, corpus?, dry_run?}` — with `model` or `dry_run`, goes through `op_bakeoff` (dry run counts only; a real run is submitted to tqdaemon). Locale-only body enqueues `quality_bakeoff_matrix_*.yaml` via `tq`; refuses without it (ADR-28) |
 | `POST /api/model-eval/apply` | `{report}` — append a dated note to `apply-notes.md`; never edits consumer config |
 | `POST /api/web-token` | Rotates `{state}/web.token`, prints the new value once, and returns it once |
 | `GET /api/usage?project=&period=` | Usage report. `period` is `month` (default), `last_month`, `90d` or `all`. Returns `monthUsd`, `runs` plus `cards`, `budget`, `daily`, `providers`, `locales` and `estimate`. Local cost is `0`; unpriced models are excluded from totals (ADR-65) |
-| `GET /api/usage/export?project=&period=` | Ledger events as CSV (`ts,locale,provider,model,input_tokens,output_tokens,characters,usd`) |
+| `GET /api/usage/export?project=&period=` | Ledger events as CSV (`ts,locale,provider,model,input_tokens,output_tokens,characters,usd,cache_read_tokens,cache_write_tokens`) |
 | `GET /api/progress?project=` | Coverage and strings/day. Frozen locales have no ETA. Per locale: `priority` (`asap`/`normal`/`frozen`), `humanVerified`, `llmVerified` (LLM output plus TM reuse), `localized`, `velocityPerDay` (30-day mean), `velocity7PerDay`, `etaDates` (`localized`/`llm`/`human` → `{days, date}`; `null` when frozen or no velocity). Top-level `series`: 30 daily `days`, `stages` (cumulative keys per stage for active locales, dated by each key's latest history event), `sources` (keys per day by source class: `human`, `tm`, `mt`, `ai`, `imported`; each key is dated by its latest history event and counted in its current class, so it approximates past throughput), `avgPerDay`, `velocity` (strings written per day per locale, from run records; a multi-locale run is split evenly) and `quality` (per locale daily and trailing-7-day mean score, grouped by `scored_at`, so a key counts on the day it was last scored). Runs carry `delta`, `model` and `provider` |
 | `GET /api/analysis?project=&locale=` | Exact, fuzzy, and no-match counts. They sum to the source-key count |
 | `GET /api/analysis/report?project=&namespace=&bands=&fuzzy=` | Design-2 report: per-locale due/TM buckets, effort, cloud ceiling, provider, repetitions, budget. `bands=0` skips TM and length ratios; `bands=1` (default) counts exact TM hits only. `fuzzy=1` adds near-match bands (slow on large due sets). The Analysis page fetches bands=0 then bands=1 in parallel; they share a due-source cache. Queue uses `POST /api/ops/translate` |
@@ -655,7 +743,7 @@ the reusable composite Action and pre-commit hooks (full tables in
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+- uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
   with:
     # fail-on-hardcoded: "true"
     # hardcoded-args: "--changed-only --format json"

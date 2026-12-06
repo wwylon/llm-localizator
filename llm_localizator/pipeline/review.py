@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from ..catalog import Catalog, StateStore
 from ..catalog.history import HistoryEvent
 from ..catalog.mutation_lock import project_mutation_lock
+from ..catalog.state import is_locked, is_verified
 from ..core.cldr import language_name
 from ..core.hash import src_hash
 from ..core.quality import score_translation
@@ -153,7 +154,7 @@ def run_review(
             if key in target
             and not cfg.is_skipped(ns, key)
             and (named is None or (ns, key) in named)
-            and (state.entry(locale, ns, key) or {}).get("status") in REVIEWABLE
+            and _open_for_review(state.entry(locale, ns, key))
             and not already_rejected(ns, key, target[key])
         )
 
@@ -216,8 +217,7 @@ def run_review(
                 if item[0] not in target_cache:
                     target_cache[item[0]] = catalog.load(locale, item[0])
                 current = target_cache[item[0]].get(item[1])
-                status = (state.entry(locale, item[0], item[1]) or {}).get("status")
-                if current == item[3] and status in REVIEWABLE:
+                if current == item[3] and _open_for_review(state.entry(locale, item[0], item[1])):
                     fresh.append(item)
             if len(fresh) != len(batch):
                 total -= len(batch) - len(fresh)
@@ -458,6 +458,11 @@ def _looks_like_capacity_error(exc: ProviderError) -> bool:
             "n_ctx",
         )
     )
+
+
+def _open_for_review(entry: dict | None) -> bool:
+    """Reviewable status, and no person locked or verified the string."""
+    return (entry or {}).get("status") in REVIEWABLE and not is_locked(entry) and not is_verified(entry)
 
 
 def _set_status(

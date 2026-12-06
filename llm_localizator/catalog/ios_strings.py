@@ -39,9 +39,13 @@ from .io import atomic_write_text
 __all__ = ["IosStringsCatalog"]
 
 # Match: "KEY" = "VALUE";
+# Comments are matched too, so a commented-out pair is skipped; "//" inside a string
+# is safe because the pair alternative consumes the whole string first.
 _PAIR_RE = re.compile(
-    r'"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;'
+    r'/\*.*?\*/|//[^\n]*|"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;',
+    re.DOTALL,
 )
+_HEX4 = re.compile(r"[0-9a-fA-F]{4}")
 
 _ESCAPE_MAP = {
     "\\": "\\\\",
@@ -60,6 +64,14 @@ def _unescape(s: str) -> str:
     while i < len(s):
         if s[i] == "\\" and i + 1 < len(s):
             pair = s[i : i + 2]
+            if pair == "\\'":
+                result.append("'")
+                i += 2
+                continue
+            if pair == "\\U" and _HEX4.fullmatch(s[i + 2 : i + 6]):
+                result.append(chr(int(s[i + 2 : i + 6], 16)))
+                i += 6
+                continue
             result.append(_UNESCAPE_MAP.get(pair, pair))
             i += 2
         else:
@@ -78,6 +90,8 @@ def _escape(s: str) -> str:
 def _parse_strings(text: str) -> FlatMessages:
     out: FlatMessages = {}
     for m in _PAIR_RE.finditer(text):
+        if m.group(1) is None:
+            continue  # a comment
         key = _unescape(m.group(1))
         val = _unescape(m.group(2))
         out[key] = val

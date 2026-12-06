@@ -103,12 +103,22 @@ def op_init(req: InitRequest) -> OpResult:
             except ValueError as exc:
                 return _usage_error(f"invalid target locale {code!r}", str(exc))
 
+        src_dirs: list[str] | None = None
+        detected = None if req.catalog_format else detect_layout(root, req.source_locale)
         if req.catalog_format:
             fmt, template, scanner = req.catalog_format, req.catalog_path, None
             lines.append(f"using {fmt} — {template}")
             namespaces, locales = [], []
+        elif detected is None and req.scan_only:
+            from ..projects.init_layout import suggest_scan_only
+
+            plan = suggest_scan_only(root, req.source_locale)
+            fmt, template, scanner = plan["catalog_format"], plan["catalog_path"], plan["adapter"]
+            src_dirs = plan["src_dirs"]
+            namespaces, locales = [], []
+            lines.append("no message files yet: set up to find hardcoded texts first")
+            lines.append(f"  scan {', '.join(src_dirs)}; accepted texts will go to {template}")
         else:
-            detected = detect_layout(root, req.source_locale)
             if detected is None:
                 return OpResult(
                     ok=False,
@@ -119,6 +129,8 @@ def op_init(req: InitRequest) -> OpResult:
                         f"No message catalogue for '{req.source_locale}' found under {root}.",
                         "Put your source strings in one of these places, or say where they are.",
                         layouts_help(),
+                        "Not localized yet? `llm-localizator init --scan-only` sets the project up to find its "
+                        "hardcoded texts first.",
                     ],
                 )
             fmt, template, scanner = detected
@@ -134,6 +146,7 @@ def op_init(req: InitRequest) -> OpResult:
             model=req.model or DEFAULT_MODEL,
             domain=req.domain or DEFAULT_DOMAIN,
             provider=req.provider or DEFAULT_PROVIDER,
+            src_dirs=src_dirs,
         )
         if config_path.exists():
             rendered = _merge_config(config_path.read_text(encoding="utf-8"), rendered, req)

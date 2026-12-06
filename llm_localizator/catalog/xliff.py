@@ -36,6 +36,7 @@ _TARGET = re.compile(r"<target\b([^>]*?)(?:/>|>.*?</target>)", re.DOTALL)
 _SOURCE_END = re.compile(r"</source>")
 _SEG_OPEN = re.compile(r"<segment\b([^>]*)>")
 _STATE_ATTR = re.compile(r"\s+state\s*=\s*(\"[^\"]*\"|'[^']*')")
+_XMLNS = re.compile(r"\sxmlns:[\w.-]+\s*=\s*(?:\"[^\"]*\"|'[^']*')")
 
 
 def _is_v2(text: str) -> bool:
@@ -63,7 +64,9 @@ def _field(unit, v2: bool, name: str) -> str:
 
 
 def _modelled(unit) -> bool:
-    return bool(unit.get("id")) and unit.get("translate") != "no"
+    # A multi-segment 2.0 unit cannot take one value back, so it is left as written.
+    return (bool(unit.get("id")) and unit.get("translate") != "no"
+            and len(unit.findall("{*}segment")) <= 1)
 
 
 def _header(source: str, target: str | None, name: str) -> str:
@@ -192,10 +195,20 @@ class XliffCatalog(Catalog):
         pending = dict(messages)
         unit_re = _UNIT_V2 if v2 else _UNIT_V1
 
+        # A unit parsed on its own still needs the prefixes its ancestors declare.
+        declared = "".join(dict.fromkeys(_XMLNS.findall(text)))
+        tree = xml_fromstring(text)
+        present = {
+            unit.get("id") for unit in tree.findall(".//{*}unit" if v2 else ".//{*}trans-unit")
+        }
+        for unit in tree.findall(".//{*}unit") if v2 else []:
+            if not _modelled(unit):
+                pending.pop(unit.get("id"), None)
+
         def swap(match: re.Match) -> str:
             frag = match.group(0)
             try:
-                node = xml_fromstring(frag.strip())
+                node = xml_fromstring(f"<w{declared}>{frag.strip()}</w>")[0]
             except ET.ParseError:
                 return frag
             if not _modelled(node):
@@ -212,6 +225,9 @@ class XliffCatalog(Catalog):
             return frag
 
         text = unit_re.sub(swap, text)
+        stuck = sorted(present & set(pending))
+        if stuck:
+            raise ValueError(f"{path}: cannot rewrite unit {stuck[0]!r}; refusing to add a duplicate")
         if pending:
             close = re.search(r"[ \t]*</(?:body|file)>", text) if not v2 else re.search(r"[ \t]*</file>", text)
             if close is None:

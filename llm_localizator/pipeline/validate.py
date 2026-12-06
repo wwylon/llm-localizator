@@ -339,7 +339,8 @@ def _check_key(ck: _KeyChecks, standard, ns: str, key: str, src, locale: str, ta
         src, translated, locale, key_glossary, standard=standard,
         prompt_text=getattr(cfg, "domain", None) or None,
     )
-    if not ok:
+    # A person can mark a string "intentional" to overrule the language guess (V53).
+    if not ok and not (_classify(reason) == "V53" and (entry or {}).get("status") == "intentional"):
         report.findings.append(Finding(
             _classify(reason), SEVERITY_ERROR, locale, ns, key, reason, path,
         ))

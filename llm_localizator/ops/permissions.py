@@ -39,6 +39,7 @@ OPERATIONS = (
     "agent-hardcoded",
     "hardcoded-hunt",
     "ingest-visual",
+    "capture-screens",
     "translate",
     "improve",
     "review",
@@ -49,6 +50,7 @@ OPERATIONS = (
     "import",
     "migrate-state",
     "adopt",
+    "reconcile",
     "sync",
     "doctor",
     "guide",
@@ -113,6 +115,7 @@ DEFAULT_MATRIX: dict[str, tuple[bool, bool, bool, bool]] = {
     "agent-hardcoded": (True, False, False, True),
     "hardcoded-hunt": (True, False, False, True),
     "ingest-visual": (True, False, False, True),
+    "capture-screens": (True, False, False, True),  # starts a browser and the consumer's app
     "translate": (True, True, False, False),
     "improve": (True, True, False, False),
     "review": (True, True, False, False),
@@ -123,6 +126,7 @@ DEFAULT_MATRIX: dict[str, tuple[bool, bool, bool, bool]] = {
     "import": (True, True, False, True),
     "migrate-state": (True, False, False, False),
     "adopt": (True, False, False, False),
+    "reconcile": (True, False, False, False),
     "review-risk": (True, True, True, True),     # read-only report
     "glossary-learn": (True, True, False, False),  # proposes; write=true edits the glossary
     "cycle": (True, True, False, False),         # may queue translate / repair

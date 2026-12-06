@@ -25,6 +25,21 @@ def _add_hard_keys(sub: argparse._SubParsersAction) -> None:
                     help="Report only; do not write _reports JSON")
 
 
+def _add_reconcile(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: reconcile."""
+    rc = sub.add_parser(
+        "reconcile",
+        help="Record translations written outside the engine (the web Sync button)",
+        description="Stamps new and externally edited translations as agent provenance, including "
+                    "outdated keys whose translation changed. Does not rewrite catalogue files.",
+    )
+    add_project_args(rc)
+    rc.add_argument("--locales", type=_csv, default=None,
+                    help="Locales to reconcile (default: active targets)")
+    rc.add_argument("--dry-run", action="store_true", help="Report without writing")
+    rc.add_argument("--format", dest="fmt", choices=["text", "json"], default="text")
+
+
 def _add_adopt(sub: argparse._SubParsersAction) -> None:
     """Subcommands: adopt."""
     ad = sub.add_parser(
@@ -141,7 +156,7 @@ def _add_agent_backlog(sub: argparse._SubParsersAction) -> None:
                     help="Skip the catalogue-gap section of the report")
     rah = sub.add_parser(
         "run-agent-hardcoded",
-        help="Execute the hardcoded-string model pass (invoked by taskqueue)",
+        help="Execute the hardcoded-string model pass (invoked by tqdaemon)",
     )
     _add_agent_hardcoded(rah)
     rah.add_argument("--no-catalogue-audit", dest="catalogue_audit", action="store_false",
@@ -272,7 +287,7 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
                    help="Path template, e.g. 'taskqueue/static/locales/{locale}.json'. "
                         "Required when --format is given.")
     i.add_argument("--taskqueue", action="store_true",
-                   help="Also generate the taskqueue blueprint(s)")
+                   help="Also generate the tqdaemon blueprint(s)")
     i.add_argument("--no-register", action="store_true",
                    help="Skip adding an entry to ~/.llm_localize/projects.yaml")
     i.add_argument("--force", action="store_true", help="Overwrite an existing config")
@@ -286,6 +301,8 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
                    help="Provider kind (default: ollama, which runs on your machine)")
     i.add_argument("--approach", default=None, choices=["local", "cloud", "agent", "human", "hybrid"],
                    help="How the project is localized (see `llm-localizator approach`)")
+    i.add_argument("--scan-only", action="store_true",
+                   help="No message files yet: set the project up to find its hardcoded texts first")
     i.add_argument("--yes", action="store_true",
                    help="Do not ask questions; use detected values and the defaults")
 
@@ -334,7 +351,7 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
     )
     add_project_args(cy)
     cy.add_argument("--locales", default=None, help="Comma-separated (default: active targets)")
-    cy.add_argument("--translate", action="store_true", help="Queue due strings through taskqueue")
+    cy.add_argument("--translate", action="store_true", help="Queue due strings through tqdaemon")
     cy.add_argument("--repair", action="store_true",
                     help="Queue a forced retranslation of keys failing V03/V04/V43/V46/V47")
     cy.add_argument("--follow", action="store_true",
@@ -449,7 +466,7 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
 
     qe = sub.add_parser(
         "queue-engine",
-        help="Rewrite the project's existing taskqueue blueprints for one engine (never creates a blueprint)",
+        help="Rewrite the project's existing tqdaemon blueprints for one engine (never creates a blueprint)",
         description="Regenerates only the experiments/operator_queue blueprints that already exist, with "
                     "--engine ID baked into args and the GPU reservation sized for that engine, and prints a "
                     "before/after table (task, model, VRAM, lane). The project config is not changed.",
@@ -482,12 +499,17 @@ def _add_demo(sub: argparse._SubParsersAction) -> None:
         description=(
             "Uses examples/demo-app when present (git checkout), otherwise the "
             "fixture shipped inside the package. Default: status + agent-hardcoded "
-            "+ validate. Pass --web to open the local review UI instead."
+            "+ validate. Pass --web to open the review UI on the packed demo: "
+            "llm-localizator localizing itself, with screenshots."
         ),
     )
     d.add_argument(
         "--web", action="store_true",
         help="Open llm-localizator web on the demo project (instead of the smoke checks)",
+    )
+    d.add_argument(
+        "--reset", action="store_true",
+        help="Restore the packed demo project (its current state is backed up first)",
     )
     d.add_argument("--port", type=int, default=DEFAULT_WEB_PORT,
                    help=f"Web port for --web (default: {DEFAULT_WEB_PORT})")

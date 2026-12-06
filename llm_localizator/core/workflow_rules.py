@@ -67,7 +67,7 @@ DEFAULT_LOOPS = 2
 DEFAULT_HIGH = 0.80
 DEFAULT_LOW = 0.55
 
-#: Blocks that call an LLM op on the keys that reach them (async under taskqueue).
+#: Blocks that call an LLM op on the keys that reach them (async under tqdaemon).
 LLM_BLOCKS = ("translate", "rescore", "improve", "llm_review")
 #: Blocks after which the keys leave the flow.
 TERMINAL_BLOCKS = ("verify", "review_ticket", "stop")

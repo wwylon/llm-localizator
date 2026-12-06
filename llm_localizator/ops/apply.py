@@ -13,7 +13,7 @@ catalogue files.  Safety gates:
   (ADR-32: the engine does not rewrite consumer source).
 - New target-locale placeholders get no state entry, so ``translate`` sees them as
   missing and picks them up.
-- If ``req.enqueue_translate`` is True and the taskqueue is available, a
+- If ``req.enqueue_translate`` is True and tqdaemon is available, a
   translate task is enqueued for the new keys.
 """
 

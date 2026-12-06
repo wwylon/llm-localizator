@@ -24,7 +24,7 @@ Narrow it (`--locales`, `--keys`), raise the budget, or wait for next month.
 `estimate-cost` shows the figure without running anything.
 
 **`API key missing — set ANTHROPIC_API_KEY …`**
-Export the key in the shell (or the taskqueue environment) that runs the command.
+Export the key in the shell (or the tqdaemon environment) that runs the command.
 
 ## A run does nothing
 
@@ -42,6 +42,14 @@ These values were written outside the engine, and it will not overwrite them. Ru
 
 **`skipped N queued cloud batch job(s): run aborted`**
 A budget check stopped the run partway. The skipped keys stay pending for the next run.
+
+## Projects and packs
+
+**A project shows `folder missing` or `[config missing]`.** The folder was moved or deleted. Use
+`projects relocate NAME FOLDER`, restore a pack, or `projects remove NAME`.
+
+**`unpack` says `nothing was written`.** The project, its data or its files already exist. Use
+`--as NEW_NAME` or `--replace`. See [moving-projects.md](moving-projects.md).
 
 ## Results look wrong
 

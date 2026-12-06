@@ -87,7 +87,7 @@ def test_agent_self_stamp_is_not_approval(app) -> None:
     legacy = {k: v for k, v in entry.items() if k != "self_verified_by"}
     legacy["verified_by"] = "cursor-agent"
     assert awaiting_approval(legacy)
-    assert not awaiting_approval(dict(legacy, verified_by="wojtek"))
+    assert not awaiting_approval(dict(legacy, verified_by="owner"))
 
 
 def test_approved_keys_leave_the_batch(app) -> None:
@@ -125,9 +125,9 @@ def test_notes_for_the_agent_reach_the_backlog(app) -> None:
     queue = open_review_queue(app.cfg)
     ticket = queue.enqueue(
         locale="pl", namespace="app", key="greet", reason=AGENT_NOTE_REASON,
-        opened_by="wojtek", title="Use informal tone",
+        opened_by="owner", title="Use informal tone",
     )
-    queue.add_comment("pl", ticket.id, "wojtek", "Polish UI uses ty, not Pan/Pani.")
+    queue.add_comment("pl", ticket.id, "owner", "Polish UI uses ty, not Pan/Pani.")
     notes = agent_notes(app.cfg, ["pl"])
     assert [n["title"] for n in notes] == ["Use informal tone"]
     result = op_agent_backlog(app.cfg, AgentBacklogRequest(locales=["pl"], fmt="json"))
@@ -152,7 +152,7 @@ def test_v52_blocks_unapproved_agent_strings(tmp_path: Path) -> None:
     v52 = [f for f in result.data["findings"] if f["check"] == "V52"]
     assert [f["key"] for f in v52] == ["greet"]
     assert result.exit_code != 0
-    _approve(app, "greet", who="wojtek")
+    _approve(app, "greet", who="owner")
     again = op_validate(app.cfg, ValidateRequest(locales=["pl"]))
     assert "V52" not in {f["check"] for f in again.data["findings"]}
 
@@ -185,7 +185,7 @@ def test_reject_leaves_approved_keys_alone(app) -> None:
     from llm_localizator.web.supervise import reject_agent_edits
 
     _agent_save(app, "greet", "Witaj {name}")
-    _approve(app, "greet", who="wojtek")
+    _approve(app, "greet", who="owner")
     out = reject_agent_edits(build_state(app.cfg), "pl", [{"namespace": "app", "key": "greet"}])
     assert out["skipped"] == 1
     assert app.catalog.load("pl", "app")["greet"] == "Witaj {name}"

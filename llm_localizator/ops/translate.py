@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
+from pathlib import Path
 
 from ..catalog import FlagStore, catalog_for
+from ..pipeline.manifest import only_keys_from
 from ..pipeline.translate import run_translation
 from ..projects import ProjectConfig
 from ..projects.taskqueue import TaskqueueNotFound, tq_available
@@ -36,6 +38,10 @@ def _submit(cfg: ProjectConfig, req: TranslateRequest) -> OpResult:
         overrides["--batch-size"] = str(req.batch_size)
     if req.keys:
         overrides["--keys"] = ",".join(req.keys)
+    if req.manifest:
+        overrides["--manifest"] = str(Path(req.manifest).resolve())
+    if req.multi_sample is not None:
+        overrides["--multi-sample"] = str(req.multi_sample)
     for flag, value in (
         ("force", req.force), ("flagged", req.flagged),
         ("only_missing", getattr(req, "only_missing", False)),
@@ -146,7 +152,7 @@ def op_translate(
             submit=req.submit or not req.dry_run,
         ))
 
-    # Prefer taskqueue for real work when tq is available (ADR-15).
+    # Prefer tqdaemon for real work when tq is available (ADR-15).
     blocked = _cloud_block(cfg, req)
     if blocked is not None and not req.dry_run:
         return blocked
@@ -165,7 +171,16 @@ def op_translate(
         cfg.apply_model_override(req.model)
 
     only_keys = None
-    if req.flagged:
+    if req.manifest:
+        try:
+            only_keys = only_keys_from(Path(req.manifest))
+        except (OSError, ValueError) as exc:
+            return OpResult(ok=False, exit_code=1, command="translate",
+                            summary=f"cannot read manifest {req.manifest}: {exc}")
+        if not only_keys:
+            return OpResult(ok=True, exit_code=0, command="translate", summary="the manifest lists no keys",
+                            lines=["(100%) The manifest lists no keys - nothing to do."])
+    elif req.flagged:
         only_keys = FlagStore(cfg.flags_path).grouped() if cfg.flags_path else {}
         if not only_keys:
             return OpResult(
@@ -199,7 +214,7 @@ def op_translate(
             report(msg)
 
     if tq_available() is False and not req.dry_run:
-        _report("taskqueue (tq) not on PATH — running translate locally.")
+        _report("tqdaemon (tq) not on PATH — running translate locally.")
 
     _report(
         f"translate {'(dry-run) ' if req.dry_run else ''}"

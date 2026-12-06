@@ -16,7 +16,7 @@ i sprawdzeniami. Wklej coś w rodzaju:
 > files, installing runtimes, starting servers, or using a cloud engine.
 
 Wypróbuj narzędzie, zanim podłączysz aplikację: `llm-localizator demo` (szybkie testy) albo
-`llm-localizator demo --web` (lokalny interfejs przeglądu na dołączonym przykładzie).
+`llm-localizator demo --web` (interfejs przeglądu na wbudowanym demo ze zrzutami ekranu).
 
 Przewodnik dla agenta każe mu pytać, zanim dotknie Twojej aplikacji. To Ty wybierasz
 języki, glosariusz, kto pisze teksty (`approach`) i co trafia do wydania.
@@ -70,11 +70,12 @@ llm-localizator approach <project> --set hybrid   # who writes the translations
 llm-localizator runtime install <project>         # plain JS apps: the shipped i18n.js ([web] runtime_path)
 # wire the UI: i18n.t('key') / data-i18n (agents follow `help agent` section 3)
 llm-localizator check-keys <project>              # every used key exists; en-XX current
-llm-localizator translate <project>               # queued (taskqueue); `tq status` to watch
+llm-localizator translate <project>               # queued (tqdaemon); `tq status` to watch
 llm-localizator validate <project>                # catalogue checks
 llm-localizator validate <project> --changed-only # after a PR: only namespaces touching git changes
 llm-localizator agent-hardcoded <project> --changed-only
 llm-localizator hardcoded-hunt <project> --serve  # en-XX crawl: what is still English on screen
+llm-localizator capture-screens <project> start --mode new --serve  # screenshot every string; layout per language
 llm-localizator web                               # review and fix in the editor
 llm-localizator cycle <project>                   # all of the checks above in one report
 llm-localizator review-risk <project> --locale pl # the translations to read first
@@ -106,6 +107,10 @@ sposobu lokalizacji.
 | V50 | błąd | znaczniki, których nie ma w źródle (`**`, odwrotne apostrofy), albo tekst przeniesiony poza komunikat ICU |
 | V51 | błąd | pominięto lub rozpisano słownie symbol na początku (`~`, `≈`, `<`) |
 
+**Zrzuty ekranu** (Uruchomienia → Zrzuty ekranu albo `capture-screens <project>`): każdy tekst zaznaczony ramką na stronie, na której jest używany, w każdym języku. Otwórz zrzut, aby zobaczyć wszystkie jego teksty; czerwone ramki to tłumaczenia, które się nie mieszczą (ucięte, wystające, w większej liczbie wierszy niż po angielsku). Problemy obecne już po angielsku to sprawa projektu, nie tłumaczenia. Stan podaje polecenie `improve --keys` dla tekstów do skrócenia. W edytorze te same ramki pokazuje *Gdzie jest używany ten tekst*. Kliknij ramkę lub tekst na zrzucie, aby poprawić tłumaczenie od razu w tym miejscu; *Wygeneruj ponownie* robi zrzut strony jeszcze raz (od razu albo po trwającym przechwytywaniu), a *Dodaj tytuł i opis* nazywa ekran dla wszystkich.
+
+**Tryb lokalizacji** (aplikacje w czystym JavaScript z dostarczanym runtime, na localhost): naciśnij *Ctrl+Shift+L* lub kliknij okrągły przycisk *Aa* w działającej aplikacji, raz kliknij *Połącz*, a potem kliknij dowolny tekst, aby poprawić go na miejscu (Enter zapisuje). Wybierz *Na drugim ekranie*, aby otworzyć go w edytorze na drugim monitorze z zaznaczonym *Podążaj za aplikacją*. Pomarańczowe podkreślenie oznacza, że poprawka jest zapisana, ale aplikacja serwuje jeszcze starszą kopię (zainstalowany pakiet lub build); zmienia się na zielone, gdy aplikacja ją pokaże. Konfiguracja: `docs/web-runtime.md`.
+
 **Raport z przeglądu stron (crawl)** (`~/.llm_localize/data/<name>/qa/<ts>/index.md`):
 - **Pozostałości**: tekst wciąż po angielsku w trybie en-XX. Wiersze oznaczone *dynamic* nie
   pochodzą z kodu źródłowego; przychodzą z serwera lub API albo są danymi użytkownika.
@@ -136,7 +141,7 @@ Każdy wiersz przechodzi te same sprawdzenia co `set` i jest oznaczany jako edyc
 - [ ] `llm-localizator cycle <project>` nie zgłasza błędów walidacji dla tego języka.
 - [ ] Krótkie etykiety i przyciski przeczytała osoba znająca język (sekcja 6).
 - [ ] Przegląd en-XX nie pokazuje angielskiego poza nazwami, danymi i jednostkami.
-- [ ] Układ sprawdzony na zrzutach z przeglądu dla długich języków i pisanych od prawej do lewej.
+- [ ] Układ sprawdzony na stronie Zrzuty ekranu (*Tylko z problemami układu*) w każdym wydawanym języku.
 - [ ] Polecenia CI z sekcji 5 przechodzą.
 
 ## 5. Utrzymanie w CI
@@ -198,3 +203,5 @@ files only**).
 - Stan, oceny, historia i raporty są w `~/.llm_localize/data/<name>/`.
   Do repozytorium aplikacji trafiają tylko katalogi tłumaczeń oraz, jeśli go zainstalujesz,
   `i18n.js`.
+- Przenoszenie projektów na inny komputer: `llm-localizator pack`, a tam
+  `unpack`. Zobacz `docs/moving-projects.md`.

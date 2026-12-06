@@ -63,6 +63,54 @@ def test_refusals(tmp_path: Path) -> None:
     assert taken["ok"] is False and "already used" in taken["error"]
 
 
+def test_app_without_message_files_is_set_up_to_find_texts_first(tmp_path: Path) -> None:
+    """A not-yet-localized app was refused; now it is added to find its hardcoded texts first."""
+    from llm_localizator.projects import load_config
+
+    root = tmp_path / "hismap"
+    (root / "frontend" / "src" / "components").mkdir(parents=True)
+    (root / "frontend" / "src" / "components" / "Panel.tsx").write_text(
+        "export const P = () => <h1>Historical maps</h1>;\n", encoding="utf-8")
+    (root / "backend").mkdir()
+    for i in range(3):
+        (root / "backend" / f"api{i}.py").write_text("x = 1\n", encoding="utf-8")
+    (root / "data" / "dump").mkdir(parents=True)  # a big data folder must not hide the UI folder
+    for i in range(30):
+        (root / "data" / "dump" / f"{i}.json").write_text("{}", encoding="utf-8")
+
+    preview = add_project({"directory": str(root)})
+    assert preview["ok"] and preview["preview"] and preview["scan_only"], preview
+    assert preview["src_dirs"] == ["frontend"]  # UI files win over backend code
+    assert preview["catalog_path"] == "frontend/src/locales/{locale}.json"
+    assert not (root / ".llm-localize.toml").exists()
+
+    done = add_project({"directory": str(root), "confirm": True})
+    assert done["ok"] and done["registered"] == "hismap" and done["scan_only"], done
+    cfg = load_config(root / ".llm-localize.toml")
+    assert cfg.scan_adapter == "source" and cfg.scan_src_dirs == ["frontend"]
+    assert cfg.catalog_path == "frontend/src/locales/{locale}.json"
+    assert not (root / "frontend" / "src" / "locales").exists()  # nothing created until texts are accepted
+
+
+def test_init_scan_only_and_guide_point_at_finding_texts(tmp_path: Path) -> None:
+    from llm_localizator.ops.guide import _step_project
+    from llm_localizator.ops.init import op_init
+    from llm_localizator.ops.types import InitRequest
+    from llm_localizator.projects import load_config
+
+    root = tmp_path / "app"
+    (root / "web").mkdir(parents=True)
+    (root / "web" / "index.html").write_text("<h1>Welcome back</h1>\n", encoding="utf-8")
+    refused = op_init(InitRequest(directory=str(root), no_register=True))
+    assert not refused.ok and any("--scan-only" in line for line in refused.lines)
+    done = op_init(InitRequest(directory=str(root), no_register=True, scan_only=True))
+    assert done.ok, done.lines
+    cfg = load_config(root / ".llm-localize.toml")
+    assert cfg.scan_src_dirs == ["web"] and cfg.catalog_path == "web/locales/{locale}.json"
+    step = _step_project(root, cfg)
+    assert step.web == "/app/hardcoded" and "agent-hardcoded" in (step.cli or "")
+
+
 def test_route_is_admin_only() -> None:
     from llm_localizator.web.post_policy import POST_POLICY
 

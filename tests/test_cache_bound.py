@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from llm_localizator.web.handlers_get import _CACHE_CAP, _cache_put
+from llm_localizator.web.handlers_get_reports import _CACHE_CAP, _cache_put
 
 
 def test_cache_put_evicts_oldest() -> None:

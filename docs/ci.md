@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+      - uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
         with:
           # path: "."                       # directory with .llm-localize.toml
-          # package: "llm_localizator==0.4.0"
+          # package: "llm_localizator==0.5.0"
           # validate-args: "--format github --strict"
           # hardcoded: "true"
           # hardcoded-args: "--format json"
@@ -43,7 +43,7 @@ On pull requests, fetch enough history for `--changed-only` / `--since` if you u
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: wwylon/llm-localizator/.github/actions/check@v0.4.0
+- uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
   with:
     hardcoded-args: "--changed-only --since origin/${{ github.base_ref }} --format json"
 ```
@@ -104,7 +104,7 @@ Hooks are published from this repo (root [`.pre-commit-hooks.yaml`](../.pre-comm
 ```yaml
 repos:
   - repo: https://github.com/wwylon/llm-localizator
-    rev: v0.4.0   # pin a release tag
+    rev: v0.5.0   # pin a release tag
     hooks:
       - id: llm-localizator-validate
       # - id: llm-localizator-hardcoded

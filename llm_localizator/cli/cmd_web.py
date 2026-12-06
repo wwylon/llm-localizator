@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import argparse
 
-from ..projects import resolve
+from ..projects import ConfigError, resolve
+from ..projects.demo import DEMO_NAME, seed_demo
+from ..projects.registry import load_registry
 from ..web import DEFAULT_MARKETING_PORT, serve
 
 __all__ = ["run"]
 
 
 def run(args: argparse.Namespace) -> int:
-    cfg = resolve(args.project, args.config)
+    try:
+        cfg = resolve(args.project, args.config)
+    except ConfigError:
+        # Nothing named and no project of the user's own: show the packed demo (ADR-174).
+        if args.project or args.config or set(load_registry()) - {DEMO_NAME} or seed_demo() is None:
+            raise
+        print(f"no project of your own yet: opening the built-in demo ({DEMO_NAME})")
+        cfg = resolve(DEMO_NAME, None)
     if getattr(args, "paranoid", False):
         cfg.allow_cloud = False
         cfg.overlay_edit = False

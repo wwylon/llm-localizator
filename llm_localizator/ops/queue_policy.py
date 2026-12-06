@@ -14,12 +14,12 @@ def should_enqueue(
     dry_run: bool = False,
     tq: bool | None = None,
 ) -> bool:
-    """Return True when the op should submit to taskqueue instead of running here.
+    """Return True when the op should submit to tqdaemon instead of running here.
 
     Enqueue only when ``tq`` is on PATH. Prefer the queue when the operator asked
     to submit, or when ``tq`` is available and the caller did not force
     ``inline`` (``run-*`` paths). Without ``tq``, callers fall through to a
-    local run — the engine must work without taskqueue installed.
+    local run — the engine must work without tqdaemon installed.
 
     Pass ``tq=`` explicitly so tests can monkeypatch the caller's ``tq_available``.
     """

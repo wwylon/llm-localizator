@@ -10,7 +10,7 @@ import json
 
 from ..projects import ConfigError
 from ..projects.registry import (
-    list_projects, prune_projects, rename_project, unregister_project,
+    list_projects, prune_projects, relocate_project, rename_project, unregister_project,
 )
 
 __all__ = ["run"]
@@ -29,6 +29,10 @@ def run(args: argparse.Namespace) -> int:
                 raise ConfigError("usage: projects rename OLD NEW")
             rename_project(*names)
             msg = f"renamed {names[0]} -> {names[1]}"
+        elif args.action == "relocate":
+            if len(names) != 2:
+                raise ConfigError("usage: projects relocate NAME FOLDER")
+            msg = f"{names[0]} -> {relocate_project(*names)}"
         elif args.action == "prune":
             gone = prune_projects()
             msg = f"pruned {len(gone)} missing project(s)" + (": " + ", ".join(gone) if gone else "")

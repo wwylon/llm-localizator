@@ -15,7 +15,7 @@ RUNTIME_DIR = Path(__file__).resolve().parent
 RUNTIME_FILE = RUNTIME_DIR / "i18n.js"
 CONFIG_TEMPLATE = RUNTIME_DIR / "i18n.config.js"
 
-_VERSION_RE = re.compile(r"llm-localizator web runtime v(\d+\.\d+\.\d+)")
+_VERSION_RE = re.compile(r"llm-locali(?:ze|zator) web runtime v(\d+\.\d+\.\d+)")
 
 
 def runtime_version(text: str) -> str | None:

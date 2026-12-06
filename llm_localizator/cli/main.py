@@ -8,8 +8,10 @@ package, which is fine for a script and hostile for a library (F-008).
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import sys
+import time
 
 from ..projects import ConfigError
 from ..catalog.mutation_lock import MutationLockTimeout
@@ -40,6 +42,7 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
         "validate": ("cmd_validate", "run"),
         "quality": ("cmd_quality", "run"),
         "ingest-visual": ("cmd_ingest_visual", "run"),
+        "capture-screens": ("cmd_capture_screens", "run"),
         "status": ("cmd_status", "run"),
         "check": ("cmd_check", "run"),
         "concordance": ("cmd_tm", "run_concordance"),
@@ -55,6 +58,8 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
         "add-locale": ("cmd_add_locale", "run"),
         "hardcoded-hunt": ("cmd_hardcoded_hunt", "run"),
         "pseudo": ("cmd_glossary", "run_pseudo"),
+        "pack": ("cmd_pack", "run_pack"),
+        "unpack": ("cmd_pack", "run_unpack"),
         "analytics": ("cmd_analytics", "run"),
         "metrics": ("cmd_metrics", "run"),
         "users": ("cmd_users", "run"),
@@ -75,6 +80,7 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
         "hard-keys": ("cmd_hard_keys", "run"),
         "explain-scan": ("cmd_explain_scan", "run"),
         "adopt": ("cmd_adopt", "run"),
+        "reconcile": ("cmd_reconcile", "run"),
         "agent-backlog": ("cmd_agent_backlog", "run"),
         "agent-hardcoded": ("cmd_agent_hardcoded", "run"),
         "run-agent-hardcoded": ("cmd_agent_hardcoded", "run"),
@@ -132,6 +138,27 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
 }
 
 
+#: Servers, help and setup: not actions on a project.
+_UNRECORDED = frozenset({"web", "mcp", "help", "guide", "watch", "demo", "init", "projects", "skill", "runtime"})
+
+
+def _record(args: argparse.Namespace, code: int, seconds: float) -> None:
+    """Best-effort history row for a CLI run (ADR-169)."""
+    if args.command in _UNRECORDED or not hasattr(args, "project"):
+        return
+    try:
+        from ..catalog.action_log import log_action
+        from ..projects import resolve
+
+        cfg = resolve(args.project, getattr(args, "config", None))
+    except Exception:  # noqa: BLE001 - no resolvable project, nothing to record against
+        return
+    log_action(
+        cfg, args.command, source="cli", locales=getattr(args, "locales", None) or getattr(args, "locale", None),
+        exit_code=code, seconds=seconds, summary="preview" if getattr(args, "dry_run", False) else "",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
     parser = build_parser()
@@ -156,6 +183,13 @@ def main(argv: list[str] | None = None) -> int:
         print("\nNew here? Run: llm-localizator guide")
         return EXIT_USAGE
 
+    started = time.perf_counter()
+    code = _run(args)
+    _record(args, code, time.perf_counter() - started)
+    return code
+
+
+def _run(args: argparse.Namespace) -> int:
     try:
         command = args.command
         if command in ("translate", "documents", "review"):
@@ -185,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         print("interrupted", file=sys.stderr)
         return 130
 
-    parser.print_help()
+    build_parser().print_help()
     return EXIT_USAGE
 
 

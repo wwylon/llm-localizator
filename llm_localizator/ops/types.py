@@ -130,6 +130,29 @@ class IngestVisualRequest:
 
 
 @dataclass
+class CaptureScreensRequest:
+    """``capture-screens`` (ADR-170)."""
+
+    action: str = "status"  # status | start | stop | resume | merge | prune | ingest | note | dequeue
+    mode: str = "all"  # all | new | stale
+    pages: list[str] | None = None
+    locales: list[str] | None = None
+    keys: list[str] | None = None
+    k: int = 2
+    quality: int = 0
+    serve: bool = False
+    wait: bool = False
+    dry_run: bool = False
+    queue: bool = False  # start: wait for the running capture instead of refusing (ADR-171)
+    page: str = ""  # note: the screen's page ...
+    step: int = 0  # ... and click state
+    title: str = ""
+    description: str = ""
+    request: str = ""  # dequeue: the waiting request id
+    by: str = ""
+
+
+@dataclass
 class StatusRequest:
     missing: bool = False
     collection: str | None = None
@@ -187,11 +210,13 @@ class TranslateRequest:
     flagged: bool = False
     dry_run: bool = False
     multi_sample: int | None = None
+    # Only the keys a ``sync --diff`` work manifest lists.
+    manifest: str | None = None
     submit: bool = False
     keys: list[str] | None = None
     pre_translate: bool = False
     tags: list[str] | None = None
-    # Run in this process even when taskqueue is available (the ``run-`` aliases).
+    # Run in this process even when tqdaemon is available (the ``run-`` aliases).
     inline: bool = False
     # ICU residual lane: only keys that need span decomposition (or only plain).
     icu_only: bool = False
@@ -607,6 +632,8 @@ class InitRequest:
     domain: str | None = None
     provider: str | None = None
     approach: str | None = None
+    #: No catalogue yet: set the project up to find its hardcoded texts first (scanner, src_dirs, a future path).
+    scan_only: bool = False
 
 
 @dataclass
@@ -663,3 +690,4 @@ class PseudoRequest:
     locale: str = "en-XA"
     length_factor: float = 1.4
     style: str = ""  # accents | xxxx; empty → infer from locale (en-XX → xxxx)
+    key_ids: bool = False  # wrap each value in invisible key-id markers (ADR-170)

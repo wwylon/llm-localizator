@@ -10,6 +10,8 @@ from .base import LocaleProfile, regex_check
 PROFILE = LocaleProfile(
     code="de",
     name="German",
+    stopwords=frozenset("der die das und ist nicht mit ein eine für auf zu den von sie wird oder werden bei noch an was als im am in es so des du".split()),
+    letters="äöüß",
     plural_categories=("one", "other"),
     gettext_plural_forms="nplurals=2; plural=(n != 1);",
     expansion_band=(1.2, 1.8),

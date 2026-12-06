@@ -15,11 +15,12 @@ from ..catalog.review_queue import (
 )
 from ..catalog.scores import ScoreStore
 from ..projects import ProjectConfig
+from .api_messages import err_payload
 
 
 def _bad_locale(locale: object) -> dict[str, Any] | None:
     if not isinstance(locale, str) or not _SAFE_LOCALE.fullmatch(locale) or ".." in locale:
-        return {"ok": False, "error": "invalid locale"}
+        return err_payload("api_err_invalid_locale")
     return None
 
 
@@ -88,7 +89,7 @@ def list_review_tickets(
     if locale and (bad := _bad_locale(locale)):
         return bad
     if status is not None and status not in STATUSES:
-        return {"ok": False, "error": f"unknown status {status!r}"}
+        return err_payload("api_err_unknown_status_x", name=status)
     queue = _queue(cfg)
     counts = {st: 0 for st in sorted(STATUSES)}
     for t in queue.list_tickets(locale):
@@ -131,12 +132,12 @@ def create_review_ticket(
     if locale and (bad := _bad_locale(locale)):
         return bad
     if not locale or not key:
-        return {"ok": False, "error": "locale and key are required"}
+        return err_payload("api_err_locale_and_key_are_required")
     if not reason:
-        return {"ok": False, "error": "reason is required"}
+        return err_payload("api_err_reason_is_required")
     desc = (description or "").strip()
     if desc and not (author or "").strip():
-        return {"ok": False, "error": "author is required when description is set"}
+        return err_payload("api_err_author_is_required_when_description_is_set")
     queue = _queue(cfg)
     ticket = queue.enqueue(
         locale=locale,
@@ -169,18 +170,18 @@ def comment_on_ticket(
     if locale and (bad := _bad_locale(locale)):
         return bad
     if not (author or "").strip():
-        return {"ok": False, "error": "author is required"}
+        return err_payload("ed_author_required")
     if not (body or "").strip():
-        return {"ok": False, "error": "body is required"}
+        return err_payload("api_err_body_is_required")
     queue = _queue(cfg)
     if not queue.add_comment(locale, ticket_id, author.strip(), body.strip()):
-        return {"ok": False, "error": "ticket not found"}
+        return err_payload("api_err_ticket_not_found")
     if resolve:
         if not queue.set_status(locale, ticket_id, STATUS_DONE, actor=author.strip()):
-            return {"ok": False, "error": "could not resolve ticket"}
+            return err_payload("api_err_could_not_resolve_ticket")
     tickets = [t for t in queue.list_tickets(locale) if t.id == ticket_id]
     if not tickets:
-        return {"ok": False, "error": "ticket not found"}
+        return err_payload("api_err_ticket_not_found")
     if resolve:
         _apply_localize_request(cfg, tickets[0])
     return {"ok": True, "ticket": ticket_payload(cfg, tickets[0], scores=scores)}
@@ -199,15 +200,15 @@ def set_ticket_status(
     if locale and (bad := _bad_locale(locale)):
         return bad
     if status not in STATUSES:
-        return {"ok": False, "error": f"unknown status {status!r}"}
+        return err_payload("api_err_unknown_status_x", name=status)
     queue = _queue(cfg)
     path = queue.path_for(locale)
     before = path.read_bytes() if path.exists() else b""
     if not queue.set_status(locale, ticket_id, status, assignee=assignee, actor=actor):
         after = path.read_bytes() if path.exists() else b""
         if after != before:
-            return {"ok": False, "error": "status write failed"}
-        return {"ok": False, "error": "ticket not found"}
+            return err_payload("api_err_status_write_failed")
+        return err_payload("api_err_ticket_not_found")
     tickets = [t for t in queue.list_tickets(locale) if t.id == ticket_id]
     # Apply scan decisions only when the ticket is closed — starting or
     # assigning work must not mutate the catalogue (ADR-55).

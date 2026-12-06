@@ -36,6 +36,29 @@ _UNESCAPE_RE = re.compile(r"\\(u[0-9a-fA-F]{4}|['\"@?\\nt])")
 _ANDROID_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.]*$")
 # A <string-array> item is the flat key ``name[index]``.
 _ARRAY_KEY = re.compile(r"^([A-Za-z][A-Za-z0-9_.]*)\[(\d+)\]$")
+_RESOURCE_REF = re.compile(r"\s*@(?:[\w.]+:)?[a-z]+/[\w.]+\s*")
+# <xliff:g> only protects a span from translators; flattening it is harmless.
+_FLATTENABLE = frozenset({"item", "{urn:oasis:names:tc:xliff:document:1.2}g"})
+
+
+def _opaque(node) -> bool:
+    """A resource kept exactly as written: a reference, or inline markup."""
+    if node.tag not in ("string", "string-array", "plurals"):
+        return False
+    if node.tag == "string" and _RESOURCE_REF.fullmatch(node.text or "") and not len(node):
+        return True
+    return any(
+        isinstance(child.tag, str) and child.tag not in _FLATTENABLE
+        for child in node.iter() if child is not node
+    )
+
+
+def _value(node) -> str:
+    """A node's text; Android drops an unescaped pair of surrounding quotes."""
+    raw = "".join(node.itertext())
+    if len(raw) > 1 and raw[0] == raw[-1] == '"' and not raw.endswith('\\"'):
+        raw = raw[1:-1]
+    return _unescape(raw)
 
 
 def _check_android_name(key: str) -> None:
@@ -79,8 +102,10 @@ def _escape(text: str) -> str:
     # escaping can move a leading "@" off index 0 (e.g. "@it's").
     lead = "\\" if text[:1] in ("@", "?") else ""
     out = text.replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"')
-    out = out.replace("\n", "\\n")
-    return xml_escape(lead + out, {})
+    out = lead + out.replace("\n", "\\n")
+    if text != text.strip(" "):
+        out = f'"{out}"'  # keeps the outer spaces Android would trim
+    return xml_escape(out, {})
 
 
 _TOKEN_RE = re.compile(r"<!--(.*?)-->|<(/?)([A-Za-z][\w.-]*)([^>]*)>", re.DOTALL)
@@ -223,16 +248,16 @@ class AndroidXmlCatalog(Catalog):
         out: FlatMessages = {}
         for node in root:
             name = node.get("name")
-            if not name or node.get("translatable") == "false":
+            if not name or node.get("translatable") == "false" or _opaque(node):
                 continue
             if node.tag == "string":
-                out[name] = _unescape("".join(node.itertext()))
+                out[name] = _value(node)
             elif node.tag == "string-array":
                 for i, item in enumerate(node.findall("item")):
-                    out[f"{name}[{i}]"] = _unescape("".join(item.itertext()))
+                    out[f"{name}[{i}]"] = _value(item)
             elif node.tag == "plurals":
                 branches = {
-                    q: _unescape("".join(item.itertext())).replace("%d", "#")
+                    q: _value(item).replace("%d", "#")
                     for item in node.findall("item")
                     if (q := item.get("quantity")) in ANDROID_QUANTITIES
                 }
@@ -277,10 +302,19 @@ class AndroidXmlCatalog(Catalog):
 
         lines = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
         lines += [f"    {frag}" for frag in untranslatable]
+        # References and marked-up strings stay as this file had them.
+        kept: set[str] = set()
+        current = self._parse(locale, namespace)
+        for node in current if current is not None else []:
+            if node.get("name") and node.get("translatable") != "false" and _opaque(node):
+                kept.add(node.get("name"))
+                lines.append("    " + ET.tostring(node, encoding="unicode").strip())
 
         arrays: dict[str, dict[int, str]] = {}
         for key, value in messages.items():
             am = _ARRAY_KEY.fullmatch(key)
+            if (am.group(1) if am else key) in kept:
+                continue
             if am:
                 arrays.setdefault(am.group(1), {})[int(am.group(2))] = value
                 continue

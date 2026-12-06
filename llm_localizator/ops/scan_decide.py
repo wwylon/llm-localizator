@@ -36,7 +36,7 @@ def _fail(summary: str, code: int = 64) -> OpResult:
 def _live_hits(cfg: ProjectConfig, req: ScanDecideRequest) -> tuple[list[dict], OpResult | None]:
     from .agent_hardcoded import op_agent_hardcoded
 
-    # Include low-confidence hits so --confidence low / --file can select them
+    # Include low-confidence hits so --confidence low / --id can select them
     # (default agent-hardcoded reports still hide low unless --show-low).
     scanned = op_agent_hardcoded(cfg, AgentHardcodedRequest(
         adapter=req.adapter, limit=req.limit, fmt="json",
@@ -75,6 +75,9 @@ def _select(items: list[dict], req: ScanDecideRequest, decisions: dict) -> list[
         if item["id"] in decisions:
             continue  # only pending items are selected in bulk
         if req.confidence and item.get("confidence") != req.confidence:
+            continue
+        # A file glob must not decide low-confidence hits the report never showed.
+        if req.file and not req.confidence and item.get("confidence") == "low":
             continue
         if req.file and not fnmatch(str(item.get("file", "")), req.file):
             continue

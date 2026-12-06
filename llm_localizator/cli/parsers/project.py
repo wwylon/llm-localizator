@@ -113,10 +113,25 @@ def _add_scan(sub: argparse._SubParsersAction) -> None:
 
 def _add_projects(sub: argparse._SubParsersAction) -> None:
     """Subcommands: projects."""
-    pr = sub.add_parser("projects", help="List, rename, remove or prune registered projects")
-    pr.add_argument("action", nargs="?", choices=["list", "remove", "rename", "prune"], default="list")
-    pr.add_argument("names", nargs="*", help="remove NAME | rename OLD NEW")
+    pr = sub.add_parser("projects", help="List, rename, relocate, remove or prune registered projects")
+    pr.add_argument("action", nargs="?", choices=["list", "remove", "rename", "relocate", "prune"], default="list")
+    pr.add_argument("names", nargs="*", help="remove NAME | rename OLD NEW | relocate NAME FOLDER")
     pr.add_argument("--format", dest="fmt", choices=["text", "json"], default="text")
+
+    pk = sub.add_parser("pack", help="Save projects to one .llmpack file, to move them to another computer")
+    pk.add_argument("names", nargs="*", help="Registered project names")
+    pk.add_argument("--all", action="store_true", help="Every registered project")
+    pk.add_argument("--out", default=None, help="Output file (default: <name>-<date>.llmpack)")
+    pk.add_argument("--data-only", action="store_true",
+                    help="Allow a project whose folder is gone: save its engine data only")
+
+    up = sub.add_parser("unpack", help="Restore projects from a .llmpack file")
+    up.add_argument("file", help="The .llmpack file")
+    up.add_argument("--project", dest="project_name", default=None, help="Only this project from the pack")
+    up.add_argument("--dest", default=None, help="Project folder to write (default: ~/.llm_localize/projects/<name>)")
+    up.add_argument("--as", dest="as_name", default=None, help="Unpack as a second copy under this name")
+    up.add_argument("--replace", action="store_true", help="Overwrite an existing project after backing it up")
+    up.add_argument("--dry-run", action="store_true", help="Show what would happen; write nothing")
 
 
 def _add_places(sub: argparse._SubParsersAction) -> None:
@@ -246,4 +261,8 @@ def _add_status(sub: argparse._SubParsersAction) -> None:
     pseudo.add_argument(
         "--style", default="",
         help="accents (en-XA pad) or xxxx (en-XX marker Xs); default from locale",
+    )
+    pseudo.add_argument(
+        "--key-ids", dest="key_ids", action="store_true",
+        help="Wrap each value in invisible key-id markers for screenshot capture (ADR-170)",
     )

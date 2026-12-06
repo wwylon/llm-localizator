@@ -255,3 +255,17 @@ def test_same_model_does_not_re_review_its_own_rejection(seeded, silent) -> None
     bigger = run_review(cfg, catalog, other, locale="pl", model="bigger:70b", report=silent)
     assert bigger.approved == 1
     assert StateStore(cfg.state_dir).entry("pl", "app", "greet").get("rejected_by") is None
+
+
+@pytest.mark.parametrize("stamp", [{"locked": True}, {"verified_at": "2026-12-05T00:00:00Z"}])
+def test_locked_and_verified_strings_are_left_alone(seeded, silent, stamp) -> None:
+    cfg, catalog = seeded
+    state = StateStore(cfg.state_dir)
+    state.record("pl", "app", "greet", {**state.entry("pl", "app", "greet"), **stamp})
+    state.save("pl")
+    provider = verdicts({"index": 0, "verdict": "fixed", "text": "Pa pa"})
+
+    result = run_review(cfg, catalog, provider, locale="pl", report=silent)
+
+    assert result.checked == 1
+    assert catalog.load("pl", "app")["greet"] == "Witaj"

@@ -39,6 +39,9 @@ def run(args: argparse.Namespace) -> int:
         note = ""
         if row.get("namespaces_missing"):
             note = f"{row['namespaces_missing']} namespace file(s) absent"
+        if row.get("identical"):
+            hint = f"{row['identical']} still English (validate lists them as V06)"
+            note = f"{note}; {hint}" if note else hint
         if row.get("no_record"):
             hint = f"{row['no_record']} have text but no record (run `adopt`)"
             note = f"{note}; {hint}" if note else hint

@@ -280,6 +280,19 @@ def _step_project(root: Path, cfg: ProjectConfig | None) -> GuideStep:
             params={"err": str(exc)},
             cli="llm-localizator doctor",
         )
+    if keys == 0 and getattr(cfg, "scan_adapter", None):
+        # Not localized yet (init --scan-only, or added from the web): the texts are still in the code.
+        detail = (
+            f"No source texts yet. Find the hardcoded texts in your code first; the ones you accept become "
+            f"the {cfg.source_locale} catalogue at {cfg.catalog_path}."
+        )
+        return _gs(
+            "project", title, "todo", detail,
+            key="guide_project_scan_first",
+            params={"locale": cfg.source_locale, "path": str(cfg.catalog_path)},
+            cli="llm-localizator agent-hardcoded",
+            web="/app/hardcoded",
+        )
     if keys == 0:
         detail = (
             f"Config found, but the {cfg.source_locale} catalogue at {cfg.catalog_path} "
@@ -385,7 +398,7 @@ def _step_languages(cfg: ProjectConfig | None) -> GuideStep:
 
 def _step_hardcoded_loop(cfg: ProjectConfig | None) -> GuideStep:
     """Status of the dual-loop hardcoded hunt (static + optional en-XX)."""
-    title = "Clear hardcoded UI strings"
+    title = "Review hardcoded UI strings"
     if cfg is None or not cfg.scan_adapter:
         return _gs(
             "hardcoded-loop", title, "done",
@@ -396,7 +409,7 @@ def _step_hardcoded_loop(cfg: ProjectConfig | None) -> GuideStep:
     from .agent_hardcoded import scan_cache_status
 
     st = scan_cache_status(cfg)
-    counts = st.get("counts") or {}
+    counts = st.get("undecided", st.get("counts")) or {}
     high_med = int(counts.get("high") or 0) + int(counts.get("medium") or 0)
     en_xx = st.get("enXx") or {}
     next_rows = st.get("next") or []
@@ -412,7 +425,7 @@ def _step_hardcoded_loop(cfg: ProjectConfig | None) -> GuideStep:
     if clear:
         return _gs(
             "hardcoded-loop", title, "done",
-            "Static high/medium hits are clear and the en-XX marker is not lagging EN.",
+            "No high or medium finding waits for a decision and the en-XX marker is not lagging EN.",
             key="guide_hardcoded_ok",
             cli=hint,
             required=False,
@@ -632,7 +645,7 @@ def _step_translate(cfg: ProjectConfig | None, *, rows=None) -> GuideStep:
     if prefer_queue:
         detail = (
             f"{pending} string(s) still need translating ({summary}). "
-            "Taskqueue is available — `translate` submits and returns; watch with `tq status`."
+            "tqdaemon is available — `translate` submits and returns; watch with `tq status`."
         )
         key = "guide_tr_pending_tq"
     else:

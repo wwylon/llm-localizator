@@ -6,6 +6,75 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Security
+
+- `/api/collection-file` accepts only configured locales (a crafted `locale` could read or write other files).
+- Accounts waiting for approval can no longer read project data; per-item locales on verify and lock are checked;
+  a Translator can no longer change branches, import TM, or create and delete tasks.
+- `unpack` refuses forbidden names in any letter case, Windows alias names, and another project's data folder.
+
+### Fixed
+
+- File formats no longer damage content when a catalogue is saved:
+  - XLIFF: multi-segment 2.0 units are left as written (not translated); units with attributes in a
+    namespace declared on the root are rewritten, not duplicated.
+  - iOS `.strings`: `\'` and `\Uxxxx` are decoded; commented-out entries stay out.
+  - Android: quoted values keep their spaces; resource references and strings with inline markup
+    (other than `<xliff:g>`) are kept as written and not translated.
+  - PHP: keys containing dots keep their shape; "return" in a header comment no longer breaks loading.
+  - JS modules: single-quoted strings are now translated; new nested keys go inside their object.
+  - gettext: obsolete and `#|` lines are kept; `fuzzy` is cleared only when the translation changes.
+  - xcstrings: untranslated keys are no longer written as English marked "translated".
+  - Flat JSON keeps numbers, arrays and objects; CSV keeps leading and trailing spaces.
+
+- Unsaved state and scores survive an outside change of the file.
+- `review` leaves locked and verified strings alone. `import` holds locked keys and no longer keeps "verified" on
+  new text. Web import takes the project lock.
+- `translate --manifest` and `--multi-sample` are no longer ignored.
+- A failed restore puts the previous files back.
+
+### Added
+
+- Move projects between computers (ADR-174): `pack` / `unpack` (`.llmpack`), a web Back up / restore dialog,
+  `projects relocate`, and a "folder missing" mark. See `docs/moving-projects.md`.
+- A packed demo, llm-localizator localizing itself with screenshots: `demo --web`, and `web` when no project
+  exists yet; `demo --reset` restores it.
+- Localization mode (ADR-172): fix texts in the running app or on a second screen, and in this web UI itself.
+- Wrong-language check V53 (ADR-173): text in another language than the locale is rejected, including
+  same-script and closely related languages.
+- `js-module` catalogue format for `web/locales/*.js` files.
+- Add project: an app with no message files can be set up to find its hardcoded texts first.
+- Find strings: a readable explanation per finding, one prompt for an AI agent covering the shown findings, and
+  `[scan] routing_note`.
+- The spend ledger and usage CSV record prompt-cache read and write tokens.
+- Screenshots per string (ADR-170):
+  - `pseudo --key-ids` gives each en-XX string an invisible id.
+  - `capture-screens` runs a browser over the `[qa]` pages, stores a box per string in each language, and checks
+    that translations fit (overflow, cut off, clipped, overlap, wrap and box growth, direction, fallback).
+  - A run can be limited to some pages or languages, stopped, resumed, or refreshed only for new or outdated
+    strings.
+  - Web: a Screenshots page with a gallery, where each screenshot lists its texts, and a "Where this text is
+    used" panel in the editor.
+  - The zip export carries `screens.json` and an offline `context.html`.
+  - Opt-in `[prompt] ui_context` adds the captured place of each string to prompts.
+- Web: Sync records translations written outside the engine (ADR-168); one action history per project (ADR-169).
+
+### Changed
+
+- `status` counts strings still in English; `doctor` warns about locale files the config does not reach.
+- `scan-decide --file` skips low-confidence findings unless `--confidence` is given.
+- README: cloud API keys must be set globally when jobs run through tqdaemon.
+
+### Fixed
+
+- Anthropic and OpenAI batch runs are recorded at the batch rate, and Anthropic 1-hour cache writes at their own rate.
+- Find strings: tier counts match the list, and decided findings are hidden before paging.
+- A translation ending in a stray `[key_name]` is rejected.
+- Untranslated strings in the web UI's pl, de, ar and fr catalogues.
+- `runtime check` reads the version of copies installed under the old `llm-localize` name.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

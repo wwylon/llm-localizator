@@ -4,7 +4,7 @@ A workflow script is a tree of blocks. The runner carries a *frontier* of
 ``(position, keys)`` items: ``if`` blocks split a key set, terminal blocks drop
 it, LLM blocks call the existing ops on exactly the keys that reached them.
 
-Under taskqueue (ADR-15/28) an LLM op only *enqueues*. The item then parks as
+Under tqdaemon (ADR-15/28) an LLM op only *enqueues*. The item then parks as
 ``waiting`` with the queue task ids, the run is persisted, and :func:`resume_run`
 (polled by the web page, or ``workflow --resume``) continues it once
 ``tq wait`` reports the tasks settled. Without ``tq`` — or with ``inline`` — the
@@ -659,7 +659,7 @@ class _Run:
         self.rec["frontier"] = frontier
         if frontier:
             self.rec["status"] = "waiting"
-            self.rec["message"] = "waiting for taskqueue: " + ", ".join(
+            self.rec["message"] = "waiting for tqdaemon: " + ", ".join(
                 dict.fromkeys(t for it in frontier for t in it["wait"]["tasks"])
             )
             self._persist()

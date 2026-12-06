@@ -52,10 +52,10 @@
     var keys = {
       Admin: "role_admin",
       Supervisor: "role_supervisor",
-      Translator: "role_translator",
+      Translator: "act_col_translator",
       Developer: "role_developer",
     };
-    return uiT(keys[role] || ("role_" + String(role).toLowerCase()), role);
+    return uiT(keys[role] || ("role_" + String(role).toLowerCase()));
   }
 
   var state = {
@@ -121,7 +121,7 @@
     ROLES.forEach(function (name) {
       var opt = document.createElement("option");
       opt.value = name;
-      opt.textContent = name;
+      opt.textContent = roleLabel(name);
       if (selected === name) opt.selected = true;
       node.appendChild(opt);
     });

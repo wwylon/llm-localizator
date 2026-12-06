@@ -143,13 +143,25 @@
   var RTL = { ar: 1, he: 1, fa: 1, ur: 1 };
   // Base production langs. QA markers (en-XX / en-XA) only when the server
   // injects them via window.__LLM_UI_QA_LOCALES (ADR-110 / [web] qa_locales).
-  var BASE_LANGS = [
-    { code: "en", label: "English" },
-    { code: "de", label: "Deutsch" },
-    { code: "pl", label: "Polski" },
-    { code: "fr", label: "Français" },
-    { code: "ar", label: "العربية" },
-  ];
+  var LANG_NATIVE_KEYS = {
+    en: "lang_name_en",
+    de: "lang_name_de",
+    pl: "lang_name_pl",
+    fr: "lang_name_fr",
+    ar: "lang_name_ar",
+  };
+  function langNativeLabel(code) {
+    var key = LANG_NATIVE_KEYS[code];
+    return key ? uiT(key) : code;
+  }
+  var BASE_LANGS = ["en", "de", "pl", "fr", "ar"].map(function (code) {
+    return {
+      code: code,
+      get label() {
+        return langNativeLabel(code);
+      },
+    };
+  });
   var QA_LANG_LABELS = {
     "en-XX": "XX marker (QA)",
     "en-XA": "XA accent (QA)",
@@ -323,6 +335,11 @@
     return key;
   };
 
+  UILocale.prototype.tEn = function (key) {
+    if (cache.en && cache.en[key] != null) return cache.en[key];
+    return key;
+  };
+
   /** Catalogue lookup with English fallback for JS-built UI (settings, cards, …). */
   window.uiT = function (key, fallback) {
     var loc = window.uiLocale;
@@ -331,6 +348,12 @@
       if (val != null && val !== key) return val;
     }
     return fallback != null ? fallback : key;
+  };
+
+  window.uiTEn = function (key) {
+    var loc = window.uiLocale;
+    if (loc && typeof loc.tEn === "function") return loc.tEn(key);
+    return key;
   };
 
   UILocale.prototype._apply = function () {
@@ -380,7 +403,7 @@
         window.LLMChrome.fillMenu(
           pop,
           BASE_LANGS.map(function (item) {
-            return { value: item.code, label: item.label };
+            return { value: item.code, label: langNativeLabel(item.code) };
           }),
           self.current,
           function (code) { self.set(code); }
@@ -390,6 +413,18 @@
         window.LLMChrome.markSelected(pop, self.current);
       },
     });
+  };
+
+  /** Loaded catalogue for a locale (localization mode reads it; ADR-172). */
+  UILocale.prototype.dict = function (locale) {
+    return cache[locale || this.current] || {};
+  };
+
+  /** Show a fixed text now, without a reload (localization mode on the UI itself). */
+  UILocale.prototype.override = function (key, value) {
+    var dict = cache[this.current] || (cache[this.current] = {});
+    dict[key] = value;
+    this._apply();
   };
 
   UILocale.prototype.withLocale = withLocale;

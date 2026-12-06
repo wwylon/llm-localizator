@@ -1,4 +1,4 @@
-"""The taskqueue bridge.
+"""The tqdaemon bridge.
 
 We never import ``taskqueue`` (ADR-1). The integration is exactly two things: a
 YAML blueprint written into the *consumer's* repo, and a ``tq`` subprocess call.
@@ -10,7 +10,7 @@ fell from 40 to 5.6 tok/s. Deriving the reservation from the configured model
 roster -- and refusing to emit a blueprint for a model we cannot size -- turns
 that from a footgun someone had to discover into a default.
 
-Translate jobs are one taskqueue task per locale (ADR-15) so operators can
+Translate jobs are one tqdaemon task per locale (ADR-15) so operators can
 schedule ``vi`` then ``de`` without colliding on a single task id. Sync still
 ``on_complete``s the base ``localize_ui_messages`` task; improve ``depends_on``
 that same base id.
@@ -308,7 +308,7 @@ def _url_without_userinfo(url: str) -> str:
 _OVERRIDABLE: dict[str, tuple[str, ...]] = {
     "agent-hardcoded": ("--adapter", "--limit", "--dry-run"),
     "translate": ("--locales", "--model", "--engine", "--batch-size", "--force", "--flagged", "--dry-run", "--namespace",
-                  "--collection", "--ignore-min-keys", "--manifest", "--keys", "--only-missing", "--sync"),
+                  "--collection", "--ignore-min-keys", "--multi-sample", "--manifest", "--keys", "--only-missing", "--sync"),
     "improve": ("--locales", "--model", "--engine", "--limit", "--dry-run", "--include-rejected"),
     "sync": ("--locales", "--dry-run", "--no-translate", "--strict-branch", "--diff", "--exit-nonzero"),
     "rescore": ("--locales", "--namespace", "--model", "--engine", "--dry-run"),
@@ -598,15 +598,15 @@ def ensure_blueprint(
 
 
 def tq_available() -> bool:
-    return shutil.which("tq") is not None or shutil.which("taskqueue") is not None
+    return any(shutil.which(name) for name in ("tq", "tqdaemon", "taskqueue"))
 
 
 def _tq_command() -> list[str]:
-    for name in ("tq", "taskqueue"):
+    for name in ("tq", "tqdaemon", "taskqueue"):
         if shutil.which(name):
             return [name]
     raise TaskqueueNotFound(
-        "the 'tq' command is not on PATH. Install the taskqueue package, or run the "
+        "the 'tq' command is not on PATH. Install the tqdaemon package, or run the "
         "'run-' variant directly to translate in the foreground."
     )
 
@@ -777,7 +777,7 @@ def submit(
 
     if proc.returncode == 0:
         out = SubmitOutcome(0, msg or f"queued {task}", (task,))
-        _log.debug("taskqueue: %s", out.message)
+        _log.debug("tqdaemon: %s", out.message)
         return out
 
     combined = msg.lower()
@@ -790,7 +790,7 @@ def submit(
             f"(often blocked on free GPU VRAM). Check with: tq describe {task}",
             (task,),
         )
-        _log.debug("taskqueue: %s", out.message)
+        _log.debug("tqdaemon: %s", out.message)
         return out
 
     if "not found" not in combined and "unknown" not in combined:
@@ -799,7 +799,7 @@ def submit(
             msg or f"submit failed ({proc.returncode})",
             (task,),
         )
-        _log.warning("taskqueue: %s", out.message)
+        _log.warning("tqdaemon: %s", out.message)
         return out
 
     if not blueprint.exists():
@@ -809,7 +809,7 @@ def submit(
             f"Run 'llm-localizator init {cfg.name} --taskqueue' first.",
             (task,),
         )
-        _log.warning("taskqueue: %s", out.message)
+        _log.warning("tqdaemon: %s", out.message)
         return out
 
     try:
@@ -831,7 +831,7 @@ def submit(
             else add_msg or f"add failed ({add.returncode})",
             (task,),
         )
-        _log.warning("taskqueue: %s", out.message)
+        _log.warning("tqdaemon: %s", out.message)
         return out
     # Registration alone does not enqueue — retry so submit actually queues work.
     try:
@@ -845,20 +845,20 @@ def submit(
     msg = (proc.stdout or proc.stderr or "").strip()
     if proc.returncode == 0 or _CANNOT_RETRY_ACTIVE.search(msg):
         out = SubmitOutcome(0, msg or f"queued {task}", (task,))
-        _log.debug("taskqueue: %s", out.message)
+        _log.debug("tqdaemon: %s", out.message)
         return out
     # `tq add` may already have queued the task, so a failing retry is not the outcome (problems_open 2026-11-05):
     # trust the queue's own state.
     if task_state([task], runner=lambda cmd, **_kw: run(cmd, timeout=_TQ_TIMEOUT_S)) == "pending":
         out = SubmitOutcome(0, f"queued {task} (registered by tq add; retry said: {msg or proc.returncode})", (task,))
-        _log.debug("taskqueue: %s", out.message)
+        _log.debug("tqdaemon: %s", out.message)
         return out
     out = SubmitOutcome(
         proc.returncode,
         msg or f"submit failed after add ({proc.returncode})",
         (task,),
     )
-    _log.debug("taskqueue: %s", out.message)
+    _log.debug("tqdaemon: %s", out.message)
     return out
 
 

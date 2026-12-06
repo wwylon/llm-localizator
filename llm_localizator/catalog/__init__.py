@@ -21,6 +21,7 @@ from .properties import PropertiesCatalog
 from .resx import ResxCatalog
 from .chrome_messages import ChromeMessagesCatalog
 from .qt_ts import QtTsCatalog
+from .js_module import JsModuleCatalog
 from .xliff import XliffCatalog
 from .yaml_nested import YamlNestedCatalog
 from .state import (
@@ -114,6 +115,7 @@ _ADAPTERS: dict[str, type[Catalog]] = {
     "chrome-messages": ChromeMessagesCatalog,  # WebExtension _locales/<locale>/messages.json
     "qt-ts": QtTsCatalog,                  # Qt Linguist .ts, one file per locale
     "xliff": XliffCatalog,                 # XLIFF 1.2 / 2.0, one .xlf per locale
+    "js-module": JsModuleCatalog,          # web/locales/<locale>.js: export default {…}, arrow functions kept
 }
 
 #: Aliases, so a config may name the framework rather than the file format.

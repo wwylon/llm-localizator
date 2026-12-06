@@ -40,7 +40,7 @@ Cloud needs all three:
 - `llm-localizator estimate-cost --locales pl` prints the maximum for everything due, with
   no API call.
 - `[budget] cloud_batch = true` (default) sends multi-batch runs through Anthropic Message
-  Batches or OpenAI Batch, at about half price. Batches finish in minutes rather than
+  Batches or OpenAI Batch, at about half price (the ledger records the batch rate). Batches finish in minutes rather than
   seconds. If some items in a batch fail, the ones that succeeded are kept and billed, and
   only the failed keys are retried.
 - `[translate] cloud_batch_size` sends larger batches to hosted models (fewer requests, and

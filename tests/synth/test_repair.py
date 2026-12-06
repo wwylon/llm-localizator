@@ -23,7 +23,7 @@ def test_invalid_lists_exactly_the_hard_defects(tmp_path) -> None:
         "backslash", "foreign-script", "placeholder", "forbidden-term", "html", "plural", "literal"}}
     assert set(picked) == hard
     assert picked[("pl", "app", "resetHint")] == "V39"
-    assert picked[("ar", "play", "tableJoin")] == "foreign-script"
+    assert picked[("ar", "play", "tableJoin")] == "V53"
     assert picked[("de", "app", "boldNote")] == "V27"
 
 

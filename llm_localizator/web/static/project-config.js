@@ -8,14 +8,19 @@
   }
 
   var DOMAINS = [
-    ["Gaming / entertainment", "pc_domain_gaming"],
-    ["SaaS / developer tools", "pc_domain_saas"],
-    ["E-commerce", "pc_domain_ecom"],
-    ["Finance / fintech", "pc_domain_finance"],
-    ["Healthcare", "pc_domain_health"],
-    ["Legal / compliance", "pc_domain_legal"],
-    ["Education", "pc_domain_edu"],
+    "pc_domain_gaming",
+    "pc_domain_saas",
+    "pc_domain_ecom",
+    "pc_domain_finance",
+    "pc_domain_health",
+    "pc_domain_legal",
+    "pc_domain_edu",
   ];
+
+  function domainCanon(key) {
+    if (window.uiTEn) return window.uiTEn(key);
+    return uiT(key);
+  }
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -27,7 +32,7 @@
   function t(key, fallback, vars) {
     var loc = window.uiLocale;
     var value = loc && loc.t ? loc.t(key) : key;
-    var text = value && value !== key ? value : fallback;
+    var text = value && value !== key ? value : (fallback != null ? fallback : key);
     Object.keys(vars || {}).forEach(function (name) {
       text = text.split("{" + name + "}").join(String(vars[name]));
     });
@@ -574,10 +579,10 @@
         return inp;
       })()));
       c.appendChild(field(t("pc_display_name", "Display name"), input(f.displayName, function (v) { f.displayName = v; })));
-      var domainValues = DOMAINS.map(function (row) { return row[0]; });
+      var domainValues = DOMAINS.map(domainCanon);
       var preset = domainValues.indexOf(f.domain) >= 0 ? f.domain : "__other";
-      var opts = DOMAINS.map(function (row) {
-        return { value: row[0], label: t(row[1], row[0]) };
+      var opts = DOMAINS.map(function (key) {
+        return { value: domainCanon(key), label: t(key) };
       }).concat([{ value: "__other", label: t("pc_other", "Other") }]);
       var custom = input(preset === "__other" ? f.domain : "", function (v) { f.domain = v; }, t("pc_domain_ph", "Describe the domain"));
       custom.hidden = preset !== "__other";

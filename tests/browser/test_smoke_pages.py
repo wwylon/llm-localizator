@@ -193,10 +193,17 @@ def test_findings_page_filters_explains_and_decides(ui) -> None:
     ui.page.wait_for_selector(".hc-file .hc-row", timeout=15000)
     assert ui.page.locator(".hc-row").count() == 1  # high tier first
     ui.page.click(".hc-filter [data-tier='all']")
-    assert ui.page.locator(".hc-row").count() == 2
+    ui.page.wait_for_function("document.querySelectorAll('.hc-row').length === 2", timeout=10000)
     ui.page.locator(".hc-explain-btn").first.click()
-    ui.page.wait_for_selector(".hc-explain-out", timeout=15000)
-    assert ui.page.inner_text(".hc-explain-out").strip()
+    ui.page.wait_for_selector(".hc-x .hc-code-line.is-hit", timeout=15000)  # the code, apart from the why
+    assert ui.page.locator(".hc-x .hc-x-why").count() >= 1
+    ui.page.locator(".hc-prompt-btn").first.click()
+    ui.page.wait_for_selector(".hc-x-prompt textarea", timeout=15000)
+    assert "explain-scan" in ui.page.input_value(".hc-x-prompt textarea")
+    ui.page.click(".hc-prompt-all")  # one prompt for every finding the filter shows
+    ui.page.wait_for_selector("#hc-batch-prompt textarea", timeout=15000)
+    batch = ui.page.input_value("#hc-batch-prompt textarea")
+    assert "## 1. app.js:1" in batch and "## 2. app.js:2" in batch
     ui.page.locator(".hc-row").first.get_by_role("button", name="Accept").click()
     ui.page.wait_for_function("document.querySelectorAll('.hc-row').length === 1", timeout=10000)
     assert sent["action"] == "accept" and len(sent["ids"]) == 1

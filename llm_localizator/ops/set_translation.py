@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from ..catalog import catalog_for
 from ..catalog.mutation_lock import project_mutation_lock
+from ..catalog.state import src_hash
 from ..core.quality import score_translation
 from ..pipeline.candidates import validate_candidate
 from ..pipeline.recording import provenance_stores, record_candidate
@@ -76,14 +77,21 @@ def op_set(
         checked = text.strip()
         lines.append(f"written despite the gate (--force): {reason}")
     previous = catalog.load(locale, ns).get(bare)
-    if previous == checked:
-        return OpResult(ok=True, exit_code=0, command=command,
-                        summary=f"{locale} {key}: unchanged", lines=lines,
-                        data={"key": key, "locale": locale, "text": checked, "changed": False})
-    quality = score_translation(source[bare], checked, locale, glossary)
     stores = provenance_stores(cfg)
+    confirm = False
+    if previous == checked:
+        # Same text, recorded against older English: setting it again confirms it for the current source, so it
+        # stops counting as stale. Unrecorded text is ``adopt``'s job; anything else has nothing to do.
+        entry = stores.state.entry(locale, ns, bare)
+        if entry is None or entry.get("src_sha") == src_hash(source[bare]):
+            return OpResult(ok=True, exit_code=0, command=command,
+                            summary=f"{locale} {key}: unchanged", lines=lines,
+                            data={"key": key, "locale": locale, "text": checked, "changed": False})
+        confirm = True
+    quality = score_translation(source[bare], checked, locale, glossary)
     with project_mutation_lock(cfg):
-        catalog.write(locale, ns, {bare: checked}, source=source)
+        if not confirm:
+            catalog.write(locale, ns, {bare: checked}, source=source)
         record_candidate(
             state=stores.state, scores=stores.scores, history=stores.history,
             locale=locale, namespace=ns, key=bare, source=source[bare],
@@ -95,10 +103,15 @@ def op_set(
         )
         stores.state.save(locale)
         stores.scores.save(locale)
-    lines.append(f"{locale} {key}: {previous!r} -> {checked!r} (stamped {by})")
+    if confirm:
+        lines.append(f"{locale} {key}: {checked!r} confirmed for the current source (stamped {by})")
+    else:
+        lines.append(f"{locale} {key}: {previous!r} -> {checked!r} (stamped {by})")
     return OpResult(
-        ok=True, exit_code=0, command=command, summary=f"{locale} {key}: written",
+        ok=True, exit_code=0, command=command,
+        summary=f"{locale} {key}: {'confirmed' if confirm else 'written'}",
         lines=lines,
         data={"key": key, "locale": locale, "text": checked, "previous": previous,
-              "changed": True, "by": by, "forced": reason is not None and force},
+              "changed": not confirm, "confirmed": confirm, "by": by,
+              "forced": reason is not None and force},
     )

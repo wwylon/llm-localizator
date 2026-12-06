@@ -17,6 +17,8 @@ def _missing_opening(text: str, opening: str, closing: str) -> bool:
 PROFILE = LocaleProfile(
     code="es",
     name="Spanish",
+    stopwords=frozenset("el la los las una que para con por es son este esta como pero sin más de en a o dos has del al sur".split()),
+    letters="áéíóúñü",
     gettext_plural_forms="nplurals=2; plural=(n != 1);",
     expansion_band=(1.1, 1.35),
     decimal_mark=",",

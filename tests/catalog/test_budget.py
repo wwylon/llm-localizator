@@ -88,3 +88,32 @@ def test_concurrent_reserve_under_two_threads(tmp_path: Path) -> None:
     won = [h for h in results if h is not None]
     assert len(won) == 1
     BudgetStore(tmp_path).release(won[0])
+
+
+def test_cache_tokens_reach_the_ledger(tmp_path, make_config) -> None:
+    from llm_localizator.providers import record_provider_spend
+
+    class _Cloud:
+        kind = "anthropic"
+
+        def usage(self):
+            return {"input_tokens": 100, "output_tokens": 10,
+                    "cache_read_input_tokens": 600, "cache_creation_input_tokens": 700}
+
+    cfg = make_config(tmp_path, budget_monthly_usd=1.0, allow_cloud=True)
+    record_provider_spend(cfg, _Cloud(), "pl", model="claude-haiku-5-5")
+    store = BudgetStore(cfg.budget_root())
+    event = store.events(store.months()[-1])[-1]
+    assert (event["cache_read_tokens"], event["cache_write_tokens"]) == (600, 700)
+
+
+def test_batch_usage_is_half_price_with_one_hour_cache_writes() -> None:
+    from llm_localizator.catalog.pricing import actual_usd
+
+    plain = {"input_tokens": 1_000_000, "output_tokens": 1_000_000}
+    full = actual_usd("anthropic", "claude-haiku-5-5", plain)
+    assert actual_usd("anthropic", "claude-haiku-5-5", {**plain, "batch": True}) == pytest.approx(full / 2)
+    cached = {"input_tokens": 0, "output_tokens": 1, "cache_creation_input_tokens": 1_000_000}
+    # 5-minute write 0.125 direct; 1-hour write 0.20, halved, in a batch.
+    assert actual_usd("anthropic", "claude-haiku-5-5", cached) == pytest.approx(0.125, abs=1e-5)
+    assert actual_usd("anthropic", "claude-haiku-5-5", {**cached, "batch": True}) == pytest.approx(0.10, abs=1e-5)

@@ -6,7 +6,7 @@ Runs the steps that already exist, in order, and writes
 1. ``check-keys``: every used key exists; en-XX is current;
 2. ``validate`` on the target locales (frozen layout locales: gaps are warnings);
 3. translation status per locale; with ``translate=True`` the due strings are
-   queued through taskqueue (``translate --submit``), never run in this process;
+   queued through tqdaemon (``translate --submit``), never run in this process;
 4. ``review-risk`` per active locale: the translations a person should read first;
 5. hardcoded status: scan cache, the latest ``[qa]`` crawl, and the next step.
 

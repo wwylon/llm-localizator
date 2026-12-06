@@ -35,6 +35,20 @@ def test_reported_line_shows_the_hit(tmp_path: Path) -> None:
     assert result.data["hits"][0]["state"] == "reported"
 
 
+def test_explanation_carries_code_context_and_an_agent_prompt(tmp_path: Path) -> None:
+    data = op_explain_scan(_project(tmp_path), ExplainScanRequest(target="src/app.py:2")).data
+    assert [c["line"] for c in data["context"]] == [1, 2, 3, 4, 5]
+    assert data["context"][1]["code"] == '    return "Please sign in now"'
+    prompt = data["prompt"]
+    assert "src/app.py:2" in prompt and "> 2 |     return \"Please sign in now\"" in prompt
+    assert "# l10n-ignore" in prompt  # comment syntax of a .py file
+    assert "explain-scan src/app.py:2" in prompt
+    # A line with nothing reported gets no prompt.
+    other = tmp_path / "b"
+    other.mkdir()
+    assert op_explain_scan(_project(other), ExplainScanRequest(target="src/app.py:4")).data["prompt"] == ""
+
+
 def test_routed_and_non_prose_literals_get_a_verdict(tmp_path: Path) -> None:
     cfg = _project(tmp_path)
     routed = op_explain_scan(cfg, ExplainScanRequest(target="src/app.py:3")).data["literals"]

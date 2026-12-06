@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 __all__ = [
-    "POST_OPS", "POST_POLICY", "PREFIX_POLICY", "body_locales", "policy_for",
+    "POST_NOT_TRANSLATOR", "POST_OPS", "POST_POLICY", "PREFIX_POLICY", "body_locales", "policy_for",
 ]
 
 POST_POLICY: dict[str, str] = {
@@ -47,11 +47,18 @@ POST_POLICY: dict[str, str] = {
     "/api/model-eval/apply": "admin",
     # catalogue writes
     "/api/save": "edit",
+    "/api/live/grant": "edit",
+    "/api/live/save-source": "edit",
+    "/api/live/focus": "read",
+    "/api/live/served": "read",
     "/api/flag": "edit",
     "/api/verify": "edit",
     "/api/revert": "edit",
     "/api/agent-batches/reject": "edit",
     "/api/projects/add": "admin",
+    "/api/projects/pack": "admin",
+    "/api/projects/restore": "admin",
+    "/api/projects/relocate": "admin",
     "/api/validate-key": "edit",
     "/api/context": "edit",
     "/api/screenshot-upload": "edit",
@@ -93,7 +100,14 @@ POST_OPS: dict[str, str] = {
     "/api/workflow/cancel": "workflow",
     "/api/workflow/resume": "workflow",
     "/api/export": "export",
+    "/api/tm/import": "tm-import",
 }
+
+# Edit routes that change project-wide state: no operation of their own, closed to Translators.
+POST_NOT_TRANSLATOR: frozenset[str] = frozenset(
+    f"/api/branches/{action}" for action in
+    ("track", "active", "merge", "archive", "unarchive", "delete", "fetch")
+)
 
 # Prefix routes: (prefix, policy). The op role check for /api/ops/ stays in do_POST.
 PREFIX_POLICY: tuple[tuple[str, str], ...] = (

@@ -21,6 +21,7 @@ FORMAT_BLURBS: dict[str, str] = {
     "android-xml": "mkt_fmt_android",
     "arb": "mkt_fmt_arb",
     "chrome-messages": "mkt_fmt_chrome_messages",
+    "js-module": "mkt_fmt_json_flat",  # shares the label until a JS-module label is translated into every locale
     "csv": "mkt_fmt_csv",
     "go-i18n": "mkt_fmt_go_i18n",
     "ios-strings": "mkt_fmt_ios_strings",
@@ -87,9 +88,7 @@ def engines_section(labels: dict[str, str]) -> str:
         f'<p class="lede">{escape(_t(labels, "mkt_engines_lede"))}</p>'
         '<div class="mkt-table-wrap"><table class="api-table mkt-engines">'
         f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>"
-        f'<pre class="install-cmd"><code>llm-localizator engine list\n'
-        f"llm-localizator engine recommend\n"
-        f"llm-localizator engine apply local-8gb</code></pre>"
+        f'<pre class="install-cmd"><code>{escape(_t(labels, "mkt_engines_cli_cmds"))}</code></pre>'
         f'<p class="public-meta">{escape(_t(labels, "mkt_engines_status_note"))}</p>'
         "</div></section>"
     )
@@ -126,6 +125,7 @@ SHOTS: tuple[tuple[str, str], ...] = (
     ("shot-review.png", "mkt_shot_review_cap"),
     ("shot-hardcoded.png", "mkt_shot_hardcoded_cap"),
     ("shot-engine.png", "mkt_shot_engine_cap"),
+    ("shot-screens.png", "mkt_shot_screens_cap"),
 )
 
 

@@ -1,6 +1,6 @@
-"""Flushed stdout progress for taskqueue workers.
+"""Flushed stdout progress for tqdaemon workers.
 
-The queue parses ``(N%)`` on stdout (see taskqueue task_standards). Lines must
+The queue parses ``(N%)`` on stdout (see tqdaemon task_standards). Lines must
 reach the log immediately — never rely on block-buffered ``print`` alone.
 """
 
@@ -50,7 +50,7 @@ def log_heartbeat(
 ) -> Iterator[None]:
     """Emit a keepalive line every *interval_s* while the wrapped block runs.
 
-    Long LLM calls can sit silent for minutes; taskqueue treats ~60s without a
+    Long LLM calls can sit silent for minutes; tqdaemon treats ~60s without a
     log line as a hung task. Heartbeats prove the worker is alive.
     """
     stop = threading.Event()

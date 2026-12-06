@@ -32,10 +32,11 @@ up in `docs/troubleshooting.md`.
    - edit its source, catalogues, `.llm-localize.toml` or `i18n.config.js`;
    - run `llm-localizator init`, `runtime install`, `skill install` or `pseudo` (it
      writes `en-XX.json`);
-   - run `hardcoded-hunt --serve`, which starts the app's server.
+   - run `hardcoded-hunt --serve` or `capture-screens ... start`, which start the app's
+     server and rewrite `en-XX.json` (restore it afterwards unless the user wants it kept).
 
    Reading files, scanning (`agent-hardcoded`), `check-keys`, `validate`, `guide`,
-   `demo` (smoke / `--web` on the bundled fixture), `approach` without `--set` and
+   `demo` (smoke on the bundled fixture / `--web` on the built-in demo), `approach` without `--set` and
    `engine list|recommend|show` are fine without asking.
    `engine apply` and `engine fetch --write` change what runs: ask first, and never apply
    a cloud engine on your own (it sends text out and costs money).
@@ -52,7 +53,7 @@ up in `docs/troubleshooting.md`.
    URL-only: `?lang=en-XX` or `/en-XX/…`.
 6. **Never change `[locales.models]`, roles or `judge_model`** without a fresh
    bakeoff Winner (ADR-12, `llm-localizator bakeoff`).
-7. **Long model work goes through taskqueue.** Use `llm-localizator translate` (it
+7. **Long model work goes through tqdaemon.** Use `llm-localizator translate` (it
    queues), never a background shell running `run-translate` for a full sweep.
 8. **Never commit, push or merge** in a consumer repo unless the user asked.
 9. **Propose glossary and context changes; people confirm them.** Show
@@ -71,13 +72,13 @@ up in `docs/troubleshooting.md`.
 3. Run `llm-localizator guide <project>` at any time for the next step; it adapts to
    the approach.
 4. No consumer project yet? `llm-localizator demo` runs status + hardcoded scan +
-   validate on the bundled fixture; `demo --web` opens its review UI. Safe without
+   validate on the bundled fixture; `demo --web` opens the review UI on a built-in demo with screenshots. Safe without
    asking (read-only except temp copy for `--web`).
 
 <!-- generated:approaches -->
 | id | Who writes the words | Needs | Stamp written |
 |---|---|---|---|
-| `local` | Ollama models on this machine, run through taskqueue | Ollama (a GPU makes it practical), taskqueue | machine |
+| `local` | Ollama models on this machine, run through tqdaemon | Ollama (a GPU makes it practical), tqdaemon | machine |
 | `cloud` | Anthropic, OpenAI, DeepSeek or DeepL under [budget] monthly_usd (ADR-35) | an API key in the environment and a [budget] ceiling | machine |
 | `agent` | the AI agent in your editor fills the catalogues | an agent session (Claude Code or similar) | agent |
 | `human` | people, through an exported file or the web editor | translators; xlsx / xliff / csv round trip or `llm-localizator web` | human |
@@ -169,11 +170,21 @@ llm-localizator agent-hardcoded <project> --paths src/App.tsx
 # wire them (section 3), seeding the source catalogue
 llm-localizator check-keys <project>                 # 1 = a used key is missing, or en-XX stale
 llm-localizator hardcoded-hunt <project> --serve     # with consent: en-XX crawl of the running app
+llm-localizator capture-screens <project>            # screenshot counts and layout problems (read-only)
+llm-localizator capture-screens <project> start --mode new --serve   # with consent: screenshot new strings
 llm-localizator validate <project>                   # catalogue checks
 llm-localizator validate <project> --changed-only    # namespaces touching git changes
 llm-localizator scan <project> --changed-only --strict
 llm-localizator demo                                 # bundled fixture smoke (no project setup)
 ```
+
+**Screenshots and layout** (ADR-170). `capture-screens <project>` is read-only: how many strings have a
+screenshot, how many are new or outdated, and which translations do not fit, with an `improve --keys`
+command per language. Shorten those keys, then ask before `start --mode stale` to check them again.
+Problems already in the source language are CSS issues: report them, do not translate around them.
+While a capture runs, `start --queue` waits on the capture's own list (`status` shows it with a progress line;
+`dequeue --request ID` removes one). `note --page P [--step N] --title … --description …` names a screen
+(ADR-171); with `[prompt] ui_context` on, that title reaches translation prompts, so keep it short and factual.
 
 **Scoped scans.** On a dirty tree or pull request, prefer `--changed-only` (working
 tree + staged), optionally `--since <ref>`, or `--paths FILE…`. Same flags exist on
@@ -287,6 +298,7 @@ Check the result with `llm-localizator validate <project>`.
 | `approach` | Show how this project can be localized (local, cloud, agent, human, hybrid) |
 | `bakeoff` | Compare local models on your own strings (evidence for ADR-12) |
 | `bulk-clear` | Send stale or old machine translations back to the backlog (human keys are kept) |
+| `capture-screens` | Screenshot every string where it is used, with its box and layout checks (ADR-170) |
 | `check` | CI gate: exit 1 when translations are stale or incomplete (no LLM) |
 | `check-keys` | Keys used in source vs the source catalogue, unused keys, stale en-XX (no LLM) |
 | `concordance` | Search the translation memory (no LLM) |
@@ -297,7 +309,7 @@ Check the result with `llm-localizator validate <project>`.
 | `discover` | Propose text collections from locale-named directories (writes nothing) |
 | `discuss` | Per-key discussion threads with @mentions and a resolved state |
 | `doctor` | Check install, config, Ollama, and whether the web UI is up to date |
-| `documents` | Submit a Markdown document translation job to taskqueue |
+| `documents` | Submit a Markdown document translation job to tqdaemon |
 | `draft` | Keep model suggestions as drafts until a person accepts them (nothing is written by create) |
 | `engine` | Pick the engine (provider + model for every pipeline role): Claude, DeepSeek, OpenAI or local by VRAM |
 | `estimate-cost` | Maximum USD to localize due strings with a cloud provider (no API call) |
@@ -327,27 +339,29 @@ Check the result with `llm-localizator validate <project>`.
 | `onboard` | Set up a project in one step: init, approach, frozen locales, runtime path, tq check |
 | `open-pr` | Plan, open or check a pull request for changed catalogue files |
 | `org` | Show whether this project uses the organisation-level TM and glossary |
+| `pack` | Save projects to one .llmpack file, to move them to another computer |
 | `patch` | Generate a structured changeset (hardcoded strings + catalogue gaps). Writes nothing. |
 | `places` | List or set the translation policy per text place |
-| `projects` | List, rename, remove or prune registered projects |
+| `projects` | List, rename, relocate, remove or prune registered projects |
 | `pseudo` | Write a throwaway expanded locale (no state) |
 | `quality` | One-shot quality report for a project or for message files (no registration) |
-| `queue-engine` | Rewrite the project's existing taskqueue blueprints for one engine (never creates a blueprint) |
+| `queue-engine` | Rewrite the project's existing tqdaemon blueprints for one engine (never creates a blueprint) |
+| `reconcile` | Record translations written outside the engine (the web Sync button) |
 | `release-diff` | Diff the current source against a release snapshot |
 | `release-freeze` | Snapshot source hashes for a named release |
 | `rename-placeholder` | Rename {old} to {new} in the English text and every translation (no re-translation) |
 | `report` | One shareable page: coverage, checks, review queue, spend and a go / no-go verdict (read-only) |
-| `rescore` | Submit a quality re-score job to taskqueue |
-| `review` | Submit an LLM review pass to taskqueue |
+| `rescore` | Submit a quality re-score job to tqdaemon |
+| `review` | Submit an LLM review pass to tqdaemon |
 | `review-risk` | Rank a locale's translations by how much a person should read them (read-only) |
-| `run-agent-hardcoded` | Execute the hardcoded-string model pass (invoked by taskqueue) |
-| `run-bakeoff` | Execute bakeoff (invoked by taskqueue) |
-| `run-documents` | Execute a document translation job (invoked by taskqueue) |
-| `run-improve` | Execute improve pass (invoked by taskqueue) |
-| `run-rescore` | Execute rescore (invoked by taskqueue) |
-| `run-review` | Execute an LLM review pass (invoked by taskqueue) |
-| `run-sync` | Execute gather/sync (invoked by taskqueue or CI) |
-| `run-translate` | Execute a translation job (invoked by taskqueue) |
+| `run-agent-hardcoded` | Execute the hardcoded-string model pass (invoked by tqdaemon) |
+| `run-bakeoff` | Execute bakeoff (invoked by tqdaemon) |
+| `run-documents` | Execute a document translation job (invoked by tqdaemon) |
+| `run-improve` | Execute improve pass (invoked by tqdaemon) |
+| `run-rescore` | Execute rescore (invoked by tqdaemon) |
+| `run-review` | Execute an LLM review pass (invoked by tqdaemon) |
+| `run-sync` | Execute gather/sync (invoked by tqdaemon or CI) |
+| `run-translate` | Execute a translation job (invoked by tqdaemon) |
 | `runtime` | Install, update or check the shipped browser i18n runtime in the consumer |
 | `scan` | Find t() call sites and hardcoded strings (no LLM) |
 | `scan-decide` | Accept or ignore scan results; what apply then writes follows [apply] mode |
@@ -364,7 +378,8 @@ Check the result with `llm-localizator validate <project>`.
 | `term-report` | Glossary gaps and terms rendered inconsistently across keys (read-only) |
 | `tm-export` | Write one locale's translation memory as TMX |
 | `tm-import` | Merge a TMX file into the translation memory |
-| `translate` | Submit a translation job to taskqueue and exit |
+| `translate` | Submit a translation job to tqdaemon and exit |
+| `unpack` | Restore projects from a .llmpack file |
 | `users` | Web UI accounts: list users, reset a forgotten password |
 | `validate` | Check catalogues for ICU, plural, glossary, and staleness problems (no LLM) |
 | `verify` | Run the verification workflow on a disposable copy of a project |

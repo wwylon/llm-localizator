@@ -146,7 +146,7 @@
             var queued = data.submitted || data.queued
               || (data.summary && /queue|submitted|enqueued/i.test(String(data.summary)));
             run.textContent = queued
-              ? uiT("dash_queued_ops", "Queued — watch Ops / taskqueue")
+              ? uiT("dash_queued_ops", "Queued — watch Ops / tqdaemon")
               : (data.summary || uiT("dash_started", "Started"));
             load(project);
           })

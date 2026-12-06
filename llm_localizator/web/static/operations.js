@@ -8,7 +8,8 @@
   }
 
   var commands = {};
-  var groups = ["Analysis", "LLM Pipeline", "Data", "Maintenance", "Other"];
+  var OP_GROUP_OTHER_ID = "Other";
+  var groups = ["Analysis", "LLM Pipeline", "Data", "Maintenance", OP_GROUP_OTHER_ID];
   var groupOrder = {};
   var current = "";
   var abort = null;
@@ -24,6 +25,10 @@
 
   function groupLabel(group) {
     var key = ({
+      Analysis: "op_group_analysis",
+      "LLM Pipeline": "op_group_llm",
+      Data: "op_group_data",
+      Maintenance: "op_group_maintenance",
       Check: "op_group_check",
       "Find strings": "op_group_find",
       Translate: "op_group_translate",
@@ -34,7 +39,7 @@
       Project: "op_group_project",
       Other: "op_group_other",
     })[group];
-    return key ? uiT(key, group) : group;
+    return key ? uiT(key) : group;
   }
 
   function commandDesc(name, fallback) {
@@ -46,10 +51,10 @@
     var key = ({
       Admin: "role_admin",
       Supervisor: "role_supervisor",
-      Translator: "role_translator",
+      Translator: "act_col_translator",
       Developer: "role_developer",
     })[role];
-    return key ? uiT(key, role) : role;
+    return key ? uiT(key) : role;
   }
 
   function friendlyLabel(name) {
@@ -121,10 +126,11 @@
     "agent-backlog": ["fmt", "format"],
     "agent-hardcoded": ["changed_only", "since", "paths", "fmt", "format", "refresh"],
     "ingest-visual": ["path"],
+    "capture-screens": ["action", "mode", "pages", "locales", "keys"],
     export: ["format", "only", "screenshots"],
     import: [],
     documents: ["doc", "doc_dir"],
-    init: ["taskqueue"],
+    init: ["tqdaemon"],
     draft: ["action", "locale", "key", "mode"],
     task: ["action", "id", "name", "keys", "assign", "assignee"],
     discuss: ["action", "key", "text"],
@@ -264,7 +270,7 @@
   formCard.appendChild(dryCheckLabel);
 
   // run-* aliases are not listed: this box sends the run to run-<command> instead, which runs
-  // in the web server rather than in the taskqueue. Only offered while taskqueue is installed.
+  // in the web server rather than in tqdaemon. Only offered while tqdaemon is installed.
   var runHereLabel = el("label", "op-check");
   var runHere = document.createElement("input");
   runHere.type = "checkbox";
@@ -284,7 +290,7 @@
   var runBtn = el("button", "btn btn-primary", uiT("op_run", "▶ Run"));
   runBtn.type = "button";
   var tqAvailable = true;
-  var submitBtn = el("button", "btn", uiT("op_submit_tq", "Submit to taskqueue"));
+  var submitBtn = el("button", "btn", uiT("op_submit_tq", "Submit to tqdaemon"));
   submitBtn.type = "button";
   submitBtn.hidden = true;
   var dryBtn = el("button", "btn", uiT("wf_run_dry", "Dry run"));
@@ -476,7 +482,7 @@
     var item = el("button", cls, name);
     item.type = "button";
     item.disabled = !allowed;
-    item.title = (spec.description || groupLabel(spec.group || "Other"))
+    item.title = (spec.description || groupLabel(spec.group || OP_GROUP_OTHER_ID))
       + (usageScore(name)
         ? " · " + uiT("op_used_n", "used {n}×").replace("{n}", String(usageScore(name)))
         : "");
@@ -532,10 +538,10 @@
         .slice(0, 6);
       section(uiT("op_most_used", "Most used"), top.map(cmdButton), true);
     }
-    var order = groups.concat(["Other"]).filter(function (g, i, all) { return all.indexOf(g) === i; });
+    var order = groups.concat([OP_GROUP_OTHER_ID]).filter(function (g, i, all) { return all.indexOf(g) === i; });
     order.forEach(function (group) {
       var items = listed.filter(function (n) {
-        return ((commands[n] || {}).group || "Other") === group && matches(n);
+        return ((commands[n] || {}).group || OP_GROUP_OTHER_ID) === group && matches(n);
       });
       var priority = groupOrder[group] || [];
       items.sort(function (a, b) {
@@ -596,7 +602,7 @@
         roleLabel(role),
       ));
     });
-    // Without taskqueue every command runs here; there is no queue to submit to.
+    // Without tqdaemon every command runs here; there is no queue to submit to.
     submitBtn.hidden = !spec.submit || !tqAvailable;
     runHereLabel.hidden = !tqAvailable || !commands["run-" + current];
     if (runHereLabel.hidden) runHere.checked = false;
@@ -1274,7 +1280,7 @@
     setLogStatus(
       wantDry
         ? uiT("op_dry_output", "Dry run output")
-        : (submit ? uiT("op_tq_output", "Taskqueue output") : uiT("op_output", "Output")),
+        : (submit ? uiT("op_tq_output", "tqdaemon output") : uiT("op_output", "Output")),
       runCmd,
     );
     ensureLog(runCmd).visible = true;
@@ -1477,14 +1483,11 @@
 
   function relabelChrome() {
     optionsLabel.textContent = uiT("op_options", "Options");
-    dryCheckText.textContent = " " + uiT(
-      "op_dry_check",
-      "Dry run — print what would happen, write nothing",
-    );
+    dryCheckText.textContent = " " + uiT("op_dry_check");
     runBtn.textContent = uiT("op_run", "▶ Run");
-    submitBtn.textContent = uiT("op_submit_tq", "Submit to taskqueue");
-    dryBtn.textContent = uiT("wf_run_dry", "Dry run");
-    stopBtn.textContent = uiT("wf_blk_stop", "Stop");
+    submitBtn.textContent = uiT("op_submit_tq", "Submit to tqdaemon");
+    dryBtn.textContent = uiT("wf_run_dry");
+    stopBtn.textContent = uiT("wf_blk_stop");
     prevBtn.setAttribute("aria-label", uiT("op_scroll_up", "Scroll commands up"));
     nextBtn.setAttribute("aria-label", uiT("op_scroll_down", "Scroll commands down"));
     wfPageLink.textContent = uiT("op_workflows", "Workflows");
@@ -1535,4 +1538,5 @@
     relabelChrome();
     boot();
   });
+  document.addEventListener("llm-ui-locale", relabelChrome);
 })();

@@ -79,7 +79,7 @@ def _add_workflow(sub: argparse._SubParsersAction) -> None:
     wf.add_argument("--namespace", default=None)
     wf.add_argument("--dry-run", action="store_true", help="Count what each block would do")
     wf.add_argument("--route-only", action="store_true", help="Only route keys; no LLM work")
-    wf.add_argument("--submit", action="store_true", help="Submit LLM blocks to the taskqueue")
+    wf.add_argument("--submit", action="store_true", help="Submit LLM blocks to tqdaemon")
     wf.add_argument("--inline", action="store_true", help="Run LLM blocks in this process")
     wf.add_argument("--resume", default=None, metavar="RUN_ID", help="Continue a waiting run")
     wf.add_argument("--list-presets", action="store_true", help="List the built-in starting scripts and exit")

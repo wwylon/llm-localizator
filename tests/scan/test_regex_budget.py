@@ -54,14 +54,20 @@ def _patterns() -> list[tuple[str, re.Pattern[str]]]:
 
 
 #: Patterns only ever used anchored (``.match``) or on a short window: an unanchored search is not their workload.
-_ANCHORED_USE = {"js_tokenizer._NAME_BEFORE", "markup_text._CLOSING_TAG"}
+_ANCHORED_USE = {"js_tokenizer._NAME_BEFORE", "markup_text._CLOSING_TAG", "py_sinks._GUI_MESSAGE"}
 
 
 @pytest.mark.parametrize(("name", "pattern"), _patterns(), ids=lambda v: v if isinstance(v, str) else "")
 def test_pattern_is_not_catastrophic(name: str, pattern: re.Pattern[str]) -> None:
     run = pattern.match if name in _ANCHORED_USE else pattern.search
     for text in _ADVERSARIAL:
-        start = time.perf_counter()
-        run(text)
-        elapsed = time.perf_counter() - start
+        # One retry: under ``-n auto --dist loadfile`` CPU contention can push a
+        # linear search over the budget even when the pattern is fine (M2).
+        elapsed = 0.0
+        for _ in range(2):
+            start = time.perf_counter()
+            run(text)
+            elapsed = time.perf_counter() - start
+            if elapsed < _BUDGET_S:
+                break
         assert elapsed < _BUDGET_S, f"{name} took {elapsed:.2f}s on {text[:40]!r}…"

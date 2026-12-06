@@ -25,6 +25,7 @@ PAGE_DIRS: dict[str, str] = {
     "tools": "tools/",
     "vs-lokalise": "vs-lokalise/",
     "hardcoded-strings": "hardcoded-strings/",
+    "screenshots": "screenshots/",
     "for-coding-agents": "for-coding-agents/",
     "engines": "engines/",
 }
@@ -76,6 +77,7 @@ ICON_FILES = {
     "docs/assets/shot-review.png": _REPO / "docs" / "assets" / "shot-review.png",
     "docs/assets/shot-hardcoded.png": _REPO / "docs" / "assets" / "shot-hardcoded.png",
     "docs/assets/shot-engine.png": _REPO / "docs" / "assets" / "shot-engine.png",
+    "docs/assets/shot-screens.png": _REPO / "docs" / "assets" / "shot-screens.png",
     "docs/assets/demo.gif": _REPO / "docs" / "assets" / "demo.gif",
     "docs/assets/scanner-accuracy.svg": _REPO / "docs" / "assets" / "scanner-accuracy.svg",
 }

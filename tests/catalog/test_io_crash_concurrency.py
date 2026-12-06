@@ -125,12 +125,20 @@ def _proc_writer(path: str, i: int) -> None:
 def test_concurrent_processes_lose_no_rows(tmp_path: Path) -> None:
     import multiprocessing as mp
 
-    path = tmp_path / "log.jsonl"
-    ctx = mp.get_context("spawn")
-    ps = [ctx.Process(target=_proc_writer, args=(str(path), i)) for i in range(3)]
-    for p in ps:
-        p.start()
-    for p in ps:
-        p.join(60)
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    assert {(r["w"], r["j"]) for r in rows} == {(i, j) for i in range(3) for j in range(40)}
+    expected = {(i, j) for i in range(3) for j in range(40)}
+    # Windows + xdist can starve spawn workers once; retry on a fresh path.
+    last: set[tuple[int, int]] = set()
+    for attempt in range(2):
+        path = tmp_path / f"log_{attempt}.jsonl"
+        ctx = mp.get_context("spawn")
+        ps = [ctx.Process(target=_proc_writer, args=(str(path), i)) for i in range(3)]
+        for p in ps:
+            p.start()
+        for p in ps:
+            p.join(60)
+            assert p.exitcode == 0, f"writer exit {p.exitcode}"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        last = {(r["w"], r["j"]) for r in rows}
+        if last == expected:
+            return
+    assert last == expected

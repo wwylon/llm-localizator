@@ -50,6 +50,53 @@ def detect_layout(root: Path, source_locale: str = "en") -> tuple[str, str, str 
     return _search_layout(root, source_locale)
 
 
+#: Files whose folder most likely holds texts users see (screens, templates).
+_UI_SUFFIXES = frozenset({".tsx", ".jsx", ".vue", ".svelte", ".html", ".htm", ".astro", ".erb", ".jinja", ".j2"})
+#: Other source files, used when a project has no UI files at all (a CLI, a bot, a server).
+_CODE_SUFFIXES = frozenset({".js", ".ts", ".mjs", ".py", ".rb", ".go", ".java", ".kt", ".swift", ".dart", ".cs", ".php"})
+_SCAN_SKIP = frozenset({*(), ".git", ".next", ".nuxt", ".svelte-kit", "node_modules", "vendor", "dist", "build",
+                        "out", "target", "venv", ".venv", "__pycache__", "coverage", ".turbo", ".cache", "docs",
+                        "test", "tests", "__tests__", "e2e", "fixtures", "examples", "site-packages", "public"})
+
+
+def suggest_scan_only(root: Path, source_locale: str = "en", *, limit: int = 5_000) -> dict:
+    """A setup for a project with no message catalogue yet: find its hardcoded texts first.
+
+    Picks the top-level folders that hold UI files (or, without any, source files), the generic ``source``
+    scanner, and a catalogue path for later, next to the UI code. Nothing is created on disk.
+    """
+    ui: dict[str, int] = {}
+    code: dict[str, int] = {}
+    seen: dict[str, int] = {}  # files looked at per top-level folder: a data dump must not hide the UI folder
+    for here, dirnames, filenames in os.walk(root):
+        rel_here = Path(here).relative_to(root)
+        top = rel_here.parts[0] if rel_here.parts else "."
+        if seen.get(top, 0) > limit:
+            dirnames[:] = []
+            continue
+        dirnames[:] = sorted(d for d in dirnames if d not in _SCAN_SKIP and not d.startswith("."))
+        seen[top] = seen.get(top, 0) + len(filenames)
+        for name in filenames:
+            suffix = Path(name).suffix.lower()
+            if suffix in _UI_SUFFIXES:
+                ui[top] = ui.get(top, 0) + 1
+            elif suffix in _CODE_SUFFIXES:
+                code[top] = code.get(top, 0) + 1
+    counts = ui or code
+    # Files at the root only count when nothing else qualifies (a root of scripts is rarely the product UI).
+    dirs = sorted((d for d in counts if d != "."), key=lambda d: (-counts[d], d))
+    if not dirs and "." in counts:
+        dirs = ["."]
+    main = dirs[0] if dirs else "."
+    src = main if main != "." else ""
+    base = f"{src}/src" if src and (root / src / "src").is_dir() else src
+    catalog_path = (f"{base}/" if base else "") + "locales/{locale}.json"
+    return {
+        "adapter": "source", "src_dirs": dirs or ["."], "catalog_format": "json-flat",
+        "catalog_path": catalog_path, "ui_files": sum(ui.values()), "code_files": sum(code.values()),
+    }
+
+
 def _probe_locales(fmt: str, source_locale: str) -> list[str]:
     if fmt == "android-xml":
         return [source_locale, ""]
@@ -103,8 +150,12 @@ def render_init_config(
     model: str = DEFAULT_MODEL,
     domain: str = DEFAULT_DOMAIN,
     provider: str = DEFAULT_PROVIDER,
+    src_dirs: list[str] | None = None,
 ) -> str:
     """A commented starter config holding only the essentials.
+
+    ``src_dirs`` (a project with no catalogue yet, set up to find hardcoded texts first) adds ``[scan] src_dirs``
+    and a note that the catalogue file does not exist yet.
 
     Everything else has a default; see docs/configuration.md.
     """
@@ -123,7 +174,10 @@ def render_init_config(
         "# data_home = \"project\"  # keep .llm-state etc. in this repo (default: engine → ~/.llm_localize/data/<name>/)\n"
         "\n"
         "[catalog]\n"
-        f"format = {_toml_str(fmt)}\n"
+        + ("# Not created yet: this project has no message files. Find its hardcoded texts first\n"
+           "# (Find strings page, or `llm-localizator agent-hardcoded`); accepted texts are added here.\n"
+           if src_dirs else "")
+        + f"format = {_toml_str(fmt)}\n"
         f"path = {_toml_str(template)}\n"
         'namespaces = "*"   # translate every namespace\n'
         "\n"
@@ -150,7 +204,9 @@ def render_init_config(
         '# tone = "friendly and direct"\n'
     ) + (
         f"\n[scan]\nadapter = {_toml_str(scanner)}\n"
-        "\n[apply]\n"
+        + (f"src_dirs = [{', '.join(_toml_str(d) for d in src_dirs)}]   # where the texts users see live\n"
+           if src_dirs else "")
+        + "\n[apply]\n"
         "# How a scan result you accept reaches the catalogue (llm-localizator scan-decide):\n"
         "#   manual  = recorded only; you run `llm-localizator apply --confirm`\n"
         "#   request = a review ticket is opened; closing it applies the key\n"

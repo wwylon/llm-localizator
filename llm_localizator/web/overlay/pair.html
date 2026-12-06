@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-localizator</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh;
+         background: #f4f5f7; color: #1d1f20; }
+  main { background: #fff; border: 1px solid #d6d9de; padding: 24px 28px; max-width: 30rem; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  code { background: #eef0f3; padding: 1px 4px; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #5980a6; background: #fff; cursor: pointer; }
+  button.primary { background: #3d6b99; color: #fff; }
+  .msg { margin-top: 12px; color: #6b2a2a; }
+  .ok { color: #1e5e2e; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Allow this app to edit translations?</h1>
+  <p id="body"></p>
+  <div class="actions">
+    <button type="button" class="primary" id="allow">Allow</button>
+    <button type="button" id="cancel">Cancel</button>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var origin = params.get("origin") || "";
+  var project = params.get("project") || "";
+  var strings = {};
+  function t(key, fallback, vars) {
+    var text = strings[key] || fallback;
+    Object.keys(vars || {}).forEach(function (k) { text = text.split("{" + k + "}").join(vars[k]); });
+    return text;
+  }
+  function el(id) { return document.getElementById(id); }
+  function cookie(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function render() {
+    el("title").textContent = t("pair_title", "Allow this app to edit translations?");
+    el("body").textContent = t("pair_body",
+      "{origin} asks to save translation fixes in project {project} with your rights. It works until this server restarts.",
+      { origin: origin || "?", project: project || "?" });
+    el("allow").textContent = t("pair_allow", "Allow");
+    el("cancel").textContent = t("pair_cancel", "Cancel");
+  }
+  var lang = cookie("llm_ui_locale") || "en";
+  fetch("/locales/" + encodeURIComponent(lang) + ".json").then(function (r) { return r.ok ? r.json() : {}; })
+    .catch(function () { return {}; })
+    .then(function (data) { strings = data || {}; render(); });
+  render();
+  var validOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (!validOrigin || !window.opener) {
+    el("allow").disabled = true;
+    el("msg").textContent = !validOrigin
+      ? t("pair_bad_origin", "Only pages on this computer (localhost) can be paired.")
+      : t("pair_no_opener", "Open this page from the app's localization mode.");
+  }
+  el("cancel").addEventListener("click", function () { window.close(); });
+  el("allow").addEventListener("click", function () {
+    el("allow").disabled = true;
+    fetch("/api/bootstrap-token").then(function (r) { return r.json(); }).then(function (boot) {
+      return fetch("/api/live/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-LLM-Token": (boot && boot.token) || "" },
+        body: JSON.stringify({ project: project, origin: origin }),
+      });
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (!data || !data.ok) throw new Error((data && data.error) || "pairing failed");
+      window.opener.postMessage({ type: "llm-pair", grant: data.grant, project: data.project }, origin);
+      el("msg").className = "msg ok";
+      el("msg").textContent = t("pair_done", "Paired. You can close this window.");
+      setTimeout(function () { window.close(); }, 800);
+    }).catch(function (e) {
+      el("allow").disabled = false;
+      el("msg").textContent = t("pair_failed", "Pairing failed: {error}", { error: e.message });
+    });
+  });
+})();
+</script>
+</body>
+</html>

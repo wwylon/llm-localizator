@@ -6,7 +6,7 @@ human or an agent starting on a project sees the same choices and picks one.
 
 The choice is recorded as ``[translate] approach`` and later guide steps adapt to it
 (``agent`` skips the model, ``human`` points at export/import, …). Nothing here calls
-a model or the network beyond the local Ollama / taskqueue probes the guide already
+a model or the network beyond the local Ollama / tqdaemon probes the guide already
 uses.
 """
 
@@ -40,8 +40,8 @@ class Approach:
 APPROACHES: tuple[Approach, ...] = (
     Approach(
         "local", "Local model, queued",
-        words="Ollama models on this machine, run through taskqueue",
-        needs="Ollama (a GPU makes it practical), taskqueue",
+        words="Ollama models on this machine, run through tqdaemon",
+        needs="Ollama (a GPU makes it practical), tqdaemon",
         cost="free; slow (minutes to hours)",
         stamp="machine",
         when="Private text, no budget, a GPU available.",
@@ -118,7 +118,7 @@ def recommend(probes: dict) -> tuple[str, str]:
         return "cloud", "a cloud provider is configured; set [budget] monthly_usd before translating"
     if probes.get("ollama"):
         return "local", "Ollama is running here" + ("" if probes.get("taskqueue") else
-                                                    "; install taskqueue to queue long runs")
+                                                    "; install tqdaemon to queue long runs")
     if probes.get("ollama") is None and probes.get("provider") == "ollama":
         return "local", "the project is set up for a local Ollama model (not probed)"
     return "agent", "no local model answers here; an agent or a cloud provider can do the work"
@@ -127,7 +127,7 @@ def recommend(probes: dict) -> tuple[str, str]:
 _REASON_KEYS = (
     ("a cloud provider and a monthly budget", "guide_approach_reason_cloud_budget"),
     ("a cloud provider is configured", "guide_approach_reason_cloud_nobudget"),
-    ("Ollama is running here; install taskqueue", "guide_approach_reason_ollama_notq"),
+    ("Ollama is running here; install tqdaemon", "guide_approach_reason_ollama_notq"),
     ("Ollama is running here", "guide_approach_reason_ollama"),
     ("the project is set up for a local Ollama", "guide_approach_reason_ollama_unprobed"),
     ("no local model answers here", "guide_approach_reason_agent"),

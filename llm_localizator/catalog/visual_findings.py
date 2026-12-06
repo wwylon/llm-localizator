@@ -27,6 +27,9 @@ REASONS = frozenset({
     "layout_clip",
     "layout_heuristic",
     "layout_overlap",
+    "layout_truncated",
+    "layout_direction",
+    "layout_growth",
     "en_leak",
     "icu_leak",
     "glossary",
@@ -38,13 +41,20 @@ SOURCES = frozenset({
     "dogfood-harness",
     "tq-smoke",
     "manual",
+    "capture",
 })
 
-#: ``layout.json`` issue ``kind`` → visual-findings ``reason`` (ADR-119 / TiMi overlap).
+#: ``layout.json`` / screen-capture issue ``kind`` → visual-findings ``reason`` (ADR-119, ADR-170).
 CRAWL_KIND_TO_REASON = {
     "clipped": "layout_clip",
     "offscreen": "layout_overflow",
+    "overflow": "layout_overflow",
     "overlap": "layout_overlap",
+    "truncated": "layout_truncated",
+    "direction": "layout_direction",
+    "wrap_growth": "layout_growth",
+    "box_growth": "layout_growth",
+    "fallback": "en_leak",
 }
 
 
@@ -71,6 +81,8 @@ class VisualFinding:
     selector: str | None = None
     source: str | None = None
     ts: str | None = None
+    #: Where on ``screenshot`` the string is: ``{x, y, w, h}`` as fractions (ADR-170).
+    region: dict | None = None
 
     def ticket_namespace(self) -> str:
         if self.namespace and self.namespace.strip():
@@ -122,6 +134,12 @@ def parse_finding(raw: dict[str, Any]) -> VisualFinding:
         )
     ns = raw.get("namespace")
     key = raw.get("key")
+    from .screenshot_links import normalize_region
+
+    try:
+        region = normalize_region(raw.get("region"))
+    except ValueError as exc:
+        raise VisualFindingsError(f"region: {exc}") from exc
     return VisualFinding(
         schema_version=version,
         locale=locale,
@@ -135,6 +153,7 @@ def parse_finding(raw: dict[str, Any]) -> VisualFinding:
         selector=(str(raw["selector"]).strip() or None) if raw.get("selector") else None,
         source=source_s,
         ts=(str(raw["ts"]).strip() or None) if raw.get("ts") else None,
+        region=region,
     )
 
 

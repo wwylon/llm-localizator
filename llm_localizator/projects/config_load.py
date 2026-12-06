@@ -542,9 +542,9 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "project": frozenset({"data_home", "display_name", "name", "source_locale"}),
     "catalog": frozenset({"format", "namespaces", "path", "skip_keys", "skip_namespaces", "source_branch", "standard"}),
     "locales": frozenset({"asap", "fallbacks", "frozen", "length_sensitive", "models", "pivots", "prompt_family", "providers", "roles", "targets"}),
-    "prompt": frozenset({"audience", "catalogue_semantic", "context_dir", "description", "domain", "examples_file", "family", "glossary", "glossary_conflict", "glossary_domains", "glossary_shared", "localize", "models", "register", "style_preset", "style_presets", "styles", "tm_dir", "tm_semantic", "tm_shared", "tm_write"}),
+    "prompt": frozenset({"audience", "catalogue_semantic", "context_dir", "description", "domain", "examples_file", "family", "glossary", "glossary_conflict", "glossary_domains", "glossary_shared", "localize", "models", "register", "style_preset", "style_presets", "styles", "tm_dir", "tm_semantic", "tm_shared", "tm_write", "ui_context"}),
     "state": frozenset({"dir", "flags", "history", "scores"}),
-    "scan": frozenset({"adapter", "content_globs", "directive_aliases", "exclude", "out_dir", "server_dirs", "src_dirs", "surfaces", "t_functions", "unskip", "unused_allow"}),
+    "scan": frozenset({"adapter", "content_globs", "directive_aliases", "exclude", "out_dir", "routing_note", "server_dirs", "src_dirs", "surfaces", "t_functions", "unskip", "unused_allow"}),
     "documents": frozenset({"dir", "model", "state_dir"}),
     "quality": frozenset({"band_approve", "band_flag", "band_retranslate", "bt_batch_size", "bt_cloud_batch_size", "bt_workers", "catalogue_semantic", "defer_scoring", "high_risk_patterns", "improve_limit", "improve_model", "improve_multi_sample", "improve_reject_cooldown_hours", "improve_skip_rejected", "judge_model", "judge_risky", "length_sensitive", "multi_sample", "score_model", "score_provider", "threshold", "thresholds", "tiers", "tm_semantic", "vision_model", "write_floor"}),
     "budget": frozenset({"cloud_batch", "mode", "monthly_usd", "output_expansion", "rates", "thinking_tokens"}),
@@ -591,7 +591,7 @@ def _parse_policy_sections(raw: dict, web: dict, path: Path) -> dict:
     places, places_default = _parse_places(raw.get("places", {}), path)
     if web:
         _reject_unknown(
-            "web", web, {"overlay_edit", "docs_url", "profile", "qa_locales", "runtime_path", "accounts"}, path,
+            "web", web, {"overlay_edit", "docs_url", "profile", "qa_locales", "runtime_path", "accounts", "refresh_command"}, path,
         )
     if privacy:
         _reject_unknown("privacy", privacy, {"allow_cloud", "local_only"}, path)
@@ -697,6 +697,7 @@ def _scan_kwargs(scan: dict, data_base: Path, engine_scan_default: str | None, p
         "scan_exclude": _string_list("exclude", scan.get("exclude"), path, "scan"),
         "scan_unskip": _string_list("unskip", scan.get("unskip"), path, "scan"),
         "scan_t_functions": _string_list("t_functions", scan.get("t_functions"), path, "scan"),
+        "scan_routing_note": str(scan.get("routing_note", "") or "").strip(),
         "scan_content_globs": _string_list("content_globs", scan.get("content_globs"), path, "scan"),
         "scan_directive_aliases": _bool("directive_aliases", scan.get("directive_aliases"), True, path, "scan"),
         "scan_unused_allow": _string_list("unused_allow", scan.get("unused_allow"), path, "scan"),
@@ -941,6 +942,7 @@ def load_config(path: str | Path, *, engine_override: str | None = None) -> Proj
         **_quality_translate_kwargs(quality, translate, path),
         high_risk_patterns=high_risk_patterns,
         tm_semantic=bool(prompt.get("tm_semantic", quality.get("tm_semantic", False))),
+        ui_context=bool(prompt.get("ui_context", False)),
         catalogue_semantic=bool(
             prompt.get("catalogue_semantic", quality.get("catalogue_semantic", False)),
         ),
@@ -961,6 +963,7 @@ def load_config(path: str | Path, *, engine_override: str | None = None) -> Proj
         web_profile=bool(web.get("profile", False)),
         web_accounts=bool(web.get("accounts", False)),
         web_runtime_path=str(web.get("runtime_path", "") or "").strip(),
+        web_refresh_command=str(web.get("refresh_command", "") or "").strip(),
         qa=parse_qa(raw.get("qa"), path, project=project_name,
                     locales=[*targets, *frozen]),
         **policy_kwargs,

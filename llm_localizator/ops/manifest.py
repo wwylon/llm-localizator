@@ -41,9 +41,10 @@ def _action_fields(action: argparse.Action) -> dict[str, Any]:
 # what the user wants to do (ADR-165, layout part 3), in this order on the page.
 _GROUPS = {
     "Check": ("validate", "status", "cycle", "review-risk", "doctor", "verify"),
-    "Find strings": ("scan", "agent-hardcoded", "hardcoded-hunt", "discover", "places", "ingest-visual"),
+    "Find strings": ("scan", "agent-hardcoded", "hardcoded-hunt", "discover", "places", "ingest-visual",
+                    "capture-screens"),
     "Translate": ("translate", "improve", "review", "rescore", "documents", "sync", "pseudo"),
-    "Agent": ("agent-backlog", "adopt", "patch", "apply"),
+    "Agent": ("agent-backlog", "adopt", "reconcile", "patch", "apply"),
     "Import and export": (
         "export", "import", "tm-import", "tm-export", "concordance", "release-freeze",
         "release-diff", "migrate-state",
@@ -105,7 +106,8 @@ _OPS_EXCLUDED = frozenset({"web", "mcp", "add-locale", "watch", "check", "workfl
                            "runtime", "check-keys", "approach", "localize-project",
                            "help", "skill", "set", "onboard", "demo",
                            "context-propose", "context-note", "server-copy",
-                           "import-review", "users"})  # CLI-only: ADR-118, ADR-123 (amended by ADR-160), ADR-166
+                           "import-review", "users",
+                           "pack", "unpack"})  # CLI-only here: ADR-118, 123, 160, 166; pack has its own dialog (174)
 
 
 def build_commands_manifest(parser: argparse.ArgumentParser) -> dict:

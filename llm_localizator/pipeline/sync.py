@@ -1,8 +1,8 @@
 """Gather new/changed work.
 
-No watcher daemon (ADR-1): this is a CLI / taskqueue job that projects run on a
+No watcher daemon (ADR-1): this is a CLI / tqdaemon job that projects run on a
 schedule or from CI. Chaining to translate belongs in the YAML (``on_complete``),
-not an in-process ``tq`` call (taskqueue S6).
+not an in-process ``tq`` call (tqdaemon S6).
 """
 
 from __future__ import annotations
@@ -233,7 +233,7 @@ def run_sync(
             outcome = submit(cfg, "translate")
             result.translate_submitted = outcome.ok
             if outcome.ok:
-                report(outcome.message or "submitted incremental translate job to taskqueue")
+                report(outcome.message or "submitted incremental translate job to tqdaemon")
             else:
                 report(f"warn: {outcome.message or f'translate submit exited {outcome.exit_code}'}")
         except TaskqueueNotFound as exc:

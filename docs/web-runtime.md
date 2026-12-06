@@ -59,7 +59,7 @@ in the consumer's CI or test suite; both exit non-zero on findings.
 | `skipSelector` | — | Never touch nodes inside this selector (e.g. raw template sources) |
 | `rtl` | `['ar','he','fa','ur','ckb','ps','dv','yi','sd','ug']` | Base codes that get `dir="rtl"` |
 | `textScale` | `{zh:1.15, ja:1.1, ko:1.1}` | Body zoom per base code, for px-based CSS |
-| `overlay` | — | `{enabled, api, project, flatNs, localOnly}`: the translator overlay |
+| `overlay` | — | `{enabled, api, project, flatNs, localOnly, hotkey, button, liveCatalog}`: localization mode and the older translator overlay (below) |
 
 Locale choice, in order: path prefix → `?lang=` → cookie → localStorage → prefs →
 navigator → source.
@@ -71,10 +71,80 @@ language clears them. Regenerate the catalogue with
 `llm-localizator pseudo <project> --locale en-XX`; `check-keys` reports it stale
 when the English keys or text change.
 
-**Overlay.** Loaded only when `overlay.enabled`, the page is on localhost
-(unless `localOnly: false`), and the page was opened once with `?translate=1`
-(remembered; `?translate=0` turns it off). It needs `llm-localizator web` at
-`overlay.api`; saving from the page also needs `[web] overlay_edit = true`.
+**Older overlay.** With `?translate=1` (remembered; `?translate=0` turns it off) the
+runtime still loads the CTRL-inspect overlay: hold CTRL over a text to see its key,
+CTRL+click to edit it.
+
+## Localization mode: fix texts while the app runs (ADR-172)
+
+For the small corrections a person makes after the machine: see a wrong text, fix it
+where it is, see the fix at once.
+
+**Set up once per app**
+
+1. In `.llm-localize.toml`:
+
+   ```toml
+   [web]
+   runtime_path = "web/static/js"
+   overlay_edit = true                      # let the app's pages save fixes
+   refresh_command = "npm run build"        # optional: shown when the app serves an older copy
+   ```
+
+2. `llm-localizator runtime install <project>` (or `runtime update` for runtime 1.0 copies).
+3. In `i18n.config.js`, turn the mode on:
+
+   ```js
+   overlay: { enabled: true, api: 'http://127.0.0.1:8770', project: 'myproject', flatNs: '' },
+   ```
+
+   Optional keys: `hotkey` (default `'ctrl+shift+l'`, `false` turns it off), `button`
+   (`true`, `false` or `'auto'` = after the first use), `liveCatalog` (see Delays).
+4. Mark texts with `data-i18n="key"` (and `data-i18n-title`, `-placeholder`, …), as for the runtime.
+
+**Use it**
+
+1. Start `llm-localizator web` and open the app on localhost.
+2. Press **Ctrl+Shift+L** or click the round **Aa** button (drag it anywhere; "Hide button" in the
+   toolbar removes it, the keys still work). A toolbar appears at the bottom.
+3. The first time in a tab, click **Connect**. A small llm-localizator window asks you to allow
+   this app to save fixes with your rights; click **Allow**. Nothing to paste. The pairing lasts
+   until the web server restarts.
+4. Hover: texts that have a key get an outline. Click one: a small editor opens next to it with the
+   English source. **Enter** saves, **Shift+Enter** adds a line, **Esc** cancels, **Tab** saves and
+   moves to the next text. "Advanced editing ↗" opens the full editor. With the app in its source
+   language you fix the source text itself; its translations are then marked outdated for review, and
+   the parts in curly braces must stay as they are.
+5. **On the other screen:** choose it in the toolbar and open the web UI editor on your second monitor
+   with **Follow the app** ticked (optionally "also on hover"). Clicking a text in the app opens it there;
+   saving there updates the app at once. Opening a row in the editor scrolls the app to that text.
+6. **Show status** outlines missing (red dashes), outdated (amber dashes) and machine-translated texts.
+7. Commit the catalogue change as usual: every fix is a normal stamped human edit with history.
+8. **Exit** (or the key combination again) turns the mode off.
+
+**Delays: when a fix does not appear**
+
+Saving writes the catalogue file in your repo immediately. What the *app* shows depends on where it
+reads translations from:
+
+| Where | When the fix shows | Why |
+|-------|--------------------|-----|
+| The tab where you saved | at once | the mode patches the page |
+| Reloads and other tabs, app serves the repo files | at once | the runtime fetches catalogues with `no-cache` |
+| Reloads and other tabs, app serves a copy | after you rebuild / reinstall / restart | installed package, `dist/` build, bundler, CDN or server cache |
+| Other people, production | after the next release | your deploy |
+
+The mode does not hide that:
+
+- Fixes the app does not serve yet are still shown while the mode is on, after reloads too, and get an
+  **amber underline** ("saved; waiting for the app"). The toolbar and the button show **N waiting**; click
+  it for the list.
+- When the app serves the saved text, the mark turns **green** ("live in the app") and the fix leaves the list.
+- If the app's catalogue differs from the repo, a banner says so, with `refresh_command` when set.
+- `liveCatalog: true` makes the page show the repo catalogue while the mode is on, so you see every
+  saved text without a build step. The banner still says that the app itself serves an older copy.
+
+Pending marks live in the web server's memory: restarting it clears them (the fixes stay saved).
 
 ## API
 

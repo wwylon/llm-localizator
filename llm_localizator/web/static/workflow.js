@@ -14,6 +14,7 @@
 
   function t(key, fallback, vars) {
     var text = (window.uiT || function (k, f) { return f != null ? f : k; })(key, fallback);
+    if (text == null || text === "") text = fallback != null ? fallback : key;
     Object.keys(vars || {}).forEach(function (name) {
       text = text.split("{" + name + "}").join(String(vars[name]));
     });
@@ -74,39 +75,20 @@
 
   // --- block catalogue -----------------------------------------------
   var CATS = [
-    { id: "run", label: ["wf_cat_run", "Run"], blocks: ["translate", "rescore", "improve", "llm_review", "validate"] },
-    { id: "control", label: ["wf_cat_control", "Control"], blocks: ["if", "stop"] },
-    { id: "result", label: ["wf_cat_result", "Result"], blocks: ["verify", "review_ticket"] },
-    { id: "mark", label: ["wf_cat_mark", "Mark"], blocks: ["flag"] },
-    { id: "notify", label: ["wf_cat_notify", "Notify"], blocks: ["notify"] },
+    { id: "run", labelKey: "wf_cat_run", blocks: ["translate", "rescore", "improve", "llm_review", "validate"] },
+    { id: "control", labelKey: "wf_cat_control", blocks: ["if", "stop"] },
+    { id: "result", labelKey: "wf_cat_result", blocks: ["verify", "review_ticket"] },
+    { id: "mark", labelKey: "wf_cat_mark", blocks: ["flag"] },
+    { id: "notify", labelKey: "wf_cat_notify", blocks: ["notify"] },
   ];
-  var BLOCK_LABEL = {
-    translate: "Translate", rescore: "Re-score", improve: "Improve",
-    llm_review: "LLM review", validate: "Validate", "if": "If", stop: "Stop",
-    verify: "Auto-approve", review_ticket: "Human review ticket",
-    flag: "Flag for admin", notify: "Send webhook",
-  };
-  var BLOCK_TIP = {
-    translate: "Translate missing and stale strings with the local model.",
-    rescore: "Back-translate and score every string that reaches this block.",
-    improve: "Re-translate low-scoring strings with the improve prompt (cooldown and loop cap apply).",
-    llm_review: "Run the LLM review pass on the strings that reach this block.",
-    validate: "Check placeholders, ICU and the other validation rules. Findings are logged; strings keep flowing.",
-    "if": "Split the strings by a condition. Matching ones take Then, the rest take Else.",
-    stop: "End the script here for the strings that reach this block.",
-    verify: "Stamp the strings verified (verified_by=workflow). They leave the flow.",
-    review_ticket: "Open a human review ticket (low_score). The strings leave the flow.",
-    flag: "Add the strings to the admin flag list. They keep flowing.",
-    notify: "Post a short summary to the project webhook when the run ends.",
-  };
   function catOf(type) {
     for (var i = 0; i < CATS.length; i++) {
       if (CATS[i].blocks.indexOf(type) >= 0) return CATS[i].id;
     }
     return "run";
   }
-  function blockLabel(type) { return t("wf_blk_" + type, BLOCK_LABEL[type] || type); }
-  function blockTip(type) { return t("wf_blk_" + type + "_tip", BLOCK_TIP[type] || ""); }
+  function blockLabel(type) { return t("wf_blk_" + type); }
+  function blockTip(type) { return t("wf_blk_" + type + "_tip"); }
 
   var FIELD_LABEL = {
     score: ["wf_field_score", "score"], status: ["wf_field_status", "status"],
@@ -120,12 +102,6 @@
   function fieldLabel(f) { var l = FIELD_LABEL[f] || [f, f]; return t(l[0], l[1]); }
   function opLabel(o) { var l = OP_LABEL[o]; return Array.isArray(l) ? t(l[0], l[1]) : (l || o); }
   function opsFor(field) { return NUMERIC_FIELDS[field] ? ["ge", "le"] : ["is", "is_not"]; }
-
-  var WARN = {
-    score_before_rescore: "A score condition runs before any Re-score block: it reads the scores already stored.",
-    empty_branch: "An If block has no blocks in Then or Else.",
-    unreachable_after_stop: "Blocks after a Stop block never run.",
-  };
 
   // --- state ---------------------------------------------------------
   var state = {
@@ -324,7 +300,7 @@
     var groups = [];
     CATS.forEach(function (cat) {
       var g = el("div", "wf-cat");
-      g.appendChild(el("div", "wf-cat-title", t(cat.label[0], cat.label[1])));
+      g.appendChild(el("div", "wf-cat-title", t(cat.labelKey)));
       cat.blocks.forEach(function (type) {
         var b = el("div", "wf-blk wf-cat-" + cat.id + " wf-pal", blockLabel(type));
         b.tabIndex = 0;
@@ -551,7 +527,7 @@
     (wf.warnings || []).forEach(function () {});
     var warns = localWarnings(wf);
     warns.forEach(function (code) {
-      canvas.appendChild(el("p", "wf-warn", "⚠ " + t("wf_warn_" + code, WARN[code] || code)));
+      canvas.appendChild(el("p", "wf-warn", "⚠ " + t("wf_warn_" + code)));
     });
   }
 

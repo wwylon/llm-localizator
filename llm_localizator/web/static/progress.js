@@ -514,7 +514,7 @@
     runs.forEach(function (run) {
       var line = el("div", "pg-runs-row");
       var stamp = el("span", "pg-mono", runStamp(run.at));
-      stamp.style.cssText = "font-size:11px;color:var(--color-neutral-600);";
+      stamp.style.cssText = "font-size:0.92308rem;color:var(--color-neutral-600);";
       line.appendChild(stamp);
       line.appendChild(el("span", "pg-loc", (run.locales || []).join(", ")));
       line.appendChild(runDescription(run));
@@ -522,7 +522,7 @@
       delta.style.cssText = "text-align:right;color:" + C_LLM + ";";
       line.appendChild(delta);
       var took = el("span", "", duration(run.wallSeconds));
-      took.style.cssText = "font-size:11px;color:var(--color-neutral-500);text-align:right;";
+      took.style.cssText = "font-size:0.92308rem;color:var(--color-neutral-500);text-align:right;";
       line.appendChild(took);
       wrap.appendChild(line);
     });

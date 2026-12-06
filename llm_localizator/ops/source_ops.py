@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from ..catalog import StateStore, catalog_for
 from ..core.hash import src_hash
+from ..core.key_marks import key_id, mark
 from ..core.source_quality import pseudo_text
 from ..core.standards import get_standard
 from ..projects import ProjectConfig
@@ -177,26 +178,36 @@ def op_pseudo(cfg: ProjectConfig, req: PseudoRequest) -> OpResult:
     catalog = catalog_for(cfg)
     standard = get_standard(getattr(cfg, "catalog_standard", None))
     before = _source_bytes(catalog, cfg)
-    written = 0
+    pending: list[tuple[str, dict[str, str]]] = []
+    seen_ids: dict[str, str] = {}
     for namespace in cfg.namespaces_for(catalog):
         source = catalog.load(cfg.source_locale, namespace)
-        messages = {
-            key: pseudo_text(
-                value, standard.tokens(value),
-                length_factor=factor, style=style,
-            )
-            for key, value in source.items()
-            if isinstance(value, str)
-        }
+        messages: dict[str, str] = {}
+        for key, value in source.items():
+            if not isinstance(value, str):
+                continue
+            text = pseudo_text(value, standard.tokens(value), length_factor=factor, style=style)
+            if req.key_ids:
+                hex_id = key_id(namespace, key)
+                label = f"{namespace}.{key}" if namespace else key
+                if seen_ids.setdefault(hex_id, label) != label:
+                    return _fail("pseudo", f"key id collision: {seen_ids[hex_id]} and {label}")
+                text = mark(text, hex_id)
+            messages[key] = text
+        pending.append((namespace, messages))
+    written = 0
+    for namespace, messages in pending:
         catalog.save(locale, namespace, messages)
         written += len(messages)
     after = _source_bytes(catalog, cfg)
     if after != before:
         return _fail("pseudo", "source catalogue bytes changed")
-    summary = f"wrote {written} pseudo strings to {locale} (style={style})"
+    ids = " with key ids" if req.key_ids else ""
+    summary = f"wrote {written} pseudo strings to {locale} (style={style}){ids}"
     return OpResult(
         ok=True, exit_code=0, command="pseudo", summary=summary,
-        lines=[summary], data={"locale": locale, "keys": written, "style": style},
+        lines=[summary],
+        data={"locale": locale, "keys": written, "style": style, "keyIds": bool(req.key_ids)},
     )
 
 

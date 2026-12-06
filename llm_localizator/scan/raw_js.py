@@ -377,7 +377,7 @@ class RawJsScanner(Scanner):
     """Scans raw JS and HTML files for i18n.t() usage and hardcoded strings."""
 
     @property
-    def routing_note(self) -> str:
+    def default_routing_note(self) -> str:
         return "Replace the literal with i18n.t() or a data-i18n attribute."
 
     @property

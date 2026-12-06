@@ -99,6 +99,12 @@ class LocaleProfile:
     capitalizes_nouns: bool = False  # nouns keep a capital: never lowercase to match the source
     # Common function words. Used to spot untranslated leftovers of this language (V33).
     stopwords: frozenset[str] = frozenset()
+    # Latin: the non-ASCII letters. Other scripts: the whole lowercase alphabet. "" = unknown,
+    # so V53 judges no letter as foreign.
+    letters: str = ""
+    # Words that tell this language from a close sibling (Danish/Norwegian), where
+    # shared function words cannot (V53).
+    markers: frozenset[str] = frozenset()
     # English stopwords that are ordinary words in this language (V33 must ignore them).
     english_word_collisions: frozenset[str] = frozenset()
     # Typography: guidance sent to the model, and rules checked afterwards (V34).

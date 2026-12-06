@@ -1,7 +1,7 @@
 """The optional project registry.
 
 A name-to-location index at ``~/.llm_localize/projects.yaml``, mirroring
-taskqueue's ``~/.taskqueue/projects.yaml`` so there is one mental model rather
+tqdaemon's ``~/.taskqueue/projects.yaml`` so there is one mental model rather
 than two. It holds **no configuration** -- only where each project's own config
 lives (ADR-3).
 
@@ -22,7 +22,7 @@ from .config import CONFIG_FILENAME, ConfigError
 
 __all__ = ["RegistryEntry", "registry_home", "registry_path", "load_registry",
            "register_project", "resolve_project", "org_paths",
-           "list_projects", "unregister_project", "rename_project", "prune_projects"]
+           "list_projects", "unregister_project", "rename_project", "relocate_project", "prune_projects"]
 
 
 @dataclass(frozen=True)
@@ -173,6 +173,21 @@ def rename_project(old: str, new: str) -> None:
         raise ConfigError(f"project name {new!r} is already registered at {projects[new].get('root')}")
     projects[new] = projects.pop(old)
     _write_raw(raw)
+
+
+def relocate_project(name: str, folder: str | Path) -> Path:
+    """Point a registered name at the folder it moved to. The folder must already hold its config."""
+    entry = load_registry().get(name)
+    if entry is None:
+        raise ConfigError(f"project {name!r} is not registered")
+    root = Path(str(folder).strip().strip('"')).expanduser().resolve()
+    if not (root / entry.config).is_file():
+        raise ConfigError(f"{root} has no {entry.config}")
+    for other, item in load_registry().items():
+        if other != name and item.root.resolve() == root and item.config == entry.config:
+            raise ConfigError(f"{root} is already registered as {other!r}")
+    register_project(name, root, entry.config, force=True)
+    return root
 
 
 def prune_projects() -> list[str]:

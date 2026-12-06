@@ -11,8 +11,8 @@ from .common import _csv, add_project_args, _positive_int
 def _add_translate_run_translate(sub: argparse._SubParsersAction) -> None:
     """Subcommands: translate / run-translate."""
     for name, helptext in [
-        ("translate", "Submit a translation job to taskqueue and exit"),
-        ("run-translate", "Execute a translation job (invoked by taskqueue)"),
+        ("translate", "Submit a translation job to tqdaemon and exit"),
+        ("run-translate", "Execute a translation job (invoked by tqdaemon)"),
     ]:
         t = sub.add_parser(name, help=helptext)
         add_project_args(t)
@@ -87,8 +87,8 @@ def _add_translate_run_translate(sub: argparse._SubParsersAction) -> None:
 def _add_documents_review(sub: argparse._SubParsersAction) -> None:
     """Subcommands: documents / review."""
     for name, helptext in [
-        ("documents", "Submit a Markdown document translation job to taskqueue"),
-        ("run-documents", "Execute a document translation job (invoked by taskqueue)"),
+        ("documents", "Submit a Markdown document translation job to tqdaemon"),
+        ("run-documents", "Execute a document translation job (invoked by tqdaemon)"),
     ]:
         d = sub.add_parser(name, help=helptext)
         add_project_args(d)
@@ -104,8 +104,8 @@ def _add_documents_review(sub: argparse._SubParsersAction) -> None:
                        help="Print minimal-edit drafts for changed sections; writes nothing (C-052)")
 
     for name, helptext in [
-        ("review", "Submit an LLM review pass to taskqueue"),
-        ("run-review", "Execute an LLM review pass (invoked by taskqueue)"),
+        ("review", "Submit an LLM review pass to tqdaemon"),
+        ("run-review", "Execute an LLM review pass (invoked by tqdaemon)"),
     ]:
         r = sub.add_parser(name, help=helptext)
         add_project_args(r)
@@ -127,7 +127,7 @@ def _add_sync_run_sync(sub: argparse._SubParsersAction) -> None:
     """Subcommands: sync / run-sync."""
     for name, helptext in [
         ("sync", "Scan + detect missing/stale (queue on_complete chains translate)"),
-        ("run-sync", "Execute gather/sync (invoked by taskqueue or CI)"),
+        ("run-sync", "Execute gather/sync (invoked by tqdaemon or CI)"),
     ]:
         sy = sub.add_parser(name, help=helptext)
         add_project_args(sy)
@@ -150,7 +150,7 @@ def _add_improve_run_improve(sub: argparse._SubParsersAction) -> None:
     """Subcommands: improve / run-improve."""
     for name, helptext in [
         ("improve", "Submit overnight improve of low-score / flagged keys"),
-        ("run-improve", "Execute improve pass (invoked by taskqueue)"),
+        ("run-improve", "Execute improve pass (invoked by tqdaemon)"),
     ]:
         im = sub.add_parser(name, help=helptext)
         add_project_args(im)
@@ -182,8 +182,8 @@ def _add_improve_run_improve(sub: argparse._SubParsersAction) -> None:
 def _add_rescore_run_rescore(sub: argparse._SubParsersAction) -> None:
     """Subcommands: rescore / run-rescore."""
     for name, helptext in [
-        ("rescore", "Submit a quality re-score job to taskqueue"),
-        ("run-rescore", "Execute rescore (invoked by taskqueue)"),
+        ("rescore", "Submit a quality re-score job to tqdaemon"),
+        ("run-rescore", "Execute rescore (invoked by tqdaemon)"),
     ]:
         rs = sub.add_parser(name, help=helptext)
         add_project_args(rs)
@@ -209,7 +209,7 @@ def _add_bakeoff_run_bakeoff(sub: argparse._SubParsersAction) -> None:
     """Subcommands: bakeoff / run-bakeoff."""
     for name, helptext in [
         ("bakeoff", "Compare local models on your own strings (evidence for ADR-12)"),
-        ("run-bakeoff", "Execute bakeoff (invoked by taskqueue)"),
+        ("run-bakeoff", "Execute bakeoff (invoked by tqdaemon)"),
     ]:
         bo = sub.add_parser(name, help=helptext)
         add_project_args(bo)

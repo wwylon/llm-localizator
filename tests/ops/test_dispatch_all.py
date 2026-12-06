@@ -201,7 +201,8 @@ def test_manifest_excludes_non_http_ops() -> None:
                                          "runtime", "check-keys", "approach", "localize-project",
                                          "help", "skill", "set", "onboard", "demo",
                                          "context-propose", "context-note", "server-copy",
-                                         "import-review", "users"})
+                                         "import-review", "users",
+                                         "pack", "unpack"})
 
 
 def test_manifest_covers_cli_except_excluded() -> None:

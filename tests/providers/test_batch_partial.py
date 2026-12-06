@@ -56,7 +56,7 @@ def test_anthropic_partial_failure_keeps_successes_and_usage(monkeypatch) -> Non
     assert info.value.results == ['["a"]', None]
     assert set(info.value.errors) == {1}
     # Usage is set so the caller can bill what was spent.
-    assert p.last_usage == {"input_tokens": 10, "output_tokens": 5}
+    assert p.last_usage == {"input_tokens": 10, "output_tokens": 5, "batch": True}
 
 
 def test_batch_custom_ids_unique_after_truncation() -> None:

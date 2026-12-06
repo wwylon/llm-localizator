@@ -12,7 +12,7 @@ This is the **end-to-end loop**. You should not need to read the capture script.
    - Next.js app: `pnpm dev` (or e2e stack) on `:3000`
    - Dogfood: `llm-localizator web --no-browser` on `:8770`
 
-2. **Capture** (CLI or taskqueue) with resume support
+2. **Capture** (CLI or tqdaemon) with resume support
    - Next.js app:
      ```bash
      # Prefer the interpreter that has Playwright (often Windows: py -3.12)
@@ -95,12 +95,13 @@ Override with `[visual] findings_path` in `.llm-localize.toml`.
 | `message` | yes | Human-readable detail |
 | `screenshot` | no | Path relative to `context_dir` |
 | `selector` | no | CSS that failed |
-| `source` | no | `browse-review` \| `dogfood-harness` \| `tq-smoke` \| `manual` |
+| `source` | no | `browse-review` \| `dogfood-harness` \| `tq-smoke` \| `manual` \| `capture` |
+| `region` | no | `{x, y, w, h}` as fractions of the screenshot; the editor draws it as a box (ADR-170) |
 | `ts` | no | ISO-8601 |
 
 ### Reasons
 
-`layout_overflow` · `layout_clip` · `layout_heuristic` · `layout_overlap` · `en_leak` · `icu_leak` · `glossary` · `other`
+`layout_overflow` · `layout_clip` · `layout_heuristic` · `layout_overlap` · `layout_truncated` · `layout_direction` · `layout_growth` · `en_leak` · `icu_leak` · `glossary` · `other`
 
 ### Key binding (consumer priority)
 

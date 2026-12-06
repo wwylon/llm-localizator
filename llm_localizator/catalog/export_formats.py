@@ -423,6 +423,11 @@ handoff.csv (or .json / .xliff)
 screenshots/
   UI images referenced by the image column. Open alongside the row.
 
+context.html, screens.json, screens/ (when the project ran capture-screens)
+  Open context.html in a browser: pick a key to see where the text appears,
+  with a box around it, in English and in your language. screens.json holds
+  the same data for tools.
+
 Return the edited file via Operations → import, or:
   llm-localizator import <project> handoff.csv --locales pl --localized-by NAME
 """
@@ -869,7 +874,29 @@ def render_export(
             zf.writestr("README.txt", _BUNDLE_README)
             for arc, path in shots:
                 zf.write(path, arcname=arc)
+            _write_captured_screens(zf, cfg, targets, groups, report)
     return buf.getvalue(), "application/zip", f"{stem}-handoff.zip", report
+
+
+def _write_captured_screens(zf, cfg: ProjectConfig, targets: list[str], groups, report: dict) -> None:
+    """Per-string screenshots from ``capture-screens`` (ADR-170): screens.json, images, viewer."""
+    from .screens_export import captured_screens_bundle, viewer_html
+
+    keys = {
+        (f"{row.get('namespace')}.{row.get('key')}" if row.get("namespace") else str(row.get("key")))
+        for _name, _locs, rows in groups for row in rows
+    }
+    data, files = captured_screens_bundle(
+        cfg.data_root(), project=cfg.name, source_locale=cfg.source_locale,
+        locales=targets, keys=keys,
+    )
+    if not data["strings"]:
+        return
+    for arc, path in files:
+        zf.write(path, arcname=arc)
+    zf.writestr("screens.json", json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    zf.writestr("context.html", viewer_html(data))
+    report["captured_screens"] = {"strings": len(data["strings"]), "images": len(files)}
 
 
 def export_bundle(

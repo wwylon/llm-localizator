@@ -212,7 +212,7 @@ def test_concordance_fuzzy_mode_and_clamp(tmp_path, make_config) -> None:
 
 
 def test_concordance_http_clamps_params() -> None:
-    from llm_localizator.web.handlers_get import _clamp_float
+    from llm_localizator.web.handlers_get_tm import _clamp_float
 
     assert _clamp_float("9", 0.55, 0.1, 1.0) == 1.0
     assert _clamp_float("-3", 0.55, 0.1, 1.0) == 0.1

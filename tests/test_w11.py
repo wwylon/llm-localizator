@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.editor_source import editor_source
 import json
 import re
 import shutil
@@ -260,7 +261,7 @@ def test_editor_dir_auto_and_shortcuts() -> None:
     if not node:
         pytest.skip("node is not on PATH")
     editor = STATIC / "editor.js"
-    src = editor.read_text(encoding="utf-8")
+    src = editor_source()
     assert 'dir = "auto"' in src or 'dir="auto"' in src or "area.dir = \"auto\"" in src
     script = r"""
 const fs = require("fs");
@@ -330,7 +331,7 @@ if (d !== 0) process.exit(2);
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
     assert path.read_bytes() == before
-    src = editor.read_text(encoding="utf-8")
+    src = editor_source()
     # History paint must not POST a score.
     hist = src[src.index("function paintHistory") : src.index("function paintDiff")]
     assert "/api/save" not in hist

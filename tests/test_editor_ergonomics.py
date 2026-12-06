@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from tests.editor_source import editor_source
 from pathlib import Path
 
-JS = (Path(__file__).resolve().parent.parent / "llm_localizator" / "web" / "static" / "editor.js").read_text(encoding="utf-8")
+JS = editor_source()
 
 
 def test_every_target_textarea_has_lang_and_spellcheck() -> None:

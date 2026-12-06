@@ -157,7 +157,7 @@ class ProjectConfig:
 
     targets: list[str] = field(default_factory=list)
     # Locales that stay in the catalogue but are skipped by default translate /
-    # improve / review / sync / documents / rescore / taskqueue sweeps. Explicit
+    # improve / review / sync / documents / rescore / tqdaemon sweeps. Explicit
     # ``--locales`` (or a checked frozen locale in the web UI) still runs them.
     frozen: list[str] = field(default_factory=list)
     # Prefer these active locales first in default sweeps (ADR-47). Disjoint from frozen.
@@ -223,6 +223,7 @@ class ProjectConfig:
     scan_exclude: list[str] = field(default_factory=list)
     scan_unskip: list[str] = field(default_factory=list)
     scan_t_functions: list[str] = field(default_factory=list)  # project-specific translate wrappers
+    scan_routing_note: str = ""  # how agents route a literal here; overrides the scanner's default wording
     scan_content_globs: list[str] = field(default_factory=list)  # opt-in shown-text files (OpenAPI, bot YAML)
     scan_directive_aliases: bool = True  # eslint/noqa-style ignores count as l10n-ignore
     scan_unused_allow: list[str] = field(default_factory=list)  # key globs never reported by validate --unused
@@ -287,6 +288,8 @@ class ProjectConfig:
     tm_semantic: bool = False
     # Catalogue English similarity for few-shot examples (live keys, not only TM).
     catalogue_semantic: bool = False
+    # Captured UI context per string in prompts (ADR-170). Off until a bakeoff shows it helps.
+    ui_context: bool = False
     # Consumer visual findings JSONL (ADR-27). None → derive from context_dir.
     visual_findings_path: Path | None = None
     translate_batch_size: int = 10
@@ -334,6 +337,9 @@ class ProjectConfig:
     # Where `llm-localizator runtime install` puts the shipped i18n.js, relative to the
     # project root (a directory or a .js path). Empty = runtime not managed (ADR-118).
     web_runtime_path: str = ""
+    # ``[web] refresh_command``: what makes the running app serve edited catalogues (e.g. ``npm run build``),
+    # shown by localization mode when the app serves an older copy (ADR-172). Empty = no hint.
+    web_refresh_command: str = ""
     # ``[qa]``: how the QA crawl reaches the UI (QaConfig, ADR-119). None = no crawl.
     qa: Any = None
     # How this project is localized (ADR-123): one of APPROACH_IDS, or "" = not chosen yet.

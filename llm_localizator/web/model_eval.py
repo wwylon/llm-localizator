@@ -15,6 +15,7 @@ from ..pipeline.bakeoff_report import has_winner as _has_winner
 from ..pipeline.bakeoff_report import parse_winners as _parse_winners
 from ..projects.config import ProjectConfig
 from ..projects.taskqueue import locale_task_suffix, tq_available
+from .api_messages import err_payload
 
 __all__ = [
     "bakeoff_root",
@@ -43,7 +44,7 @@ def operator_queue_root() -> Path | None:
 
 
 def _tq_base() -> list[str] | None:
-    for name in ("tq", "taskqueue"):
+    for name in ("tq", "tqdaemon", "taskqueue"):
         if shutil.which(name):
             return [name]
     return None
@@ -76,7 +77,7 @@ def report_text(name: str) -> dict[str, Any]:
     """Body of one bakeoff markdown report, for the history View panel."""
     root = bakeoff_root()
     if root is None:
-        return {"ok": False, "error": "bakeoff directory not found"}
+        return err_payload("api_err_bakeoff_directory_not_found")
     path = _report_path(root, name)
     if isinstance(path, str):
         return {"ok": False, "error": path}
@@ -87,14 +88,14 @@ def model_eval_view(cfg: ProjectConfig | None = None) -> dict[str, Any]:
     root = bakeoff_root()
     hints = _setup_hints(cfg)
     if root is None:
+        err = err_payload(
+            "api_err_no_bakeoff_report_directory_in_this_checkout_run",
+        )
         return {
             **hints,
+            **err,
             "ok": True,
             "available": False,
-            "error": (
-                "No bakeoff REPORT directory in this checkout. "
-                "Run `llm-localizator bakeoff` (see docs/model-evaluation.md)."
-            ),
             "reports": [],
             "comparison": [],
             "has_winner": False,
@@ -139,32 +140,23 @@ def model_eval_view(cfg: ProjectConfig | None = None) -> dict[str, Any]:
 
 
 def run_bakeoff(*, locale: str = "pl") -> dict[str, Any]:
-    """Enqueue the existing matrix YAML via taskqueue. Never run bakeoff in-process."""
+    """Enqueue the existing matrix YAML via tqdaemon. Never run bakeoff in-process."""
     if not tq_available():
-        return {
-            "ok": False,
-            "error": (
-                "tq is not on PATH. Bakeoff will not start a background shell "
-                "(ADR-28). Install taskqueue or run "
-                "`llm-localizator run-bakeoff` from a terminal."
-            ),
-        }
+        return err_payload(
+            "api_err_tq_is_not_on_path_bakeoff_will_not_start_a_backg",
+        )
     queue = operator_queue_root()
     if queue is None:
-        return {"ok": False, "error": "operator_queue directory not found next to quality_bakeoff"}
+        return err_payload("api_err_operator_queue_directory_not_found_next_to_quali")
     suffix = locale_task_suffix(locale.strip() or "pl")
     yaml_path = queue / f"quality_bakeoff_matrix_{suffix}.yaml"
     if not yaml_path.is_file():
-        return {"ok": False, "error": f"no bakeoff blueprint for locale {locale!r}: {yaml_path.name}"}
+        return err_payload("api_err_no_bakeoff_blueprint_for_locale_x_x", name=f"{locale!r}: {yaml_path.name}")
     base = _tq_base()
     if base is None:
-        return {
-            "ok": False,
-            "error": (
-                "tq is not on PATH. Bakeoff will not start a background shell "
-                "(ADR-28)."
-            ),
-        }
+        return err_payload(
+            "api_err_tq_is_not_on_path_bakeoff_will_not_start_a_backg_2983",
+        )
     add = subprocess.run(
         [*base, "add", str(yaml_path), "--project", "llm_localizator"],
         capture_output=True, text=True, timeout=60,
@@ -192,7 +184,7 @@ def run_eval(
 ) -> dict[str, Any]:
     """Single-model run or dry run through ``op_bakeoff``.
 
-    A real run is always submitted to taskqueue (ADR-28): never inline in the web
+    A real run is always submitted to tqdaemon (ADR-28): never inline in the web
     process. A dry run only counts cells and keys.
     """
     from ..ops.bakeoff import op_bakeoff
@@ -200,18 +192,18 @@ def run_eval(
 
     locale = (locale or "").strip()
     if locale not in cfg.active_targets():
-        return {"ok": False, "error": f"locale {locale!r} is not an active target"}
+        return err_payload("api_err_locale_x_is_not_an_active_target", name=locale)
     model = (model or "").strip()
     if model and not _MODEL_RE.match(model):
-        return {"ok": False, "error": "invalid model name"}
+        return err_payload("api_err_invalid_model_name")
     try:
         size = int(limit) if limit not in (None, "") else LIMIT_DEFAULT
     except (TypeError, ValueError):
-        return {"ok": False, "error": "sample size must be a number"}
+        return err_payload("api_err_sample_size_must_be_a_number")
     if not LIMIT_MIN <= size <= LIMIT_MAX:
-        return {"ok": False, "error": f"sample size must be {LIMIT_MIN}-{LIMIT_MAX}"}
+        return err_payload("api_err_sample_size_must_be_x_x", name=LIMIT_MIN)
     if corpus not in ("", "builtin"):
-        return {"ok": False, "error": "test set must be the project sample or builtin"}
+        return err_payload("api_err_test_set_must_be_the_project_sample_or_builtin")
     result = op_bakeoff(cfg, BakeoffRequest(
         locales=[locale],
         models=[model] if model else None,
@@ -237,16 +229,16 @@ def apply_recommendation(
     """Append a dated note. Does not edit consumer config or [locales.models]."""
     root = bakeoff_root()
     if root is None:
-        return {"ok": False, "error": "bakeoff directory not found"}
+        return err_payload("api_err_bakeoff_directory_not_found")
     path = _report_path(root, report)
     if isinstance(path, str):
         return {"ok": False, "error": path}
     name = path.name
     if name == _APPLY_NOTES:
-        return {"ok": False, "error": "cannot apply the apply-notes file"}
+        return err_payload("api_err_cannot_apply_the_apply_notes_file")
     text = path.read_text(encoding="utf-8")
     if not _has_winner(text):
-        return {"ok": False, "error": "Winner note missing; apply is disabled"}
+        return err_payload("api_err_winner_note_missing_apply_is_disabled")
     notes = root / _APPLY_NOTES
     block = (
         f"\n## Applied {now_iso()}\n\n"

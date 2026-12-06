@@ -64,7 +64,7 @@ def test_agent_guide_keeps_its_hard_rules() -> None:
     text = guide_text("agent")
     assert "## 1. Hard rules" in text
     for must in ("Ask before changing a consumer repository", "status=human",
-                 "Never put a QA marker locale", "taskqueue", "What stays literal"):
+                 "Never put a QA marker locale", "tqdaemon", "What stays literal"):
         assert must in text
 
 

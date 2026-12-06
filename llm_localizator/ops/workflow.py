@@ -77,7 +77,7 @@ class WorkflowRequest:
     dry_run: bool = False
     route_only: bool = False
     submit: bool = False
-    #: Run LLM blocks in this process even when taskqueue is available.
+    #: Run LLM blocks in this process even when tqdaemon is available.
     inline: bool = False
     #: Continue a waiting run instead of starting one.
     resume: str | None = None

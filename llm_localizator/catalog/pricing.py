@@ -180,6 +180,10 @@ def deepl_usd(characters: int, *, overrides: dict | None = None) -> float:
     return max(0, int(characters)) * rate / 1_000_000
 
 
+#: Anthropic Message Batches and OpenAI Batch bill every token at half the list price.
+BATCH_DISCOUNT = 0.5
+
+
 def actual_usd(
     kind: str,
     model: str,
@@ -191,7 +195,14 @@ def actual_usd(
 
     Prefer explicit cache hit/miss fields when present so ledger ``actual_usd``
     reflects Anthropic/OpenAI/DeepSeek prompt-cache discounts (ADR cloud cost).
+    ``usage["batch"]`` marks a vendor batch run, billed at ``BATCH_DISCOUNT``.
     """
+    amount = _list_usd(kind, model, usage, overrides=overrides)
+    return amount * BATCH_DISCOUNT if (usage or {}).get("batch") else amount
+
+
+def _list_usd(kind: str, model: str, usage: dict | None, *, overrides: dict | None) -> float:
+    """``actual_usd`` before any batch discount."""
     usage = usage or {}
     if kind == "deepl":
         chars = int(usage.get("billed_characters") or 0)
@@ -223,6 +234,9 @@ def actual_usd(
             if price.cache_write_per_million is not None
             else price.input_per_million * 1.25
         )
+        # Anthropic batches cache for 1 hour (see complete_many): that write costs 2x input, not the 5-minute 1.25x.
+        if kind == "anthropic" and usage.get("batch"):
+            write_rate = price.input_per_million * 2
         # DeepSeek: miss tokens are already full-price input; hit is separate.
         # Anthropic: input_tokens is uncached; cache_* are additive.
         # OpenAI: input includes cached; subtract cached from full-rate input.

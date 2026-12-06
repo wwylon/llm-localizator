@@ -260,7 +260,7 @@ class OpenAICompatibleProvider(Provider):
                 total_in += usage.get("input_tokens", 0)
                 total_out += usage.get("output_tokens", 0)
                 total_cached += usage.get("cached_tokens", 0)
-        self.last_usage = {"input_tokens": total_in, "output_tokens": total_out}
+        self.last_usage = {"input_tokens": total_in, "output_tokens": total_out, "batch": True}
         if total_cached:
             self.last_usage["cached_tokens"] = total_cached
         texts: list[str | None] = []

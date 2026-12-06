@@ -14,6 +14,7 @@ from .xml_safe import xml_fromstring
 from ..catalog import Catalog, catalog_for
 from ..catalog.io import decode_import_bytes
 from ..catalog.state import (
+    is_locked,
     is_translated_value,
     translation_status,
 )
@@ -382,6 +383,12 @@ def _consume_rows(
                 })
                 continue
             prev_entry = state.entry(loc, ns, key)
+            if is_locked(prev_entry):
+                counters["rejected"] += 1
+                counters["errors"].append({
+                    "file": name, "line": line_no, "locale": loc, "key": key, "error": "key is locked",
+                })
+                continue
             prev_text = current if isinstance(current, str) else None
             was = is_translated_value(src, prev_text)
             now = is_translated_value(src, value)
@@ -437,9 +444,6 @@ def _write_pending(
         existing = catalog.load(loc, ns)
         for key, value in updates.items():
             src = source_map[key]
-            prev_entry = state.entry(loc, ns, key) or {}
-            verified_at = prev_entry.get("verified_at")
-            verified_by = prev_entry.get("verified_by")
             previous = existing.get(key)
             record_candidate(
                 state=state, scores=scores, history=history,
@@ -450,12 +454,6 @@ def _write_pending(
                 provider="import", record_score=False,
                 pending_history=pending_history,
             )
-            if isinstance(verified_at, str) and verified_at.strip():
-                entry = state.entry(loc, ns, key) or {}
-                entry["verified_at"] = verified_at
-                if verified_by:
-                    entry["verified_by"] = verified_by
-                state.record(loc, ns, key, entry)
         catalog.write(loc, ns, updates, source=source_map, existing=existing)
         touched.add(loc)
     for loc in touched:

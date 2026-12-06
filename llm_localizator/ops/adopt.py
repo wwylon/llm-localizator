@@ -14,7 +14,7 @@ from ..projects import ProjectConfig, load_glossary
 from .catalogue_gaps import iter_catalogue_gaps
 from .types import AdoptRequest, OpResult, resolve_namespaces
 
-__all__ = ["op_adopt"]
+__all__ = ["op_adopt", "stamp_gaps"]
 
 
 def _rename_source(state, gap, source_keys: set) -> tuple[str, dict] | None:
@@ -36,6 +36,61 @@ def _rename_source(state, gap, source_keys: set) -> tuple[str, dict] | None:
     entry = dict(hits[0][1])
     entry["tgt_sha"] = src_hash(gap.target.strip())
     return hits[0][0], entry
+
+
+def stamp_gaps(cfg: ProjectConfig, gaps: list, req: AdoptRequest, catalog, *, trigger: str) -> int:
+    """Record catalogue values in state, scores and history; return how many were renames."""
+    stores = provenance_stores(cfg)
+    glossary = load_glossary(cfg.glossary_path)
+    touched: set[str] = set()
+
+    renamed = 0
+    source_keys: dict[str, set] = {}
+    with project_mutation_lock(cfg):
+        for g in gaps:
+            assert g.target is not None
+            if g.reason == "no_state":
+                if g.namespace not in source_keys:
+                    source_keys[g.namespace] = set(catalog.load(cfg.source_locale, g.namespace))
+                old = _rename_source(stores.state, g, source_keys[g.namespace])
+                if old:
+                    stores.state.record(g.locale, g.namespace, g.key, old[1])
+                    stores.state.drop(g.locale, g.namespace, old[0])
+                    touched.add(g.locale)
+                    renamed += 1
+                    continue
+            quality = score_translation(g.source, g.target, g.locale, glossary)
+            entry = record_candidate(
+                state=stores.state,
+                scores=stores.scores,
+                history=stores.history,
+                locale=g.locale,
+                namespace=g.namespace,
+                key=g.key,
+                source=g.source,
+                previous=g.target,
+                text=g.target,
+                model=req.model,
+                quality_score=quality.score,
+                quality_signals=quality.signals,
+                trigger=trigger,
+                status="agent",
+                provider=req.provider,
+                dimensions=quality.dimensions,
+                scorer=quality.scorer,
+            )
+            who = (req.verified_by or "").strip()
+            if who:
+                entry["verified_at"] = now_iso()
+                entry["verified_by"] = who
+                entry["self_verified_by"] = who  # the agent vouching for itself (ADR-164)
+                stores.state.record(g.locale, g.namespace, g.key, entry)
+            touched.add(g.locale)
+
+        for locale in sorted(touched):
+            stores.state.save(locale)
+            stores.scores.save(locale)
+    return renamed
 
 
 def op_adopt(cfg: ProjectConfig, req: AdoptRequest) -> OpResult:
@@ -104,56 +159,7 @@ def op_adopt(cfg: ProjectConfig, req: AdoptRequest) -> OpResult:
             data={"adopted": 0, "byLocale": {}, "dryRun": False, "heldHumanConflicts": held_rows},
         )
 
-    stores = provenance_stores(cfg)
-    glossary = load_glossary(cfg.glossary_path)
-    touched: set[str] = set()
-
-    renamed = 0
-    source_keys: dict[str, set] = {}
-    with project_mutation_lock(cfg):
-        for g in gaps:
-            assert g.target is not None
-            if g.reason == "no_state":
-                if g.namespace not in source_keys:
-                    source_keys[g.namespace] = set(catalog.load(cfg.source_locale, g.namespace))
-                old = _rename_source(stores.state, g, source_keys[g.namespace])
-                if old:
-                    stores.state.record(g.locale, g.namespace, g.key, old[1])
-                    stores.state.drop(g.locale, g.namespace, old[0])
-                    touched.add(g.locale)
-                    renamed += 1
-                    continue
-            quality = score_translation(g.source, g.target, g.locale, glossary)
-            entry = record_candidate(
-                state=stores.state,
-                scores=stores.scores,
-                history=stores.history,
-                locale=g.locale,
-                namespace=g.namespace,
-                key=g.key,
-                source=g.source,
-                previous=g.target,
-                text=g.target,
-                model=req.model,
-                quality_score=quality.score,
-                quality_signals=quality.signals,
-                trigger="adopt-catalogue",
-                status="agent",
-                provider=req.provider,
-                dimensions=quality.dimensions,
-                scorer=quality.scorer,
-            )
-            who = (req.verified_by or "").strip()
-            if who:
-                entry["verified_at"] = now_iso()
-                entry["verified_by"] = who
-                entry["self_verified_by"] = who  # the agent vouching for itself (ADR-164)
-                stores.state.record(g.locale, g.namespace, g.key, entry)
-            touched.add(g.locale)
-
-        for locale in sorted(touched):
-            stores.state.save(locale)
-            stores.scores.save(locale)
+    renamed = stamp_gaps(cfg, gaps, req, catalog, trigger="adopt-catalogue")
 
     return OpResult(
         ok=True,

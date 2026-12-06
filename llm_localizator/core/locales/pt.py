@@ -9,6 +9,8 @@ from .base import LocaleProfile
 PROFILE = LocaleProfile(
     code="pt",
     name="Portuguese",
+    stopwords=frozenset("o os uma que para com não são você este esta mais sem dos das ou de a do da em no na e".split()),
+    letters="áàâãçéêíóôõú",
     expansion_band=(1.1, 1.35),
     decimal_mark=",",
     english_word_collisions=frozenset({"a"}),

@@ -7,7 +7,9 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from ..projects import load_config
+from ..projects import ConfigError, load_config
+from ..projects.demo import DEMO_NAME, seed_demo
+from ..projects.packfile import PackError
 
 __all__ = ["run", "resolve_demo_root"]
 
@@ -54,8 +56,31 @@ def _copy_fixture(src: Path) -> Path:
     return dest.resolve()
 
 
+def _serve(args: argparse.Namespace, config: Path) -> int:
+    from ..web import serve
+
+    return serve(
+        load_config(config),
+        port=int(getattr(args, "port", 8770)),
+        open_browser=not bool(getattr(args, "no_browser", False)),
+        marketing_port=None,
+    )
+
+
 def run(args: argparse.Namespace) -> int:
     want_web = bool(getattr(args, "web", False))
+    reset = bool(getattr(args, "reset", False))
+    # ``--web`` opens the packed demo of llm-localizator itself (ADR-174); the smoke checks use demo-app.
+    if (want_web or reset) and not getattr(args, "root", None):
+        try:
+            packed = seed_demo(reset=reset)
+        except (PackError, ConfigError, OSError) as exc:
+            print(f"error: {exc}")
+            return 1
+        if packed is not None:
+            print(f"demo project: {packed.parent}")
+            return _serve(args, packed) if want_web else 0
+        print(f"the packed demo was removed or is not shipped; `demo --reset` restores {DEMO_NAME}")
     try:
         root = resolve_demo_root(getattr(args, "root", None), writable=want_web)
     except FileNotFoundError as exc:
@@ -65,15 +90,7 @@ def run(args: argparse.Namespace) -> int:
     print(f"demo project: {root}")
 
     if want_web:
-        from ..web import serve
-
-        cfg = load_config(root / ".llm-localize.toml")
-        return serve(
-            cfg,
-            port=int(getattr(args, "port", 8770)),
-            open_browser=not bool(getattr(args, "no_browser", False)),
-            marketing_port=None,
-        )
+        return _serve(args, root / ".llm-localize.toml")
 
     from ..ops.agent_hardcoded import op_agent_hardcoded
     from ..ops.status import op_status

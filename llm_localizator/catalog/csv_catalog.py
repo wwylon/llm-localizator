@@ -85,8 +85,8 @@ class CsvCatalog(Catalog):
             key = row.get(_KEY_COL, "").strip()
             if not key:
                 continue
-            matrix[key] = {col: row[col].strip() for col in reader.fieldnames
-                           if col != _KEY_COL and row.get(col, "").strip()}
+            matrix[key] = {col: row[col] for col in reader.fieldnames
+                           if col != _KEY_COL and (row.get(col) or "").strip()}
         return matrix  # type: ignore[return-value]
 
     # ---- save ---------------------------------------------------------------

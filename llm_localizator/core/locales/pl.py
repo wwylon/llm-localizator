@@ -26,6 +26,8 @@ _FIVE_PLUS = r"(?:[5-9]|1[0-9]|[2-9][05-9]|pięć|sześć|siedem|osiem|dziewię�
 PROFILE = LocaleProfile(
     code="pl",
     name="Polish",
+    stopwords=frozenset("i w na się nie jest do z dla oraz lub że przez tylko każdy bez jak po a to o od za".split()),
+    letters="ąćęłńóśźż",
     plural_categories=("one", "few", "many", "other"),
     plural_example="{n, plural, one {# punkt} few {# punkty} many {# punktów} other {# punktu}}",
     gettext_plural_forms="nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",

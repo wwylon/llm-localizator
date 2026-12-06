@@ -62,3 +62,24 @@ def test_set_validates_its_arguments(consumer) -> None:
 def test_unchanged_text_is_a_no_op(consumer) -> None:
     cfg, _catalog = consumer
     assert op_set(cfg, locale="pl", key="app.discard", text="Zrzutka {card}").data["changed"] is False
+
+
+def test_unchanged_text_confirms_a_stale_record(consumer) -> None:
+    # The English changed (a product rename) but the translation is still right: setting the same text records
+    # it against the new source instead of answering "unchanged" and leaving it stale.
+    from llm_localizator.catalog.state import needs_translation
+    from llm_localizator.pipeline.recording import provenance_stores
+
+    cfg, catalog = consumer
+    assert op_set(cfg, locale="pl", key="app.title", text="Ustawienia").ok
+    source = {**SOURCE, "app.title": "Preferences"}
+    (cfg.root / "locales" / "en.json").write_text(json.dumps(source), encoding="utf-8")
+    entry = provenance_stores(cfg).state.entry("pl", None, "app.title")
+    assert needs_translation("Preferences", entry)
+
+    again = op_set(cfg, locale="pl", key="app.title", text="Ustawienia", by="human")
+    assert again.ok and again.data["confirmed"] is True and again.data["changed"] is False
+    assert again.summary.endswith("confirmed")
+    assert catalog.load("pl", None)["app.title"] == "Ustawienia"
+    assert not needs_translation("Preferences", provenance_stores(cfg).state.entry("pl", None, "app.title"))
+    assert op_set(cfg, locale="pl", key="app.title", text="Ustawienia").summary.endswith("unchanged")

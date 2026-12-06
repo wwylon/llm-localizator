@@ -19,6 +19,7 @@ from pathlib import Path
 
 from ..catalog import catalog_for
 from ..catalog.io import atomic_write_json
+from ..core.key_marks import strip_marks
 from ..core.source_quality import pseudo_text
 from ..core.standards import get_standard
 from ..projects import ProjectConfig
@@ -199,7 +200,8 @@ def _qa_findings(cfg: ProjectConfig, catalog, namespaces, source: dict[str, str]
         extra = sorted(set(merged) - set(source))
         changed = sorted(
             key for key in set(source) & set(merged)
-            if isinstance(source[key], str) and merged[key] != pseudo_text(
+            # Key-id markers (ADR-170) are invisible: a marked catalogue is still current.
+            if isinstance(source[key], str) and strip_marks(str(merged[key])) != pseudo_text(
                 source[key], standard.tokens(source[key]),
                 length_factor=_DEFAULT_PSEUDO_FACTOR, style=style)
         )

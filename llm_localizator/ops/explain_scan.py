@@ -15,15 +15,146 @@ from pathlib import Path
 from ..projects import ProjectConfig
 from .types import OpResult
 
-__all__ = ["ExplainScanRequest", "op_explain_scan", "explain_line"]
+__all__ = ["ExplainScanRequest", "op_explain_scan", "explain_line", "agent_prompt", "batch_prompt", "BATCH_MAX"]
 
 _QUOTED = re.compile(r"""(["'`])((?:\\.|(?!\1)[^\\\n])*)\1""")
+
+#: Lines of code shown above and below the explained line.
+CONTEXT_LINES = 3
+
+_HASH_COMMENT = {".py", ".rb", ".sh", ".yml", ".yaml", ".toml", ".r", ".pl", ".ps1", ".cfg", ".ini"}
+_MARKUP_COMMENT = {".html", ".htm", ".xml", ".svg", ".xhtml"}
+
+
+def _loose(text: str) -> str:
+    """Compare a hit (escapes resolved, spaces folded) with the raw literal on the line."""
+    return " ".join(re.sub(r"\\[nrt]", " ", text).split())
+
+
+def _ignore_comment(rel: str) -> str:
+    suffix = Path(rel).suffix.lower()
+    if suffix in _HASH_COMMENT:
+        return "# l10n-ignore"
+    if suffix in _MARKUP_COMMENT:
+        return "<!-- l10n-ignore -->"
+    return "// l10n-ignore"
+
+
+def agent_prompt(cfg: ProjectConfig, data: dict) -> str:
+    """A self-contained task for a coding agent: localize the reported text on this line, or mark it ignored."""
+    hits = [h for h in data.get("hits", []) if h.get("state") == "reported"] or list(data.get("hits", []))
+    if not hits or not data.get("line"):
+        return ""
+    rel, line = data["file"], data["line"]
+    catalogue = cfg.catalog_path.replace("{locale}", cfg.source_locale)
+    width = len(str(max(c["line"] for c in data.get("context") or [{"line": line}])))
+    code = "\n".join(f"{'>' if c['line'] == line else ' '} {c['line']:>{width}} | {c['code']}"
+                     for c in data.get("context") or [])
+    texts = ", ".join(repr(h["text"]) for h in hits)
+    parts = [
+        f"# Hardcoded text in {rel}:{line} ({cfg.name})",
+        "",
+        f"The llm-localizator scanner reported {texts} as text that users may see but that is not in the "
+        "translation catalogue.",
+        "",
+        f"```\n{code}\n```",
+        "",
+    ]
+    for h in hits:
+        why = h.get("reason") or "prose outside any known UI position"
+        parts.append(f"- {h['text']!r}: confidence {h['confidence']}; scanner note: {why}")
+    parts += [
+        "",
+        "Decide first whether the text is shown to users (labels, buttons, messages, titles, errors they read).",
+        "",
+        "If it is shown to users:",
+        f"1. Add it as English source text to `{catalogue}` under a new, descriptive key that fits the keys "
+        "around it. Keep any {placeholders} as they are.",
+        "2. Replace the literal in the code with the project's translation call, so the same text comes from the "
+        "catalogue.",
+        f"   How this project routes texts: {data.get('routingNote') or 'use the translation function the file already uses.'}",
+        "3. Do not edit other languages: `llm-localizator translate` fills them in.",
+        "",
+        "If it is not shown to users (a log line, an identifier, a command, test data, a brand name):",
+        f"- Leave the code as it is and add `{_ignore_comment(rel)}` as a comment at the end of that line "
+        "(or the `-next-line` form on the line above), with a few words why.",
+        "",
+        f"Check: `llm-localizator explain-scan {rel}:{line}` must no longer list it as reported.",
+    ]
+    return "\n".join(parts) + "\n"
+
+
+#: Most findings one batch prompt carries (an agent works through them in one go; more would swamp it).
+BATCH_MAX = 40
+#: Lines of code shown above and below each finding in a batch prompt.
+BATCH_CONTEXT = 1
+
+
+def _read_lines(cfg: ProjectConfig, rel: str, cache: dict) -> list[str]:
+    if rel not in cache:
+        path = (Path(cfg.root) / rel).resolve()
+        try:
+            path.relative_to(Path(cfg.root).resolve())
+            cache[rel] = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except (ValueError, OSError):
+            cache[rel] = []
+    return cache[rel]
+
+
+def batch_prompt(cfg: ProjectConfig, hits: list[dict], routing_note: str = "", total: int | None = None) -> str:
+    """One task for a coding agent covering many findings: the rules once, then each finding with its code."""
+    if not hits:
+        return ""
+    shown = hits[:BATCH_MAX]
+    total = len(hits) if total is None else total
+    catalogue = cfg.catalog_path.replace("{locale}", cfg.source_locale)
+    files = sorted({h["file"] for h in shown})
+    parts = [
+        f"# Hardcoded texts in {cfg.name}: {len(shown)} finding(s) in {len(files)} file(s)",
+        "",
+        "The llm-localizator scanner reported these as texts users may see that are not in the translation "
+        "catalogue. Go through them one by one. For each, decide first whether users see it (labels, buttons, "
+        "messages, titles, errors they read).",
+        "",
+        "If users see it:",
+        f"1. Add it as English source text to `{catalogue}` under a new, descriptive key that fits the keys "
+        "around it. Reuse one key when the same text appears more than once. Keep any {placeholders}.",
+        "2. Replace the literal in the code with the project's translation call.",
+        f"   How this project routes texts: {routing_note or 'use the translation function the file already uses.'}",
+        "3. Do not edit other languages: `llm-localizator translate` fills them in.",
+        "",
+        "If users never see it (a log line, an identifier, a command, test data, a brand name): leave the code and "
+        "add an `l10n-ignore` comment at the end of that line (`# l10n-ignore` in Python/YAML, "
+        "`<!-- l10n-ignore -->` in HTML, `// l10n-ignore` elsewhere), with a few words why.",
+        "",
+        "When done, run `llm-localizator agent-hardcoded` (or `explain-scan FILE:LINE` for one) and check that "
+        "none of these is reported any more.",
+    ]
+    if total > len(shown):
+        parts += ["", f"This is the first {len(shown)} of {total}; the rest follow in a later prompt."]
+    cache: dict = {}
+    for n, h in enumerate(shown, 1):
+        rel, line = h["file"], int(h.get("line") or 0)
+        why = h.get("reason") or "prose outside any known UI position"
+        parts += ["", f"## {n}. {rel}:{line}", "",
+                  f"Text {h['text']!r} · confidence {h.get('confidence') or 'medium'} · scanner note: {why}"]
+        if h.get("existing_key"):
+            parts.append(f"The catalogue already has this text at `{h['existing_key']}`: reuse that key.")
+        lines = _read_lines(cfg, rel, cache)
+        if 1 <= line <= len(lines):
+            lo, hi = max(1, line - BATCH_CONTEXT), min(len(lines), line + BATCH_CONTEXT)
+            width = len(str(hi))
+            code = "\n".join(f"{'>' if k == line else ' '} {k:>{width}} | {lines[k - 1]}" for k in range(lo, hi + 1))
+            parts += ["", f"```\n{code}\n```"]
+    return "\n".join(parts) + "\n"
 
 
 @dataclass
 class ExplainScanRequest:
     target: str = ""            # ``path:line`` (``path`` alone explains every hit in the file)
     adapter: str | None = None
+    text: str = ""              # the finding as the stored scan listed it (web page), for the agent prompt
+    confidence: str = ""
 
 
 def _split_target(target: str) -> tuple[str, int | None]:
@@ -69,8 +200,22 @@ def explain_line(cfg: ProjectConfig, rel: str, line: int | None, adapter: str | 
     if not path.is_file():
         steps.append({"step": "path", "verdict": "no such file"})
         return out
-    scanner = scanner_from_config(cfg, adapter)
-    src_dirs = [d for d in scanner.src_dirs if d in (".", "") or rel == d or rel.startswith(d.rstrip("/") + "/")]
+    if line is not None:
+        try:
+            all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            all_lines = []
+        if 1 <= line <= len(all_lines):
+            lo, hi = max(1, line - CONTEXT_LINES), min(len(all_lines), line + CONTEXT_LINES)
+            out["context"] = [{"line": n, "code": all_lines[n - 1]} for n in range(lo, hi + 1)]
+    try:
+        scanner = scanner_from_config(cfg, adapter)
+    except ValueError as exc:
+        if adapter:
+            raise  # an unknown adapter the caller named is their error
+        steps.append({"step": "scanner", "verdict": str(exc)})
+        return out
+    src_dirs =[d for d in scanner.src_dirs if d in (".", "") or rel == d or rel.startswith(d.rstrip("/") + "/")]
     if not src_dirs:
         steps.append({"step": "src_dirs", "verdict": f"not under [scan] src_dirs {list(scanner.src_dirs)}"})
         return out
@@ -112,13 +257,14 @@ def explain_line(cfg: ProjectConfig, rel: str, line: int | None, adapter: str | 
         if line is None or hit.line == line:
             out["hits"].append({"line": hit.line, "text": hit.text, "confidence": hit.confidence,
                                 "reason": hit.reason, "state": state})
+    out["routingNote"] = getattr(scanner, "routing_note", "") or ""
     if line is not None and 1 <= line <= len(lines):
         source = lines[line - 1]
         out["source"] = source.strip()
-        hit_texts = {h["text"] for h in out["hits"]}
+        hit_texts = {_loose(h["text"]) for h in out["hits"]}
         for m in _QUOTED.finditer(source):
             text = m.group(2)
-            if text and text not in hit_texts:
+            if text and _loose(text) not in hit_texts:
                 out["literals"].append({"text": text, "verdict": _literal_verdict(text, source)})
     return out
 
@@ -142,6 +288,11 @@ def op_explain_scan(cfg: ProjectConfig, req: ExplainScanRequest) -> OpResult:
         lines.append(f"  not reported {lit['text']!r}: {lit['verdict']}")
     if not data["hits"] and not data["literals"] and len(data["steps"]) <= 1:
         lines.append("  no quoted text on this line" if data.get("source") is not None else "  nothing reported")
+    finding = None
+    if req.text and not any(h["text"] == req.text for h in data["hits"]):
+        finding = {"line": line, "text": req.text, "confidence": req.confidence or "medium", "reason": "",
+                   "state": "reported"}
+    data["prompt"] = agent_prompt(cfg, {**data, "hits": [*data["hits"], finding] if finding else data["hits"]})
     reported = sum(1 for h in data["hits"] if h["state"] == "reported")
     summary = f"{reported} reported hit(s)" if data["steps"] and data["steps"][-1]["step"] == "language" else (
         data["steps"][-1]["verdict"] if data["steps"] else "")

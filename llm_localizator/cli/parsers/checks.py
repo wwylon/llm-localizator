@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from .common import add_project_args, _positive_int
+from .common import _csv, add_project_args, _positive_int
 
 
 def _add_quality(sub: argparse._SubParsersAction) -> None:
@@ -107,6 +107,39 @@ def _add_validate(sub: argparse._SubParsersAction) -> None:
         help="Advisory V28 layout QA when a screenshot is attached via context "
              "screen/image (maxChars, expansion, script, PNG heuristics).",
     )
+
+
+def _add_capture_screens(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: capture-screens."""
+    cs = sub.add_parser(
+        "capture-screens",
+        help="Screenshot every string where it is used, with its box and layout checks (ADR-170)",
+        description="Runs experiments/visual_qa/capture_keys.py (Playwright, ADR-27) over the [qa] pages. "
+                    "Actions: status, start, stop, resume, merge (use a stopped run), prune, ingest "
+                    "(layout findings into the review queue), note (a screen's title and description), "
+                    "dequeue (drop a waiting request).",
+    )
+    add_project_args(cs)
+    cs.add_argument("action", nargs="?", default="status",
+                    choices=["status", "start", "stop", "resume", "merge", "prune", "ingest", "note", "dequeue"])
+    cs.add_argument("--mode", choices=["all", "new", "stale"], default="all",
+                    help="all pages; only strings without a screenshot; or only outdated ones")
+    cs.add_argument("--pages", type=_csv, default=None, help="[qa] pages (path or slug)")
+    cs.add_argument("--locales", type=_csv, default=None, help="Default: source + active targets")
+    cs.add_argument("--keys", type=_csv, default=None, help="Only tiles showing these namespace.key")
+    cs.add_argument("--k", type=int, default=2, help="Stored screenshots per string and locale")
+    cs.add_argument("--quality", type=int, default=0, help="0 = lossless WebP, else lossy quality")
+    cs.add_argument("--serve", action="store_true", help="Run [qa] start when the app is not up")
+    cs.add_argument("--background", action="store_true", help="Start and return; follow with status")
+    cs.add_argument("--dry-run", action="store_true", help="ingest: print tickets only")
+    cs.add_argument("--queue", action="store_true",
+                    help="start: when a capture is running, wait for it instead of refusing")
+    cs.add_argument("--page", default="", help="note: the screen's [qa] page")
+    cs.add_argument("--step", type=int, default=0, help="note: the click state (0 = page as loaded)")
+    cs.add_argument("--title", default="", help="note: screen title (empty title and description delete it)")
+    cs.add_argument("--description", default="", help="note: what the screen is for")
+    cs.add_argument("--request", default="", help="dequeue: the waiting request id (see status)")
+    cs.add_argument("--format", dest="fmt", choices=["text", "json"], default="text")
 
 
 def _add_ingest_visual(sub: argparse._SubParsersAction) -> None:

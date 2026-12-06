@@ -56,6 +56,8 @@ ROUTES: tuple[ShellRoute, ...] = (
     ShellRoute("setup", "/setup", "Setup", "Account", "W-08"),
     ShellRoute("users", "/app/admin/users", "Users & roles", "Account", "W-08"),
     ShellRoute("activity", "/app/admin/activity", "Team activity", "Account", "W-08"),
+    ShellRoute("history", "/app/stats/history", "History", "Operator", "W-05"),
+    ShellRoute("screens", "/app/screens", "Screenshots", "Operator", "W-05"),
 )
 
 _BY_ID = {route.id: route for route in ROUTES}
@@ -89,12 +91,12 @@ NAV_SECTIONS: tuple[NavSection, ...] = (
     ),
     NavSection("library", "nav_sec_library", "Library", "glossary", ("glossary", "tm")),
     NavSection(
-        "runs", "nav_sec_runs", "Runs", "operations", ("operations", "queue"),
+        "runs", "nav_sec_runs", "Runs", "operations", ("operations", "queue", "screens"),
         ("Admin", "Supervisor", "Developer"),
     ),
     NavSection(
         "reports", "nav_sec_reports", "Reports", "progress",
-        ("progress", "usage", "analysis", "activity"),
+        ("progress", "usage", "analysis", "activity", "history"),
         ("Admin", "Supervisor"),
     ),
     NavSection(
@@ -118,7 +120,10 @@ def section_for_route(route_id: str) -> NavSection | None:
 # does not wait on the large help catalogue.
 _PAGE_SCRIPTS = {
     "dashboard": ("/static/dashboard.js", "/static/inbox.js", "/static/home.js"),
-    "editor": ("/static/placeholders.js", "/static/editor-memory.js", "/static/editor.js"),
+    "editor": (
+        "/static/placeholders.js", "/static/editor-memory.js", "/static/editor-state.js", "/static/editor-toolbar.js", "/static/editor-bulk.js", "/static/editor-pane.js", "/static/editor-memory-history.js", "/static/editor-documents.js", "/static/editor-screens.js",
+        "/static/editor.js",
+    ),
     "tm": ("/static/tm.js",),
     "glossary": ("/static/glossary.js",),
     "review": ("/static/review.js",),
@@ -137,6 +142,8 @@ _PAGE_SCRIPTS = {
     "setup": ("/static/setup.js",),
     "users": ("/static/users.js",),
     "activity": ("/static/translator-activity.js",),
+    "history": ("/static/history.js",),
+    "screens": ("/static/screens.js",),
     "workflow": ("/static/workflow.js",),
     "branches": ("/static/branches.js",),
 }
@@ -166,6 +173,8 @@ _I18N_KEYS = {
     "branches": "nav_branches",
     "users": "nav_users",
     "activity": "nav_activity",
+    "history": "nav_history",
+    "screens": "nav_screens",
 }
 
 # Same order and defaults as ops.permissions. Settings JS locks Admin and
@@ -354,6 +363,13 @@ _NAV_ICONS = {
         '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/>'
         '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
     ),
+    "screens": _svg(
+        '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/>'
+        '<rect x="7" y="8" width="6" height="4"/>'
+    ),
+    "history": _svg(
+        '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+    ),
     "activity": _svg(
         '<path d="M3 3v18h18"/>'
         '<path d="m19 9-5 5-4-4-3 3"/>'
@@ -372,7 +388,7 @@ _NAV_ICONS = {
 _COMPACT_PAGES = frozenset({
     "editor", "review", "tm", "glossary", "branches", "workflow",
     "operations", "analysis", "project-config", "model-eval",
-    "usage", "progress", "users", "activity", "queue", "hardcoded",
+    "usage", "progress", "users", "activity", "history", "queue", "hardcoded", "screens",
 })
 
 # Auth screens and public marketing stay routable, not app-sidebar links.
@@ -412,6 +428,22 @@ def _ui_span(
     text = labels.get(key, fallback)
     extra = f" {attrs}" if attrs else ""
     return f"<{tag}{extra} data-i18n=\"{escape(key)}\">{escape(text)}</{tag}>"
+
+
+def _shell_doc_title(labels: dict[str, str], title: str) -> str:
+    tpl = labels.get("shell_doc_title_suffix", "{title} — llm-localizator")
+    try:
+        return tpl.format(title=title)
+    except (KeyError, ValueError):
+        return f"{title} — llm-localizator"
+
+
+def _shell_brand_link(labels: dict[str, str], href: str) -> str:
+    mark = labels.get(
+        "shell_brand_mark",
+        'llm<span class="brand-mark">·</span>localizator',
+    )
+    return f'<a class="brand" href="{escape(href)}">{mark}</a>'
 
 
 def _build_nav(current, ui_labels: dict, ui_locale: str) -> list[str]:
@@ -509,11 +541,13 @@ def render_shell(
 
     scripts = [
         _script_tag("/static/ui-locale.js"),
+        _script_tag("/static/locmode-ui.js"),
         _script_tag("/static/appearance.js"),
         _script_tag("/static/api.js"),
         _script_tag("/static/request-health.js"),
         _script_tag("/static/a11y.js"),
         _script_tag("/static/shell.js"),
+        _script_tag("/static/project-pack.js"),
         _script_tag("/static/guide-bar.js"),
         _script_tag("/static/palette.js"),
     ]
@@ -692,7 +726,12 @@ def render_shell(
             # Home per the design: inbox, then Languages + steps (home.js), then the summary
             # numbers and "Needs attention" (dashboard.js). Activity, quality, budget and trend
             # are on Reports; nothing is folded away.
-            body = '<section id="home-grid" class="home-grid" hidden></section>' + body
+            body = (
+                '<div class="page-scroll">'
+                f'{inbox}<section id="home-grid" class="home-grid" hidden></section>{body}'
+                "</div>"
+            )
+            inbox = ""
         main = (
             f'<main class="main{editor_cls}{compact_cls}" id="page" data-page="{escape(current.id)}">'
             f"{next_step}"
@@ -721,7 +760,7 @@ def render_shell(
         "<head>"
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{escape(current.title)} — llm-localizator</title>"
+        f"<title>{escape(_shell_doc_title(ui_labels, current.title))}</title>"
         f"{document_style_links()}"
         f"{_APPEARANCE_BOOT}"
         f"{token_snippet(token)}"
@@ -732,8 +771,7 @@ def render_shell(
         f'<a class="skip-link" href="#page-body" data-i18n="a11y_skip">{escape(ui_labels.get("a11y_skip", "Skip to content"))}</a>'
         '<div class="shell">'
         '<aside class="sidebar">'
-        f'<a class="brand" href="{escape(_ui_href("/app", ui_locale))}">'
-        'llm<span class="brand-mark">·</span>localizator</a>'
+        f'{_shell_brand_link(ui_labels, _ui_href("/app", ui_locale))}'
         '<div class="project">'
         '<label class="project-label" for="project-select" data-i18n="shell_project">'
         f'{escape(ui_labels.get("shell_project", "Project"))}</label>'
@@ -743,6 +781,8 @@ def render_shell(
         f'data-i18n="shell_remove_list">{escape(ui_labels.get("shell_remove_list", "Remove from list"))}</button>'
         '<button type="button" id="project-add" class="btn-link" hidden '
         f'data-i18n="proj_add_open">{escape(ui_labels.get("proj_add_open", "+ Add project"))}</button>'
+        '<button type="button" id="project-pack" class="btn-link" hidden '
+        f'data-i18n="proj_pack_open">{escape(ui_labels.get("proj_pack_open", "Back up / restore"))}</button>'
         '<a id="shell-branch-chip" class="shell-branch" href="/app/branches" hidden '
         f'title="{escape(ui_labels.get("shell_branch_title", "Active localisation branch"))}"></a>'
         "</div>"
@@ -752,7 +792,8 @@ def render_shell(
         '<kbd aria-hidden="true">?</kbd></button>'
         f'<button type="button" id="palette-open" class="shell-palette-btn" aria-keyshortcuts="Control+K">'
         f'<span data-i18n="palette_open">{escape(ui_labels.get("palette_open", "Go to…"))}</span>'
-        '<kbd aria-hidden="true">Ctrl K</kbd></button>'
+        f'<kbd aria-hidden="true" data-i18n="shell_shortcut_ctrl_k">'
+        f'{escape(ui_labels.get("shell_shortcut_ctrl_k", "Ctrl K"))}</kbd></button>'
         # Engine card: local vs cloud, filled by palette.js from /api/setup-state.
         '<a id="engine-card" class="engine-card" href="'
         f'{escape(_ui_href("/app/model-eval", ui_locale))}" hidden></a>'
@@ -781,7 +822,7 @@ def _render_auth_shell(
     """Industry 50/50 auth layout without the app sidebar."""
     qa = [c for c in (qa_locales or []) if c]
     ui_labels = _ui_nav_labels(ui_locale)
-    scripts = [_script_tag("/static/ui-locale.js")]
+    scripts = [_script_tag("/static/ui-locale.js"), _script_tag("/static/locmode-ui.js")]
     if current.id in _PAGE_SCRIPTS:
         scripts.extend(
             _script_tag(src) for src in _PAGE_SCRIPTS[current.id]
@@ -801,7 +842,7 @@ def _render_auth_shell(
         "<head>"
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{escape(current.title)} — llm-localizator</title>"
+        f"<title>{escape(_shell_doc_title(ui_labels, current.title))}</title>"
         f"{document_style_links()}"
         f"{_APPEARANCE_BOOT}"
         f"{token_snippet(token)}"
@@ -811,8 +852,7 @@ def _render_auth_shell(
         '<body class="public-body">'
         '<div class="auth-shell">'
         '<aside class="auth-brand">'
-        f'<a class="brand" href="{escape(_ui_href("/app", ui_locale))}">'
-        'llm<span class="brand-mark">·</span>localizator</a>'
+        f'{_shell_brand_link(ui_labels, _ui_href("/app", ui_locale))}'
         "<div>"
         f'<h2><span data-i18n="auth_tagline_1">{escape(ui_labels.get("auth_tagline_1", "Translate your app."))}</span> '
         f'<span class="accent" data-i18n="auth_tagline_2">{escape(ui_labels.get("auth_tagline_2", "Without the chaos."))}</span></h2>'

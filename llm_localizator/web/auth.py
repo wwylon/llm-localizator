@@ -20,6 +20,8 @@ from ..projects.accounts import (
 )
 from ..projects.config import ProjectConfig
 
+from .api_messages import err_payload
+
 __all__ = [
     "SESSION_COOKIE",
     "SESSION_HEADER",
@@ -185,11 +187,11 @@ def require_mutation(actor: Actor) -> dict[str, Any] | None:
     if actor.kind == "token_admin":
         return None
     if actor.user is None:
-        return {"ok": False, "error": "authentication required"}
+        return err_payload("api_err_authentication_required")
     if actor.user.status == STATUS_PENDING:
-        return {"ok": False, "error": "account is pending approval"}
+        return err_payload("api_err_account_is_pending_approval")
     if actor.user.status != STATUS_APPROVED or not actor.role:
-        return {"ok": False, "error": "account is not approved"}
+        return err_payload("api_err_account_is_not_approved")
     return None
 
 

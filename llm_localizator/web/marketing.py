@@ -90,6 +90,7 @@ _LANDING_FEATURES = (
     ("03", "mkt_feat_03_t", "mkt_feat_03_b"),
     ("04", "mkt_feat_05_t", "mkt_feat_05_b"),
     ("05", "mkt_feat_06_t", "mkt_feat_06_b"),
+    ("06", "mkt_feat_07_t", "mkt_feat_07_b"),
 )
 
 
@@ -236,13 +237,15 @@ def _public_chrome(
         f'<a href="{escape(_page_href(site, "tools"))}">{escape(_t(labels, "mkt_free_tools"))}</a>'
         f'<a href="{escape(_page_href(site, "for-coding-agents"))}">{escape(_t(labels, "mkt_nav_agents"))}</a>'
         f'<a href="{escape(_page_href(site, "hardcoded-strings"))}">{escape(_t(labels, "mkt_nav_hardcoded"))}</a>'
+        f'<a href="{escape(_page_href(site, "screenshots"))}">{escape(_t(labels, "mkt_nav_screens"))}</a>'
         f'<a href="{escape(_page_href(site, "vs-lokalise"))}">{escape(_t(labels, "mkt_nav_vs_tms"))}</a>'
         f'<a href="{escape(_GITHUB)}/blob/{_BRANCH}/LICENSE" target="_blank" '
         f'rel="noopener">{escape(_t(labels, "mkt_mit_license"))}</a>'
         "</div></div>"
         "</div>"
         '<div class="mkt-wrap mkt-footer-bar">'
-        f"<span>© {year} {escape(BRAND)} contributors. {escape(_t(labels, 'mkt_mit_license'))}.</span>"
+        f"<span>{escape(_t(labels, 'mkt_footer_copyright').format(year=year, brand=BRAND))} "
+        f"{escape(_t(labels, 'mkt_mit_license'))}.</span>"
         f'<a href="{escape(editor_href)}">{escape(_t(labels, editor_key))}</a>'
         "</div>"
         "</footer>"
@@ -487,7 +490,7 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         f'<pre class="install-cmd"><code>{escape(cmd)}</code></pre>'
         f'<p class="public-meta">{escape(_t(labels, "mkt_package"))} '
         f'<span data-version="{escape(__version__)}">'
-        f"v{escape(__version__)}</span> · "
+        f"{escape(_t(labels, 'mkt_version_prefix'))}{escape(__version__)}</span> · "
         f'<a href="{escape(_GITHUB)}" target="_blank" rel="noopener">{escape(_t(labels, "mkt_star_github"))}</a></p>'
         "</div>"
         f"{_hero_demo(labels, shown_app)}"
@@ -699,7 +702,10 @@ def render_api_docs(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None
 
         left.append(_api_label(_t(labels, "mkt_api_example_req")) + _api_code(sample(info["request"])))
         right = [_api_label(_t(labels, "mkt_api_response")) + _api_code(sample(info["response"]))]
-        if info.get("note"):
+        note_key = info.get("note_key")
+        if note_key:
+            right.append(f'<div class="api-note">{_t(labels, note_key)}</div>')
+        elif info.get("note"):
             right.append(f'<div class="api-note">{sample(info["note"])}</div>')
         details.append(
             f'<section class="api-endpoint" id="{api_anchor(method, path)}">'
@@ -709,7 +715,7 @@ def render_api_docs(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None
 
     chips = (
         ("mkt_api_base_url", base),
-        ("mkt_api_auth_header", "X-LLM-Token: <token>"),
+        ("mkt_api_auth_header", _t(labels, "mkt_api_token_sample")),
         ("mkt_api_content_type", "application/json"),
         ("mkt_api_version", f"v{__version__}"),
     )
@@ -737,7 +743,7 @@ def render_api_docs(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None
         f'<th>{escape(_t(labels, "mkt_th_desc"))}</th></tr></thead>'
         f'<tbody>{"".join(quick)}</tbody></table>'
         f'<p class="public-meta">{escape(_t(labels, "mkt_see_also"))} '
-        f'<code>docs/web.md</code> and <code>docs/cli.md</code> '
+        f'{_t(labels, "chrome_docs_web_md_and_docs_cli_md")} '
         f'{escape(_t(labels, "mkt_in_repo"))}</p>'
         "</section></div></div>"
         "</main>"
@@ -880,8 +886,19 @@ def render_hardcoded_strings(*, app_port: int = DEFAULT_APP_PORT, site: StaticSi
         "hardcoded-strings",
         title_key="mkt_hc_title",
         lede_key="mkt_hc_lede",
-        body_keys=["mkt_hc_body_1", "mkt_hc_body_2", "mkt_hc_body_3"],
+        body_keys=["mkt_hc_body_1", "mkt_hc_body_2", "mkt_hc_body_3", "mkt_hc_body_4"],
         meta_key="mkt_hc_meta",
+        app_port=app_port, site=site,
+    )
+
+
+def render_screenshots(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "screenshots",
+        title_key="mkt_scr_title",
+        lede_key="mkt_scr_lede",
+        body_keys=["mkt_scr_body_1", "mkt_scr_body_2", "mkt_scr_body_3", "mkt_scr_body_4"],
+        meta_key="mkt_scr_meta",
         app_port=app_port, site=site,
     )
 
@@ -905,6 +922,7 @@ _RENDERERS = {
     "api-docs": render_api_docs,
     "vs-lokalise": render_vs_lokalise,
     "hardcoded-strings": render_hardcoded_strings,
+    "screenshots": render_screenshots,
     "for-coding-agents": render_for_coding_agents,
     "engines": render_engines,
 }
@@ -918,6 +936,7 @@ MARKETING_REDIRECTS: dict[str, str] = {
     "/tools": "/tools",
     "/vs-lokalise": "/vs-lokalise",
     "/hardcoded-strings": "/hardcoded-strings",
+    "/screenshots": "/screenshots",
     "/for-coding-agents": "/for-coding-agents",
     "/engines": "/engines",
 }
@@ -932,6 +951,7 @@ MARKETING_ROUTES: dict[str, str] = {
     "/tools": "tools",
     "/vs-lokalise": "vs-lokalise",
     "/hardcoded-strings": "hardcoded-strings",
+    "/screenshots": "screenshots",
     "/for-coding-agents": "for-coding-agents",
     "/engines": "engines",
 }

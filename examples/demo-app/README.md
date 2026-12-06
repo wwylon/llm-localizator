@@ -14,7 +14,7 @@ examples/demo-app/
 
 ```text
 llm-localizator demo          # status + agent-hardcoded + validate
-llm-localizator demo --web    # open the local review UI on this project
+llm-localizator demo --web --root .   # open the local review UI on this project
 ```
 
 From the repo root (editable install), the same smoke path:

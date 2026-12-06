@@ -15,6 +15,9 @@ where it lives, and which command or config key controls it.
 | **namespace** | One message file per locale (`auth`, `nav`, …). Single-file projects have one unnamed namespace. Keys are written `namespace.key`. |
 | **catalogue** | The message files themselves (JSON, PO, ARB, XLIFF, …). See [catalog-adapters.md](catalog-adapters.md). |
 
+Engine data (state, history, scores, memory, screenshots) is kept in `~/.llm_localize/data/<name>/`,
+not in your repository. To take both to another computer, see [moving-projects.md](moving-projects.md).
+
 ## Who translates
 
 | Term | Meaning |
@@ -44,7 +47,7 @@ where it lives, and which command or config key controls it.
 
 | Term | Meaning |
 |---|---|
-| **taskqueue (`tq`)** | The scheduler for long GPU or cloud runs (ADR-1). `translate` queues through it when installed, and runs inline when it is not. |
+| **tqdaemon (`tq`)** | The scheduler for long GPU or cloud runs (ADR-1). `translate` queues through it when installed, and runs inline when it is not. |
 | **blueprint** | The generated task YAML for one job, in `experiments/operator_queue/`. Regenerate it; never hand-edit it. |
 | **flush** | Writing a batch of results to catalogues and state. An interrupted flush leaves a journal that blocks the next run until you run `acknowledge-flush`. |
 | **mutation lock** | One writer per project at a time. A second run waits, then fails with "another process holds the project mutation lock". |

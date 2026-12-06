@@ -54,8 +54,8 @@
 
   function tierLabel(tier) {
     return ({
-      high: uiT("hc_tier_high", "High"), medium: uiT("hc_tier_medium", "Medium"),
-      low: uiT("hc_tier_low", "Low"), all: uiT("hc_tier_all", "All"),
+      high: uiT("hc_tier_high"), medium: uiT("hc_tier_medium"),
+      low: uiT("hc_tier_low"), all: uiT("hc_tier_all"),
     })[tier] || tier;
   }
 
@@ -116,20 +116,168 @@
     }).catch(function (err) { status.textContent = String(err); });
   }
 
-  function explain(hit, host, btn) {
-    if (host.childNodes.length) {
+  function tierWhy(tier) {
+    return ({
+      high: uiT("hc_x_tier_high", "Shown in a known UI place: a label, button, title or message."),
+      medium: uiT("hc_x_tier_medium", "Probably shown to users, but the position is less certain."),
+      low: uiT("hc_x_tier_low", "Reads like a sentence, but it is outside any known UI place."),
+    })[tier] || "";
+  }
+
+  function stateLabel(state) {
+    if (state === "reported") return uiT("hc_x_state_reported", "Reported");
+    if (/^brand/.test(state || "")) return uiT("hc_x_state_brand", "Brand name: not reported");
+    if (/directive/.test(state || "")) return uiT("hc_x_state_ignored", "Hidden by an l10n-ignore comment");
+    return state || "";
+  }
+
+  function section(title) {
+    var box = el("section", "hc-x-section");
+    box.appendChild(el("div", "section-label", title));
+    return box;
+  }
+
+  function codeBlock(data) {
+    var pre = el("pre", "hc-code");
+    (data.context || []).forEach(function (row) {
+      var line = el("span", "hc-code-line" + (row.line === data.line ? " is-hit" : ""));
+      line.appendChild(el("span", "hc-code-no", String(row.line)));
+      line.appendChild(el("span", "hc-code-text", row.code || " "));
+      pre.appendChild(line);
+    });
+    if (!pre.childNodes.length && data.source) pre.appendChild(el("span", "hc-code-text", data.source));
+    return pre;
+  }
+
+  function promptBox(text) {
+    var box = section(uiT("hc_x_prompt", "Prompt for AI agent"));
+    box.classList.add("hc-x-prompt");
+    box.appendChild(el("p", "field-hint", uiT("hc_x_prompt_hint",
+      "Paste it into your coding agent (Claude Code, Cursor, …). The agent moves the text into the catalogue, " +
+      "or marks it as not shown to users.")));
+    var area = el("textarea", "settings-mono hc-x-prompt-text");
+    area.readOnly = true;
+    area.value = text;
+    area.rows = Math.min(18, text.split("\n").length + 1);
+    box.appendChild(area);
+    var copy = button(uiT("hc_x_copy", "Copy"), "btn-primary", function () {
+      var done = function () { copy.textContent = uiT("hc_x_copied", "Copied"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { area.select(); document.execCommand("copy"); done(); });
+      } else { area.select(); document.execCommand("copy"); done(); }
+    });
+    box.appendChild(copy);
+    return box;
+  }
+
+  // One prompt for every finding the current filter shows (the server caps it; the hint says how many).
+  function batchPrompt(btn) {
+    var host = document.getElementById("hc-batch-prompt");
+    if (host && host.childNodes.length) { host.replaceChildren(); return; }
+    btn.disabled = true;
+    var params = { project: project(), prompt: "1" };
+    if (state.tier && state.tier !== "all") params.confidence = state.tier;
+    if (!state.showDecided) params.decided = "hide";
+    apiGet("/api/scan/hits", params).then(function (res) {
+      btn.disabled = false;
+      host = document.getElementById("hc-batch-prompt");
+      if (!host || !res || res.ok === false || !res.prompt) return;
+      var box = promptBox(res.prompt);
+      box.insertBefore(el("p", "field-hint", uiT("hc_x_prompt_batch",
+        "Covers {n} of the {total} findings shown. When the agent is done, scan again for the next batch.")
+        .replace("{n}", String(res.count)).replace("{total}", String(res.total))), box.children[2]);
+      host.replaceChildren(box);
+      var area = box.querySelector("textarea");
+      if (area) { area.focus(); area.select(); }
+    }).catch(function () { btn.disabled = false; });
+  }
+
+  function explanation(hit, data, focusPrompt) {
+    var wrap = el("div", "hc-x");
+    var code = section(uiT("hc_x_code", "Code"));
+    code.appendChild(el("div", "field-hint settings-mono", data.file + ":" + data.line));
+    code.appendChild(codeBlock(data));
+    wrap.appendChild(code);
+
+    var mine = (data.hits || []).filter(function (h) { return h.text === hit.text; });
+    var why = section(uiT("hc_x_why", "Why it was reported"));
+    var listed = mine.length ? mine : (data.hits || []);
+    if (!listed.length) listed = [{ text: hit.text, confidence: hit.confidence, state: "reported", reason: hit.reason || "" }];
+    listed.forEach(function (h) {
+      var row = el("div", "hc-x-why");
+      row.appendChild(el("span", "settings-badge hc-tier-" + (h.confidence || "medium"), tierLabel(h.confidence || "medium")));
+      row.appendChild(el("span", "", " " + JSON.stringify(h.text) + " · " + stateLabel(h.state)));
+      why.appendChild(row);
+      why.appendChild(el("p", "", tierWhy(h.confidence || "medium")));
+      if (h.reason) {
+        var note = el("p", "field-hint");
+        note.appendChild(el("strong", "", uiT("hc_x_note", "Scanner note:") + " "));
+        note.appendChild(document.createTextNode(h.reason));
+        why.appendChild(note);
+      }
+    });
+    if (!(data.hits || []).length) {
+      var last = (data.steps || [])[data.steps.length - 1] || {};
+      why.appendChild(el("p", "field-hint", last.step && last.step !== "language"
+        ? uiT("hc_x_no_recheck", "The scanner could not check this line again:") + " " + last.verdict
+        : uiT("hc_x_no_hit", "The current code no longer has this text on this line. Scan again.")));
+    }
+    wrap.appendChild(why);
+
+    if ((data.literals || []).length) {
+      var others = section(uiT("hc_x_others", "Other texts on this line (not reported)"));
+      var ul = el("ul", "hc-x-list");
+      data.literals.forEach(function (lit) {
+        var li = el("li", "");
+        li.appendChild(el("code", "", JSON.stringify(lit.text)));
+        li.appendChild(el("span", "field-hint", " — " + lit.verdict));
+        ul.appendChild(li);
+      });
+      others.appendChild(ul);
+      wrap.appendChild(others);
+    }
+
+    if ((data.steps || []).length) {
+      var det = el("details", "hc-x-steps");
+      det.appendChild(el("summary", "", uiT("hc_x_steps", "Scanner steps")));
+      data.steps.forEach(function (s) { det.appendChild(el("div", "field-hint settings-mono", s.step + ": " + s.verdict)); });
+      wrap.appendChild(det);
+    }
+
+    var promptEl = null;
+    if (data.prompt) {
+      promptEl = promptBox(data.prompt);
+      wrap.appendChild(promptEl);
+    }
+    return { node: wrap, prompt: promptEl };
+  }
+
+  function explain(hit, host, btn, focusPrompt) {
+    if (host.childNodes.length && host.dataset.mode === (focusPrompt ? "prompt" : "explain")) {
       host.replaceChildren();
+      host.dataset.mode = "";
       return;
     }
     btn.disabled = true;
-    opPost("explain-scan", { file: hit.file, line: String(hit.line) }).then(function (res) {
+    opPost("explain-scan", { file: hit.file, line: String(hit.line), text: hit.text,
+      confidence: hit.confidence || "" }).then(function (res) {
       btn.disabled = false;
-      var pre = el("pre", "settings-mono hc-explain-out");
-      pre.textContent = [(res && (res.summary || res.error)) || ""].concat((res && res.lines) || []).join("\n");
-      host.replaceChildren(pre);
+      var data = res && res.data;
+      if (!res || res.ok === false || !data) {
+        host.replaceChildren(el("p", "empty-state", (res && (res.error || res.summary)) || uiT("hc_load_failed", "Could not load findings.")));
+        return;
+      }
+      var built = explanation(hit, data, focusPrompt);
+      host.replaceChildren(built.node);
+      host.dataset.mode = focusPrompt ? "prompt" : "explain";
+      if (focusPrompt && built.prompt) {
+        built.prompt.scrollIntoView({ block: "nearest" });
+        var area = built.prompt.querySelector("textarea");
+        if (area) { area.focus(); area.select(); }
+      }
     }).catch(function (err) {
       btn.disabled = false;
-      host.replaceChildren(el("pre", "settings-mono hc-explain-out", String(err)));
+      host.replaceChildren(el("p", "empty-state", String(err)));
     });
   }
 
@@ -145,12 +293,15 @@
     var bar = el("div", "settings-actions hc-filter");
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", uiT("hc_tier_label", "Confidence"));
-    var counts = (state.data && state.data.counts) || {};
+    // Without "Show decided" the buttons count only what is still waiting, the same set the list shows.
+    var data = state.data || {};
+    var counts = (!state.showDecided && data.undecided) || data.counts || {};
     TIERS.forEach(function (tier) {
-      var n = tier === "all" ? (state.data && state.data.total) || state.hits.length
-        : (counts[tier] != null ? counts[tier] : state.hits.filter(function (h) {
-          return (h.confidence || "medium") === tier;
-        }).length);
+      var n = tier === "all"
+        ? (!state.showDecided && data.undecided
+          ? Object.keys(data.undecided).reduce(function (s, k) { return s + data.undecided[k]; }, 0)
+          : data.total || state.hits.length)
+        : (counts[tier] != null ? counts[tier] : 0);
       var btn = button(tierLabel(tier) + " (" + n + ")", state.tier === tier ? "btn-primary" : "", function () {
         state.tier = tier;
         state.offset = 0;
@@ -164,13 +315,18 @@
     var box = el("input", "");
     box.type = "checkbox";
     box.checked = state.showDecided;
-    box.addEventListener("change", function () { state.showDecided = box.checked; paint(); });
+    box.addEventListener("change", function () { state.showDecided = box.checked; state.offset = 0; load(); });
     lab.appendChild(box);
     lab.appendChild(document.createTextNode(" " + uiT("hc_show_decided", "Show decided")));
     bar.appendChild(lab);
     bar.appendChild(changedOnlyLabel());
     var rescan = button(uiT("dash_scan_rerun", "Scan again"), "", function () { runScan(rescan); });
     bar.appendChild(rescan);
+    if (state.filteredTotal) {
+      var all = button(uiT("hc_agent_prompt_all", "Prompt for AI agent: all shown"), "btn-primary hc-prompt-all",
+        function () { batchPrompt(all); });
+      bar.appendChild(all);
+    }
     if (state.offset + state.hits.length < state.filteredTotal) {
       bar.appendChild(button(uiT("hc_load_more", "Load more"), "", function () {
         state.offset += PAGE;
@@ -228,6 +384,10 @@
       detail.appendChild(detailCell);
       var why = button(uiT("hc_explain", "Explain"), "hc-explain-btn", function () { explain(h, detailCell, why); });
       acts.appendChild(why);
+      var ask = button(uiT("hc_agent_prompt", "Prompt for AI agent"), "hc-prompt-btn", function () {
+        explain(h, detailCell, ask, true);
+      });
+      acts.appendChild(ask);
       if (!h.decision) {
         acts.appendChild(button(uiT("hc_accept", "Accept"), "", function () { decide("accept", [h], status); }));
         acts.appendChild(button(uiT("hc_ignore", "Ignore"), "", function () { decide("ignore", [h], status); }));
@@ -268,7 +428,12 @@
       .replace("{n}", String(shownN)).replace("{files}", String(data.filesScanned || 0)) +
       (data.stale ? " · " + uiT("hc_stale", "source changed since the last scan") : ""));
     root.appendChild(summary);
+    root.appendChild(el("p", "field-hint hc-intro", uiT(
+      "hc_intro", "These are texts in your source code that are not in the catalogue. Accept marks one for localization, Ignore hides it. Neither edits your code.")));
     root.appendChild(filterBar(status));
+    var batch = el("div", "hc-batch-prompt");
+    batch.id = "hc-batch-prompt";
+    root.appendChild(batch);
     var shown = shownHits();
     if (!shown.length) {
       root.appendChild(el("p", "empty-state", uiT("hc_none_in_tier", "Nothing to decide in this filter.")));
@@ -291,6 +456,7 @@
       limit: String(PAGE),
     };
     if (state.tier && state.tier !== "all") params.confidence = state.tier;
+    if (!state.showDecided) params.decided = "hide";
     return apiGet("/api/scan/hits", params).then(function (data) {
       if (!data || data.ok === false) {
         root.replaceChildren(el("p", "empty-state", (data && data.error) || uiT("hc_load_failed", "Could not load findings.")));
@@ -317,5 +483,8 @@
 
   var select = document.getElementById("project-select");
   if (select) select.addEventListener("change", load);
+  document.addEventListener("llm-ui-locale", function () {
+    if (state.data) paint();
+  });
   load();
 })();

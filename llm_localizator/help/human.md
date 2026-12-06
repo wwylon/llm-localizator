@@ -16,7 +16,7 @@ checks. Paste something like:
 > files, installing runtimes, starting servers, or using a cloud engine.
 
 Try the tool before wiring your app: `llm-localizator demo` (smoke checks) or
-`llm-localizator demo --web` (local review UI on the bundled fixture).
+`llm-localizator demo --web` (review UI on a built-in demo with screenshots).
 
 The agent guide tells it to ask before touching your app. You still choose the
 languages, the glossary, who writes the words (`approach`), and what ships.
@@ -72,11 +72,12 @@ llm-localizator approach <project> --set hybrid   # who writes the translations
 llm-localizator runtime install <project>         # plain JS apps: the shipped i18n.js ([web] runtime_path)
 # wire the UI: i18n.t('key') / data-i18n (agents follow `help agent` section 3)
 llm-localizator check-keys <project>              # every used key exists; en-XX current
-llm-localizator translate <project>               # queued (taskqueue); `tq status` to watch
+llm-localizator translate <project>               # queued (tqdaemon); `tq status` to watch
 llm-localizator validate <project>                # catalogue checks
 llm-localizator validate <project> --changed-only # after a PR: only namespaces touching git changes
 llm-localizator agent-hardcoded <project> --changed-only
 llm-localizator hardcoded-hunt <project> --serve  # en-XX crawl: what is still English on screen
+llm-localizator capture-screens <project> start --mode new --serve  # screenshot every string; layout per language
 llm-localizator web                               # review and fix in the editor
 llm-localizator cycle <project>                   # all of the checks above in one report
 llm-localizator review-risk <project> --locale pl # the translations to read first
@@ -110,6 +111,10 @@ approach.
 | V51 | error | a leading symbol (`~`, `≈`, `<`) was dropped or spelled out |
 <!-- /generated:checks -->
 
+**Screenshots** (Runs → Screenshots, or `capture-screens <project>`): each string boxed on the page where it is used, in every language. Open a screenshot to see all its texts; red boxes are translations that do not fit (cut off, sticking out, wrapping more than English). Problems already in English are design issues, not translation ones. The status lists the `improve --keys` command for the strings to shorten. In the editor, *Where this text is used* shows the same boxes. Click a box or a text on a screenshot to fix the translation right there; *Regenerate* recaptures the page (now, or after the capture that is running), and *Add a title and description* names the screen for everyone.
+
+**Localization mode** (plain JavaScript apps with the shipped runtime, on localhost): press *Ctrl+Shift+L* or click the round *Aa* button in your running app, *Connect* once, then click any text to fix it in place (Enter saves). Choose *On the other screen* to open it in the editor on a second monitor with *Follow the app* ticked. An amber underline means the fix is saved but the app still serves an older copy (an installed package or a build); it turns green once the app shows it. Setup: `docs/web-runtime.md`.
+
 **QA crawl report** (`~/.llm_localize/data/<name>/qa/<ts>/index.md`):
 - **Leftovers**: text still English under en-XX. Rows marked *dynamic* are not in
   the source code; they come from the server or an API, or they are user data.
@@ -140,7 +145,7 @@ Every row goes through the same checks as `set`, stamped as a human edit.
 - [ ] `llm-localizator cycle <project>` reports no validation errors for the language.
 - [ ] Short labels and buttons read by someone who speaks it (section 6).
 - [ ] The en-XX crawl shows no English except names, data and units.
-- [ ] Layout checked in the crawl screenshots for long or right-to-left languages.
+- [ ] Layout checked on the Screenshots page (*Only with layout problems*) for every language you ship.
 - [ ] The CI commands in section 5 pass.
 
 ## 5. Keeping it in CI
@@ -202,3 +207,5 @@ files only**).
 - State, scores, history and reports live under `~/.llm_localize/data/<name>/`.
   Nothing is written into the app repo except the catalogues and, if you install
   it, `i18n.js`.
+- To move projects to another computer: `llm-localizator pack`, then `unpack`
+  there. See `docs/moving-projects.md`.

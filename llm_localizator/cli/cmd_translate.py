@@ -62,6 +62,8 @@ def run_submit(args: argparse.Namespace, job: str = "translate") -> int:
         flagged=bool(getattr(args, "flagged", False)),
         dry_run=bool(getattr(args, "dry_run", False)),
         keys=keys_from_args(args),
+        manifest=getattr(args, "manifest", None),
+        multi_sample=getattr(args, "multi_sample", None),
         only_missing=bool(getattr(args, "only_missing", False)),
         sync=bool(getattr(args, "sync", False)),
         submit=not bool(getattr(args, "dry_run", False)),
@@ -84,7 +86,7 @@ def _flagged_keys(cfg) -> dict[str, set[str]]:
 
 
 def run_execute(args: argparse.Namespace) -> int:
-    """Do the translation. Invoked by taskqueue, not usually by a human."""
+    """Do the translation. Invoked by tqdaemon, not usually by a human."""
     cfg = resolve(args.project, args.config)
     collection = getattr(args, "collection", None)
     if collection and collection != "messages":

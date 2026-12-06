@@ -517,10 +517,18 @@ class Scanner(abc.ABC):
         #: Files the project declares as shown text (``[scan] content_globs``), read by the content scanner.
         self.content_globs: tuple[str, ...] = ()
 
+    #: ``[scan] routing_note``: the project's own wording, which wins over the framework default.
+    routing_override: str = ""
+
+    @property
+    def default_routing_note(self) -> str:
+        """How an agent should route a literal through this framework (the scanner's built-in wording)."""
+        return ""
+
     @property
     def routing_note(self) -> str:
-        """How an agent should route a literal through this framework."""
-        return ""
+        """How an agent should route a literal in this project: ``[scan] routing_note``, else the default."""
+        return self.routing_override or self.default_routing_note
 
     @property
     @abc.abstractmethod

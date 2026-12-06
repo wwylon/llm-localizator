@@ -134,6 +134,13 @@ class ResponseMixin:
     def _actor(self, cfg=None):
         from .auth import actor_from_request
 
+        grant = self.headers.get("X-LLM-Grant")
+        if grant:
+            from .live import HUB
+
+            granted = HUB.actor_for(grant, self.headers.get("Origin"))
+            if granted is not None:
+                return granted  # a page paired in localization mode (ADR-172), bound to its origin
         expected = getattr(self, "session_token", "") or ""
         return actor_from_request(
             self._accounts_cfg(),
@@ -195,6 +202,6 @@ class ResponseMixin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-LLM-Token, X-LLM-Session")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-LLM-Token, X-LLM-Session, X-LLM-Grant")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()

@@ -87,6 +87,9 @@ def is_non_ui_literal(text: str) -> bool:
         return True  # ``"spicetify, spotify, customization"``: SEO keywords / tags, not a message
     if len(t) <= 200 and ("." in t or "#" in t) and _CSS_SELECTOR.match(t) and re.search(r"(?:^|[\s>+~,])[.#][A-Za-z_]|[a-z][.#][A-Za-z_]", t):
         return True
+    # Attribute selectors (``[class*="-err"], [class*="-msg"]``) — dogfood a11y.js FP.
+    if len(t) <= 200 and "[" in t and "]" in t and _CSS_ATTR_SELECTOR.match(t):
+        return True
     return False
 
 
@@ -101,6 +104,11 @@ _CSS_TAG = (
 )
 _CSS_COMPOUND = rf"(?:{_CSS_TAG}(?:[.#:][\w()-]+)*|[.#][\w-]+(?:[.#:][\w()-]+)*)"
 _CSS_SELECTOR = re.compile(rf"^{_CSS_COMPOUND}(?:(?: ?[>+~,] ?| )(?![ >+~,]){_CSS_COMPOUND})*$")
+#: CSS attribute-selector lists (optionally comma-separated).
+_CSS_ATTR_SELECTOR = re.compile(
+    r"^\[(?:[\w-]+)(?:[~|^$*]?=)?(?:\"[^\"]*\"|'[^']*'|[^\]]*)?\]"
+    r"(?:\s*,\s*\[(?:[\w-]+)(?:[~|^$*]?=)?(?:\"[^\"]*\"|'[^']*'|[^\]]*)?\])*$"
+)
 
 
 def is_listener_event_arg(line: str, text: str) -> bool:

@@ -1,4 +1,4 @@
-"""Project configuration, registry, and the taskqueue bridge."""
+"""Project configuration, registry, and the tqdaemon bridge."""
 
 from __future__ import annotations
 

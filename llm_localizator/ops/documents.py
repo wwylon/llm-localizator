@@ -282,7 +282,7 @@ def _documents_body(
 
     # Preview listing only when dry-run and not executing inline.
     if req.dry_run and not bool(getattr(req, "inline", False)):
-        lines.append("(dry-run preview — use Submit to taskqueue or inline to translate)")
+        lines.append("(dry-run preview — use Submit to tqdaemon or inline to translate)")
         return OpResult(
             ok=True,
             exit_code=0,

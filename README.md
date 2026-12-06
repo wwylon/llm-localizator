@@ -26,9 +26,12 @@ Your catalogues, glossary and context notes stay in your repository; llm-localiz
 writes translations back through the paths you configure. No per-seat or per-word SaaS fees.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-review.png" width="280" alt="Review UI">
-  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-hardcoded.png" width="280" alt="Hardcoded findings">
-  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-engine.png" width="280" alt="Engine picker">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-review.png" width="400" alt="Review UI">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-hardcoded.png" width="400" alt="Hardcoded findings">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-screens.png" width="400" alt="Screenshot of a page with every string boxed and listed">
+  <img src="https://raw.githubusercontent.com/wwylon/llm-localizator/main/docs/assets/shot-engine.png" width="400" alt="Engine picker">
 </p>
 
 ## Why
@@ -49,13 +52,20 @@ writes translations back through the paths you configure. No per-seat or per-wor
   assignments, tasks with due dates, approve-only publishing, translation memory, glossary
   editing, history and back-translation scores — on loopback, no account, no upload. Edits write
   back to your 18 native catalogue formats.
+- **A screenshot of every string, in every language.** `capture-screens` gives each string an
+  invisible id in the en-XX test language, opens your pages in a browser and boxes each string
+  where it appears, per language. It flags translations that do not fit (cut off, sticking out,
+  wrapping more than English). Runs can be limited to some pages, stopped, resumed, or refreshed
+  only for new strings. Reviewers see the boxes in the editor and a gallery; outside translators
+  get them in the export zip with an offline viewer: [docs/cli.md](docs/cli.md#capture-screens).
 - **Pick the engine that fits your budget and hardware.** Claude Haiku 5.5 runs every role with
   no GPU for about $0.12 per 2,300-key locale sweep; DeepSeek and OpenAI are also built in; local
   Ollama profiles are sized for 4, 8 and 16 GB GPUs and cost nothing. `llm-localizator engine
   recommend` picks one from your API keys and GPU.
 - **Built for automation.** Every command runs from the CLI or the web UI. Long translation
-  runs can go through a task queue, `check-keys` and `validate` gate CI with no model, and
-  `agent-backlog` plus an MCP server give coding agents paste-ready work.
+  runs can go through [tqdaemon](#recommended-run-long-jobs-with-tqdaemon), `check-keys` and
+  `validate` gate CI with no model, and `agent-backlog` plus an MCP server give coding agents
+  paste-ready work.
 
 ## Quick start
 
@@ -94,6 +104,32 @@ Guides: [for people](docs/operator-guide.md) · [for agents](docs/agents.md) ·
 Local engines need [Ollama](https://ollama.com): install it, run `ollama serve`, then
 `ollama pull` the model the engine names.
 
+### Recommended: run long jobs with tqdaemon
+
+A full translation sweep on a local model can take hours. We recommend installing
+**[tqdaemon](https://tqdaemon.dev/)**, our free, MIT-licensed task queue for workstations, to run it.
+It starts each job only when there is enough RAM and GPU memory, so a sweep never collides
+with your other GPU work. Runs continue after you close the terminal, and you can follow them in
+its web dashboard, the `tq` CLI, or this app's **Queue** page.
+
+```bash
+pip install tqdaemon
+tq start                             # start the daemon
+llm-localizator init --taskqueue     # write the queue blueprints for this project
+llm-localizator translate            # now queued; `tq status` to watch
+```
+
+**Cloud engines and tqdaemon:** set the API key (for example `ANTHROPIC_API_KEY`) globally, as a
+permanent user variable, not only in your current terminal. Queued jobs get the environment of the
+tqdaemon process, so after setting or changing the key, restart it from a new terminal
+(`tq restart`; it refuses while tasks are running).
+[How to set a key](docs/configuration.md#setting-an-api-key).
+
+tqdaemon is optional: without it, every command runs in the foreground. It also queues
+any other heavy jobs on your machine, such as training, batch scripts, or AI agents.
+Setup details: [docs/taskqueue-integration.md](docs/taskqueue-integration.md) ·
+[GitHub](https://github.com/wwylon/tqdaemon) · [PyPI](https://pypi.org/project/tqdaemon/).
+
 ## Engines
 
 | Engine | Runs on | Status | Notes |
@@ -126,7 +162,7 @@ Tracked on the [public roadmap](https://llm-localizator.dev/roadmap/). Highlight
 |----------|------|
 | Shipped (distribution) | GitHub Action (`.github/actions/check`), pre-commit hooks, `llms-full.txt`, `--changed-only` / `--paths`, `demo` CLI |
 | Distribution | MCP directory listings |
-| Product | SARIF / LSP diagnostics, unused-key `gc`, assisted extract (proposed patch only — no silent source rewrite), overlay polish, context harvester, docs/MDX adapter, stylebook clarity, QE triage UX, standalone binaries |
+| Product | SARIF / LSP diagnostics, unused-key `gc`, assisted extract (proposed patch only — no silent source rewrite), overlay polish, context harvester (screenshots and on-screen context shipped; prompt use behind a bakeoff), docs/MDX adapter, stylebook clarity, QE triage UX, standalone binaries |
 | Delivery | Local OTA bundle compiler for *your* S3/R2/Pages (no hosted CDN); Figma sync stays parked |
 | Later | Cross-platform key linking, branch isolation, locale format lint, RTL/BiDi guardrails, formality variants |
 
@@ -149,13 +185,16 @@ Tracked on the [public roadmap](https://llm-localizator.dev/roadmap/). Highlight
 | Every command and flag | [docs/cli.md](docs/cli.md) |
 | `.llm-localize.toml` reference | [docs/configuration.md](docs/configuration.md) |
 | Hardcoded-string scanner | [docs/scanners.md](docs/scanners.md) |
+| Screenshots per string and layout checks | [docs/cli.md#capture-screens](docs/cli.md#capture-screens) |
 | What each validation rule checks | [docs/validation-rules.md](docs/validation-rules.md) |
 | Catalogue formats and plural bridging | [docs/catalog-adapters.md](docs/catalog-adapters.md) |
 | Providers and engines | [docs/providers.md](docs/providers.md) |
 | The web interface | [docs/web.md](docs/web.md) |
+| Back up projects or move them to another computer (`pack` / `unpack`) | [docs/moving-projects.md](docs/moving-projects.md) |
+| Try it with no project: `llm-localizator demo --web` | [docs/getting-started.md](docs/getting-started.md#try-the-demo-first) |
 | CI integration | [docs/ci.md](docs/ci.md) |
 | Browser runtime for plain JS apps | [docs/web-runtime.md](docs/web-runtime.md) |
-| Queue integration | [docs/taskqueue-integration.md](docs/taskqueue-integration.md) |
+| Queue integration (tqdaemon) | [docs/taskqueue-integration.md](docs/taskqueue-integration.md) |
 | Choosing and comparing models | [docs/model-evaluation.md](docs/model-evaluation.md) |
 | Design decisions | [docs/decisions/](docs/decisions/README.md) |
 

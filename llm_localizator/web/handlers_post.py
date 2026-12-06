@@ -1,7 +1,11 @@
 """POST route handlers for the local review server (one per _POST_ROUTES entry)."""
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 import base64
+import hashlib
+
 from ..catalog import (
     make_entry,
 )
@@ -15,6 +19,7 @@ from ..projects.collections import (
 from ..projects import load_config
 from ..projects.paths import is_under_root
 from ..ops import dispatch_op
+from .api_messages import err_payload
 from .config_write import write_config_atomically
 from .server_logic import (
     _WRITE_LOCK,
@@ -64,7 +69,7 @@ class PostRoutesMixin:
 
         path = st.cfg.config_path
         if path is None:
-            return self._send({"ok": False, "error": "config path is not set"}, 400)
+            return self._send(err_payload("api_err_config_path_is_not_set"), 400)
         project_name = (project or "").strip() or self.default_project
         with project_mutation_lock(st.cfg):
             doc = tomlkit.parse(path.read_text(encoding="utf-8"))
@@ -104,7 +109,7 @@ class PostRoutesMixin:
 
                 approach = str(body["approach"]).strip()
                 if approach not in APPROACH_IDS:
-                    return self._send({"ok": False, "error": f"unknown approach {approach!r}"}, 400)
+                    return self._send(err_payload("api_err_unknown_approach_x", name=approach), 400)
                 translate_tbl = doc.get("translate")
                 if not isinstance(translate_tbl, dict):
                     translate_tbl = tomlkit.table()
@@ -139,7 +144,7 @@ class PostRoutesMixin:
         strings = body.get("strings")
         if not isinstance(strings, dict):
             return self._send(
-                {"ok": False, "error": "strings must be an object"}, 400,
+                err_payload("api_err_strings_must_be_an_object"), 400,
             )
         result = op_push_strings(st.cfg, PushStringsRequest(
             namespace=str(body.get("namespace") or ""),
@@ -206,7 +211,7 @@ class PostRoutesMixin:
             requested = [x.strip() for x in str(requested).split(",") if x.strip()]
         locs = self._allowed_locales([str(x) for x in requested])
         if not locs:
-            return self._send({"ok": False, "error": "no locales allowed"}, 403)
+            return self._send(err_payload("api_err_no_locales_allowed"), 403)
         namespaces = body.get("namespaces")
         if not namespaces and body.get("namespace"):
             namespaces = [body["namespace"]]
@@ -256,6 +261,13 @@ class PostRoutesMixin:
                       verified_by=body.get("verified_by") or body.get("verifiedBy"),
                       edited_by=edited_by,
                       edited_by_name=edited_by_name)
+        if result.get("ok") and isinstance(value, str):
+            from .live import HUB
+
+            # Localization mode (ADR-172): tell open pages, and remember it until the app serves it.
+            HUB.record_save(st.cfg.name, body["locale"], body["namespace"], body["key"],
+                            result.get("value", value) if isinstance(result.get("value"), str) else value,
+                            by=edited_by_name or edited_by or "")
         return self._send(result, 200 if result.get("ok") else 400)
 
     def _post_preview(self, url, body, st, actor, project):
@@ -285,21 +297,23 @@ class PostRoutesMixin:
         return self._send(payload)
 
     def _post_collection_file(self, url, body, st, actor, project):
-        from .auth import editor_identity
+        from .auth import editor_identity, locale_allowed
         from .document_editor import save_collection_section
 
         name = body.get("collection") or ""
         locale = body.get("locale") or st.cfg.source_locale
         rel = body.get("path") or ""
+        if not locale_allowed(actor, str(locale)):  # the default (source) locale is checked too
+            return self._send({"ok": False, "error": f"locale {locale} is not allowed for this user"}, 403)
         text = body.get("text")
         if text is None:
-            return self._send({"ok": False, "error": "text is required"}, 400)
+            return self._send(err_payload("api_err_text_is_required"), 400)
         section = body.get("section")
         if section is not None:
             try:
                 index = int(section)
             except (TypeError, ValueError):
-                return self._send({"ok": False, "error": "section must be an integer"}, 400)
+                return self._send(err_payload("api_err_section_must_be_an_integer"), 400)
             edited_by, edited_by_name = editor_identity(actor)
             result = save_collection_section(
                 st, name, locale, rel, index, text,
@@ -339,11 +353,11 @@ class PostRoutesMixin:
         ns = body.get("namespace", "")
         if ns == "__all__":
             return self._send(
-                {"ok": False, "error": "select a single namespace, not all namespaces"},
+                err_payload("api_err_select_a_single_namespace_not_all_namespaces"),
                 400,
             )
         if ns and not _SAFE_NAMESPACE.fullmatch(ns):
-            return self._send({"ok": False, "error": "invalid namespace"}, 400)
+            return self._send(err_payload("api_err_invalid_namespace"), 400)
         result = save_context(
             st, ns, body["key"],
             note=body.get("note"),
@@ -359,43 +373,51 @@ class PostRoutesMixin:
         ns = body.get("namespace", "")
         if ns == "__all__":
             return self._send(
-                {"ok": False, "error": "select a single namespace"}, 400,
+                err_payload("api_err_select_a_single_namespace"), 400,
             )
         if ns and not _SAFE_NAMESPACE.fullmatch(ns):
-            return self._send({"ok": False, "error": "invalid namespace"}, 400)
+            return self._send(err_payload("api_err_invalid_namespace"), 400)
         key = body.get("key", "")
         screen_id = (body.get("screen") or "").strip() or (
             st.notes.screen(ns, key) if key else ""
         )
         if not screen_id or not _SCREEN_ID.fullmatch(screen_id) or ".." in screen_id:
             return self._send(
-                {"ok": False, "error": "screen id must match [A-Za-z0-9._-]{1,80}"},
+                err_payload("api_err_screen_id_must_match_a_za_z0_9_x"),
                 400,
             )
         if not st.cfg.context_dir:
-            return self._send({"ok": False, "error": "no context directory configured"}, 400)
+            return self._send(err_payload("api_err_no_context_directory_configured"), 400)
         raw_b64 = body.get("data", "")
         try:
             raw = base64.b64decode(raw_b64, validate=True)
         except (ValueError, TypeError):
-            return self._send({"ok": False, "error": "invalid image data"}, 400)
+            return self._send(err_payload("api_err_invalid_image_data"), 400)
         if not raw or len(raw) > 5_000_000:
-            return self._send({"ok": False, "error": "image too large"}, 400)
+            return self._send(err_payload("api_err_image_too_large"), 400)
         if not (raw.startswith(_PNG_MAGIC) or raw.startswith(_JPEG_MAGIC)):
-            return self._send({"ok": False, "error": "image must be PNG or JPEG"}, 400)
+            return self._send(err_payload("api_err_image_must_be_png_or_jpeg"), 400)
         ext = ".jpg" if raw.startswith(_JPEG_MAGIC) else ".png"
-        rel = f"screenshots/{screen_id}{ext}"
+        # A content hash in the name: a second upload never overwrites an image other keys link to.
+        rel = f"screenshots/{screen_id}-{hashlib.sha256(raw).hexdigest()[:8]}{ext}"
         dest = (st.cfg.context_dir / rel).resolve()
         if not is_under_root(dest, st.cfg.context_dir):
-            return self._send({"ok": False, "error": "forbidden"}, 403)
+            return self._send(err_payload("api_err_forbidden"), 403)
+        link = None
         with project_mutation_lock(st.cfg):
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(raw)
             if key:
-                ctx = save_context(st, ns, key, image=rel)
-                if not ctx.get("ok"):
-                    return self._send(ctx, 400)
-        return self._send({"ok": True, "image": rel, "screenshot": rel})
+                if not st.notes.image(ns, key):  # vision translation keeps its first image
+                    ctx = save_context(st, ns, key, image=rel)
+                    if not ctx.get("ok"):
+                        return self._send(ctx, 400)
+                # A flat catalogue has namespace "": the key alone names the string.
+                from ..ops.screenshot_link import attach_screenshot
+
+                who = getattr(getattr(actor, "user", None), "username", None) or actor.kind
+                link = attach_screenshot(st.cfg, rel, ns, key, by=str(who))
+        return self._send({"ok": True, "image": rel, "screenshot": rel, "link": link})
 
     def _post_translate_enabled(self, url, body, st, actor, project):
         with project_mutation_lock(st.cfg):
@@ -459,23 +481,27 @@ class PostRoutesMixin:
 
     def _post_batch_keys(self, url, body, st, actor, project, *, action: str):
         """Batch verify/lock for the editor (Wave C)."""
-        from .auth import editor_identity
+        from .auth import editor_identity, locale_allowed
 
         items = body.get("items")
         if not isinstance(items, list) or not items:
-            return self._send({"ok": False, "error": "items[] required"}, 400)
+            return self._send(err_payload("api_err_items_required"), 400)
         if len(items) > 200:
-            return self._send({"ok": False, "error": "at most 200 items"}, 400)
+            return self._send(err_payload("api_err_at_most_200_items"), 400)
         edited_by, edited_by_name = editor_identity(actor)
         results = []
         ok_n = 0
         for raw in items:
             if not isinstance(raw, dict):
-                results.append({"ok": False, "error": "bad item"})
+                results.append(err_payload("api_err_bad_item"))
                 continue
             locale = str(raw.get("locale") or body.get("locale") or "")
             namespace = str(raw.get("namespace") or "")
             key = str(raw.get("key") or "")
+            if not locale_allowed(actor, locale):
+                results.append({"ok": False, "error": f"locale {locale} is not allowed for this user",
+                                "namespace": namespace, "key": key})
+                continue
             try:
                 _validate_scope(st, locale, namespace, write=True)
             except ScopeError as exc:
@@ -526,6 +552,30 @@ class PostRoutesMixin:
         result = add_project(body)
         return self._send(result, 200 if result.get("ok") else 400)
 
+    def _post_projects_pack(self, url, body, st, actor, project):
+        """Download one project or all of them as a .llmpack (ADR-174, Admin)."""
+        from .projects_pack import pack_download
+
+        result = pack_download(body)
+        return self._send(result, 200 if result.get("ok") else 400)
+
+    def _post_projects_restore(self, url, body, st, actor, project):
+        """Restore a .llmpack from a path on this machine: preview, then confirm (Admin)."""
+        from .projects_pack import restore_pack
+
+        result = restore_pack(body)
+        if result.get("ok") and not result.get("preview"):
+            self._forget_states([p["name"] for p in result["projects"]])
+        return self._send(result, 200 if result.get("ok") else 400)
+
+    def _post_projects_relocate(self, url, body, st, actor, project):
+        from .projects_pack import relocate
+
+        result = relocate(body)
+        if result.get("ok"):
+            self._forget_states([str(result["name"])])
+        return self._send(result, 200 if result.get("ok") else 400)
+
     def _post_agent_reject(self, url, body, st, actor, project):
         """Reject a batch of agent edits from the Home inbox (ADR-164)."""
         from .auth import editor_identity
@@ -560,18 +610,20 @@ class PostRoutesMixin:
             try:
                 raw = base64.b64decode(body["xlsx_base64"], validate=True)
             except (ValueError, TypeError):
-                return self._send({"ok": False, "error": "could not read the .xlsx bytes"}, 400)
+                return self._send(err_payload("api_err_could_not_read_the_xlsx_bytes"), 400)
             if len(raw) > 8 * 1024 * 1024:
-                return self._send({"ok": False, "error": "file exceeds 8 MiB"}, 400)
+                return self._send(err_payload("api_err_file_exceeds_8_mib"), 400)
             docs, error = explode_import_file(str(body.get("filename") or "upload.xlsx"), raw=raw)
             if error:
                 return self._send({"ok": False, "structural": error, "error": error}, 400)
-        result = import_documents(
-            st.cfg, st.catalog, docs,
-            locales=locs, dry_run=dry,
-            model=str(body.get("model") or "import"),
-            fmt=fmt if fmt in {"csv", "xliff", "json"} else None,
-        )
+        # The same lock as the CLI: an import must not interleave with a run or a save.
+        with nullcontext() if dry else project_mutation_lock(st.cfg):
+            result = import_documents(
+                st.cfg, st.catalog, docs,
+                locales=locs, dry_run=dry,
+                model=str(body.get("model") or "import"),
+                fmt=fmt if fmt in {"csv", "xliff", "json"} else None,
+            )
         if not dry and result.get("accepted"):
             refresh_sidecars_from_disk(st, bust_catalog=True)
         return self._send(result, 200 if result.get("ok") else 400)
@@ -677,7 +729,7 @@ class PostRoutesMixin:
 
         workflows = body.get("workflows")
         if not isinstance(workflows, dict):
-            return self._send({"ok": False, "error": "workflows object required"}, 400)
+            return self._send(err_payload("api_err_workflows_object_required"), 400)
         with project_mutation_lock(st.cfg):
             result = save_workflows(
                 st.cfg, workflows=workflows,
@@ -694,15 +746,15 @@ class PostRoutesMixin:
         target = str(body.get("toProject") or "").strip()
         spec = get_workflow(st.cfg, name)
         if spec is None:
-            return self._send({"ok": False, "error": f"unknown workflow {name!r}"}, 404)
+            return self._send(err_payload("api_err_unknown_workflow_x", name=name), 404)
         if not target:
-            return self._send({"ok": False, "error": "toProject required"}, 400)
+            return self._send(err_payload("api_err_toproject_required"), 400)
         try:
             dst = self._state(target)
         except ProjectAccessError as exc:
             return self._send({"ok": False, "error": str(exc)}, 403)
         except Exception:  # noqa: BLE001 - unknown project
-            return self._send({"ok": False, "error": f"unknown project {target!r}"}, 404)
+            return self._send(err_payload("api_err_unknown_project_x", name=target), 404)
         full = _spec_json(spec)
         row = {k: full[k] for k in ("script", "maxImproveLoops", "notify", "locales")}
         with project_mutation_lock(dst.cfg):
@@ -720,7 +772,7 @@ class PostRoutesMixin:
 
         rec = load_run(st.cfg, str(body.get("id") or ""))
         if rec is None:
-            return self._send({"ok": False, "error": "unknown workflow run"}, 404)
+            return self._send(err_payload("api_err_unknown_workflow_run"), 404)
         spec = get_workflow(st.cfg, str(rec.get("workflow"))) or WorkflowSpec(
             name=str(rec.get("workflow")),
         )
@@ -733,7 +785,7 @@ class PostRoutesMixin:
 
         run = cancel_run(st.cfg, str(body.get("id") or ""))
         if run is None:
-            return self._send({"ok": False, "error": "unknown workflow run"}, 404)
+            return self._send(err_payload("api_err_unknown_workflow_run"), 404)
         return self._send({"ok": True, "run": run})
 
     def _bust_branches_cache(self, st) -> None:
@@ -771,7 +823,7 @@ class PostRoutesMixin:
 
         choices = body.get("choices") or []
         if not isinstance(choices, list):
-            return self._send({"ok": False, "error": "choices must be a list"}, 400)
+            return self._send(err_payload("api_err_choices_must_be_a_list"), 400)
         with project_mutation_lock(st.cfg):
             result = merge_resolve(st.cfg, str(body.get("branch") or ""), choices=choices)
         if result.get("ok"):
@@ -824,7 +876,7 @@ class PostRoutesMixin:
             targets = list(getattr(st.cfg, "targets", None) or [])
             if not targets:
                 return self._send(
-                    {"ok": False, "error": "locale required (no active targets)"},
+                    err_payload("api_err_locale_required_no_active_targets"),
                     400,
                 )
             locale = targets[0]
@@ -869,7 +921,7 @@ class PostRoutesMixin:
 
     def _post_add_locale(self, url, body, st, actor, project):
         if not isinstance(body.get("locale"), str) or not _SAFE_COMPONENT.fullmatch(body["locale"]):
-            return self._send({"ok": False, "error": "invalid locale"}, 400)
+            return self._send(err_payload("api_err_invalid_locale"), 400)
         result = add_locale(st, body["locale"], body.get("model"))
         if result.get("ok"):
             try:
@@ -878,14 +930,13 @@ class PostRoutesMixin:
             except Exception as exc:
                 # TOML was already patched; surface parse/reload failures
                 # (e.g. stale web process missing newly allowed fields).
-                return self._send({
-                    "ok": False,
-                    "error": (
-                        f"{type(exc).__name__}: {exc}. "
-                        "Locale may already be in the TOML — restart "
-                        "`llm-localizator web` and reload."
+                return self._send(
+                    err_payload(
+                        "api_err_x_x_locale_may_already_be_in_the_toml_restart_ll",
+                        name=f"{type(exc).__name__}: {exc}",
                     ),
-                }, 500)
+                    500,
+                )
         return self._send(result, 200 if result.get("ok") else 400)
 
     def _post_remove_locale(self, url, body, st, actor, project):
@@ -893,7 +944,7 @@ class PostRoutesMixin:
         from ..projects.config import load_config as _load_cfg
 
         if not isinstance(body.get("locale"), str) or not _SAFE_COMPONENT.fullmatch(body["locale"]):
-            return self._send({"ok": False, "error": "invalid locale"}, 400)
+            return self._send(err_payload("api_err_invalid_locale"), 400)
         result = drop_locale(st.cfg, body["locale"])
         if result.get("ok") and st.cfg.config_path is not None:
             try:
@@ -915,7 +966,7 @@ class PostRoutesMixin:
             try:
                 xml = base64.b64decode(raw).decode("utf-8")
             except (ValueError, UnicodeDecodeError) as exc:
-                return self._send({"ok": False, "error": f"invalid TMX: {exc}"}, 400)
+                return self._send(err_payload("api_err_invalid_tmx_x", name=exc), 400)
         req = TmImportRequest(
             locale=str(body.get("locale") or ""),
             tmx=xml or None,
@@ -935,6 +986,11 @@ class PostRoutesMixin:
         locales = body.get("locales")
         if not locales and body.get("locale"):
             locales = [body["locale"]]
+        if not locales and not actor.is_admin:
+            # No locale means "all": for a restricted user that is all of theirs.
+            locales = self._allowed_locales(list(st.cfg.targets))
+            if not locales:
+                return self._send({"ok": False, "error": "no locale is allowed for this user"}, 403)
         if locales:
             for locale in locales:
                 _validate_scope(st, locale, "", write=True, allow_empty_namespace=True)
@@ -955,7 +1011,7 @@ class PostRoutesMixin:
         unmark = bool(body.get("unmark", False))
         source = st.catalog.load(st.cfg.source_locale, namespace)
         if key not in source:
-            return self._send({"ok": False, "error": f"{key} not in source"}, 400)
+            return self._send(err_payload("api_err_x_not_in_source", name=key), 400)
         # Write only this key (the source value when the target lacks it);
         # merge_for_write would fill every other missing key with source text.
         with _WRITE_LOCK:

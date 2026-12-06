@@ -21,7 +21,7 @@ _REAL_WHICH = shutil.which
 @pytest.fixture
 def no_tq(monkeypatch):
     def which(name, *args, **kwargs):
-        if name in ("tq", "taskqueue"):
+        if name in ("tq", "tqdaemon", "taskqueue"):
             return None
         return _REAL_WHICH(name, *args, **kwargs)
 
@@ -59,7 +59,7 @@ def test_documents_submit_refuses(no_tq, cfg, project_root) -> None:
     text = _refused(dispatch_op(cfg, "documents", {
         "locales": ["pl"], "doc_dir": str(doc.parent.parent), "submit": True, "confirm": True,
     }, actor_role="Admin"))
-    assert "tq" in text or "taskqueue" in text
+    assert "tq" in text or "tqdaemon" in text
 
 
 def test_web_model_eval_refuses(no_tq, monkeypatch) -> None:

@@ -17,7 +17,7 @@ the clone; sidecars follow `data_home`).
 
 | Field | Default | Notes |
 |-------|---------|-------|
-| `name` | *required* | Registry key and taskqueue project name |
+| `name` | *required* | Registry key and tqdaemon project name |
 | `source_locale` | `"en"` | The language file catalogues are authored in. Must not appear in `targets`. Remote units carry their own `source_locale` and are not limited to this value. |
 | `data_home` | `"engine"` | `engine` stores state/history/scores/TM/review/budget (and related sidecars) under `~/.llm_localize/data/<name>/` (or `$LLM_LOCALIZE_HOME/data/<name>/`). `project` keeps them beside this config (legacy). Catalogues and editorial prompt files always stay in the consumer. |
 
@@ -58,7 +58,7 @@ from. `sync` warns on any other branch and `sync --strict-branch` fails there.
 | Field | Default | Notes |
 |-------|---------|-------|
 | `targets` | `[]` | Locales to translate into. |
-| `frozen` | `[]` | Subset of `targets` skipped by default LLM sweeps (translate / improve / review / sync / documents / rescore and base taskqueue blueprints). Still appear in status, validate, and the web UI. Explicit `--locales` (or checking a frozen locale in Ops) still runs them. Leave at least one non-frozen target. See [ADR-16](decisions/ADR-16-frozen-locales.md). |
+| `frozen` | `[]` | Subset of `targets` skipped by default LLM sweeps (translate / improve / review / sync / documents / rescore and base tqdaemon blueprints). Still appear in status, validate, and the web UI. Explicit `--locales` (or checking a frozen locale in Ops) still runs them. Leave at least one non-frozen target. See [ADR-16](decisions/ADR-16-frozen-locales.md). |
 | `asap` | `[]` | Subset of `targets` preferred first in default sweeps (after pivot dependencies). Mutually exclusive with `frozen`. See [ADR-47](decisions/ADR-47-settings-providers-and-asap.md). |
 | `pivots` | `{}` | `{ "pt-BR" = "pt-PT" }` translates the variant with the reference supplied as context rather than from the source alone. The reference must itself be a target (or the source locale), and is automatically ordered first in a run. |
 
@@ -72,7 +72,7 @@ default = "llama3.2"
 ar = "qwen2.5:7b"     # RTL and CJK need the larger model
 ```
 
-This table also drives the GPU reservation in a generated taskqueue blueprint,
+This table also drives the GPU reservation in a generated tqdaemon blueprint,
 so a model missing from the VRAM table causes blueprint generation to fail
 loudly. See [taskqueue-integration.md](taskqueue-integration.md).
 
@@ -157,6 +157,7 @@ custom `url`.
 | `tm_write` | none | One extra memory that also receives human-approved text (never machine output); one memory per client or product line. |
 | `tm_semantic` | `false` | Use embedding similarity for TM near matches (n-gram default; MiniLM when `LLM_LOCALIZE_EMBEDDINGS=1`). |
 | `catalogue_semantic` | `false` | Inject similar live-catalogue English neighbours as few-shot examples (same embedding stack). Exact same-source siblings are always considered. |
+| `ui_context` | `false` | Add one `[on screen: …]` line per string from the captured screenshots (`capture-screens`): role, dialog or heading, width in px. Not part of the context fingerprint. Turn on only after a bakeoff shows it helps (ADR-12, ADR-170). |
 | `context_dir` | none | Directory of `<namespace>.json` translator notes. Optional for `po`/`arb`/`android-xml`. |
 | `examples_file` | none | JSON map `{locale: [[source, target], ...]}` of few-shot pairs (max 5 per locale). |
 | `register` | `"informal"` | `informal` or `formal` second-person guidance (and DeepL formality). |
@@ -434,7 +435,7 @@ second in-process phase so the card is not idle while models swap every key.
 also show **shared GPU memory** (~0.5–1 GiB): WDDM spill when VRAM is full, not
 necessarily a misconfigured `num_gpu`. Task Manager **3D** util can read ~30%
 while **Compute/CUDA** is 80–100% during decode; use `nvidia-smi` or the
-taskqueue metrics dialog for honest GPU util.
+tqdaemon metrics dialog for honest GPU util.
 
 If sustained Compute util stays low with shared memory present, some weights or
 KV cache are likely on host RAM despite `[provider.options] num_gpu = 99`. That
@@ -450,7 +451,7 @@ resume phase B only. Manual fallback: `llm-localizator rescore <project> --local
 words that the default planner would keep single-key (ICU always stays
 single-key). Helps `[translate] batch_size` matter for label-heavy namespaces.
 
-Regenerate taskqueue blueprints after changing models or `score_model`:
+Regenerate tqdaemon blueprints after changing models or `score_model`:
 `llm-localizator init --taskqueue` in the consumer repo, then `tq sync`.
 
 ### `[state]`
@@ -645,6 +646,7 @@ Enforced on the web save, verify and revert routes and on `draft accept`, not on
 |-------|---------|-------|
 | `accounts` | `false` | User accounts, login and roles for the web UI. Off: single user, no login page, the local browser is Admin. On: team mode (Admin, Supervisor, Developer, Translator). See [web.md → Accounts and login](web.md#accounts-and-login) (ADR-166) |
 | `runtime_path` | `""` | Where `llm-localizator runtime install` puts the shipped `i18n.js`, relative to the project root: a directory or a `.js` path ([web-runtime.md](web-runtime.md), ADR-118) |
+| `refresh_command` | `""` | What makes the running app serve edited catalogues (e.g. `npm run build`, `pip install -e .`); localization mode shows it when the app serves an older copy ([web-runtime.md](web-runtime.md#localization-mode-fix-texts-while-the-app-runs-adr-172), ADR-172) |
 | `qa_locales` | `[]` | Marker locales for painted-English QA (`en-XX` / `en-XA`). Enables the review-app language picker and `/en-XX/…` URL prefixes (ADR-110). **Omit or `[]` in production.** Never put these codes in `[locales].targets`. SPA consumers without llm_localizator web use `pseudo --locale en-XX` + storage-mode crawl instead — [consumer-localization-checklist.md](consumer-localization-checklist.md) |
 
 ```toml
@@ -704,6 +706,7 @@ Source code is never edited in any mode (ADR-32, ADR-55).
 | `exclude` | `[]` | Extra path fragments to skip, matched on whole path segments (`features/design` skips `features/design/x.tsx`, not `features/designSystem.tsx`). Cannot undo a built-in skip |
 | `unused_allow` | `[]` | Key globs that `validate --unused` (V41) never reports, for keys built at run time |
 | `unskip` | `[]` | Same segment matching. Put a soft-skipped path (docs, scripts, …) back. Cannot resurrect `node_modules` |
+| `routing_note` | scanner default | One line telling agents how a literal is routed in this project (e.g. `uiT("key", "fallback")` plus where keys go). Used in `agent-hardcoded`, `apply` and the Find strings agent prompts, instead of the scanner's generic wording. |
 | `t_functions` | `[]` | Names of your own translate wrappers (`trKey`, `myT`, `ui.say`): a literal passed to one is already routed, not hardcoded. A dotted name matches its last part too. |
 | `content_globs` | `[]` | Opt-in: files whose text people read although they are not pages, e.g. `["bot/replies/*.yml", "api/openapi.yaml"]`. Markdown, TOML and YAML matching a glob are read by the content scanner (YAML: `title`, `description`, `summary`, `label` … including `>`/`\|` blocks). Off by default because OpenAPI and config YAML are usually developer docs. Markdown under `content/`, `posts/`, `pages/`, `resources/`, `templates/` is read without it. A theme or starter repository ships sample posts there that are demo data, not its UI: add `"content/**"` to `exclude` |
 | `out_dir` | none | Where usage backreference artefacts are written |

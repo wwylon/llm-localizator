@@ -1,4 +1,4 @@
-"""Shared taskqueue submit for translate, improve, and rescore.
+"""Shared tqdaemon submit for translate, improve, and rescore.
 
 Translate still submits one task per locale (ADR-15). Improve and rescore
 keep one task that lists every locale.

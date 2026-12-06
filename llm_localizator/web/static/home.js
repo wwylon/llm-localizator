@@ -64,9 +64,91 @@
       else if (row.stale) label += " · " + uiT("home_stale", "{n} outdated").replace("{n}", String(row.stale));
       else if (row.missing) label += " · " + uiT("home_missing", "{n} missing").replace("{n}", String(row.missing));
       line.appendChild(el("span", "home-lang-label", label));
+      if (row.no_record) {
+        line.lastChild.textContent += " · " +
+          uiT("home_no_record", "{n} not recorded").replace("{n}", String(row.no_record));
+      }
       card.appendChild(line);
     });
+    card.appendChild(syncBlock());
     return card;
+  }
+
+  function syncBlock() {
+    var box = el("div", "home-sync");
+    var btn = el("button", "btn", uiT("home_sync", "Sync"));
+    btn.type = "button";
+    btn.title = uiT("home_sync_hint", "Count translations written outside this app, for example by an AI agent.");
+    var out = el("div", "home-sync-result");
+    out.setAttribute("aria-live", "polite");
+    box.appendChild(btn);
+    box.appendChild(out);
+
+    var chosen = null; // null: the server's default, the active languages
+    function run(dry) {
+      var body = { project: project(), dry_run: dry };
+      if (chosen) body.locales = chosen;
+      return LLMApi.apiPost("/api/ops/reconcile", body).then(function (res) {
+        if (!res || res.ok === false || !res.data) throw new Error((res && res.error) || "sync failed");
+        return res.data;
+      });
+    }
+    function fail(error) {
+      btn.disabled = false;
+      out.textContent = uiT("home_sync_failed", "Sync failed:") + " " + error.message;
+    }
+    function preview(data) {
+      btn.disabled = false;
+      out.replaceChildren();
+      Object.keys(data.byLocale || {}).sort().forEach(function (code) {
+        var c = data.byLocale[code];
+        out.appendChild(el("p", "field-hint", localeName(code) + ": " + uiT("home_sync_row",
+          "{record} to record, {outdated} still outdated, {same} same as English, {protected} protected")
+          .replace("{record}", String(c.record)).replace("{outdated}", String(c.outdated))
+          .replace("{same}", String(c.same_as_source)).replace("{protected}", String(c.conflict))));
+      });
+      var skipped = data.notChecked || [];
+      if (skipped.length) {
+        out.appendChild(el("p", "field-hint", uiT("home_sync_skipped", "{n} frozen languages not checked.")
+          .replace("{n}", String(skipped.length))));
+        var all = el("button", "btn", uiT("home_sync_include", "Check them too"));
+        all.type = "button";
+        all.addEventListener("click", function () {
+          all.disabled = true;
+          chosen = (data.checked || []).concat(skipped);
+          run(true).then(preview, fail);
+        });
+        out.appendChild(all);
+      }
+      if (!data.totals.record) {
+        out.appendChild(el("p", "field-hint", uiT("home_sync_none", "Nothing new to record.")));
+        return;
+      }
+      var apply = el("button", "btn btn-primary",
+        uiT("home_sync_apply", "Record {n} translations").replace("{n}", String(data.totals.record)));
+      apply.type = "button";
+      apply.addEventListener("click", function () {
+        apply.disabled = true;
+        run(false).then(load, fail);
+      });
+      out.appendChild(apply);
+    }
+    function repaint() {
+      return LLMApi.apiGet("/api/overview-stats", { project: project() }).then(function (stats) {
+        var card = box.parentNode;
+        if (!card) return;
+        var fresh = languagesCard(stats);
+        fresh.replaceChild(box, fresh.querySelector(".home-sync"));
+        card.replaceWith(fresh);
+      }).catch(function () {});
+    }
+    btn.addEventListener("click", function () {
+      chosen = null;
+      btn.disabled = true;
+      out.textContent = uiT("usage_loading", "Loading…");
+      run(true).then(function (data) { preview(data); return repaint(); }, fail);
+    });
+    return box;
   }
 
   function stepsCard(guide) {

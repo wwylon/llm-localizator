@@ -251,9 +251,9 @@ def run_doctor(
             ))
 
     if shutil.which("tq"):
-        checks.append(Check("taskqueue", "ok", "tq found on PATH"))
+        checks.append(Check("tqdaemon", "ok", "tq found on PATH"))
     else:
-        checks.append(Check("taskqueue", "warn", "tq not on PATH (submit commands need it)"))
+        checks.append(Check("tqdaemon", "warn", "tq not on PATH (submit commands need it; pip install tqdaemon)"))
 
     if cfg is not None:
         checks.append(Check("config", "ok", str(cfg.config_path or cfg.root)))
@@ -481,6 +481,12 @@ def consumer_checks(cfg) -> list[Check]:
     if not getattr(cfg, "translate_approach", ""):
         out.append(Check("approach", "warn",
                          "no approach chosen; see `llm-localizator approach` (ADR-123)"))
+    try:
+        from .projects.catalog_reach import catalog_reach_warnings
+
+        out.extend(Check("locale-files", "warn", w) for w in catalog_reach_warnings(cfg))
+    except Exception as exc:  # noqa: BLE001 - a doctor never crashes
+        out.append(Check("locale-files", "warn", f"locale file check failed: {exc}"))
     if getattr(cfg, "web_runtime_path", ""):
         from .ops.web_runtime import op_runtime
 

@@ -202,6 +202,12 @@ def test_qa_locale_staleness(consumer) -> None:
     assert row["state"] == "stale" and row["changed"] == 1 and row["missing"] == 0
 
 
+def test_qa_locale_with_key_ids_is_current(consumer) -> None:
+    consumer.qa_locales = ["en-XX"]
+    assert op_pseudo(consumer, PseudoRequest(locale="en-XX", key_ids=True)).ok
+    assert op_check_keys(consumer).data["qa"][0]["state"] == "current"
+
+
 def test_unconfigured_qa_locale_without_a_file_is_skipped(consumer) -> None:
     catalog = build_catalog(consumer.catalog_format, consumer.root, consumer.catalog_path, "en")
     assert catalog.load("en-XX", None) == {}

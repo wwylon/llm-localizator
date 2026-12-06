@@ -207,7 +207,7 @@ DEFECTS: list[Defect] = [
            "إذا استمرت هذه المشكلة محليًا\\", "backslash", ("V39",), True,
            {"model": "translategemma:4b", "provider": "local", "status": "machine"}),
     Defect("cjk-ar", "ar", "play", "tableJoin",
-           "انضم إلى الطاولة 次级人员", "foreign-script", ("V21",), True, _SMALL),
+           "انضم إلى الطاولة 次级人员", "foreign-script", ("V53",), True, _SMALL),
     Defect("latin-ar-a", "ar", "app", "signIn",
            "Access تسجيل الدخول", "latin-leftover", ("V21",), False, _SMALL),
     Defect("latin-ar-b", "ar", "play", "noTables",

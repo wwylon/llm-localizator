@@ -314,9 +314,9 @@ hits in `[prompt] tm_dir` (default `.llm-tm`) skip the LLM; near matches only
 seed few-shot examples. Glossary may be a single JSON file or a directory
 (`global.json` + domain files) — see [configuration.md](configuration.md).
 
-### Queue via taskqueue (recommended for GPU projects)
+### Queue via tqdaemon (recommended for GPU projects)
 
-If the project uses taskqueue, queue the translation job instead of blocking
+If the project uses tqdaemon, queue the translation job instead of blocking
 the terminal:
 
 ```bash

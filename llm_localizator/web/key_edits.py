@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import subprocess
 
+from ..catalog.action_log import log_action
 from ..catalog.io import atomic_write_text
 from ..catalog.mutation_lock import project_mutation_lock
 from ..catalog.state import now_iso
@@ -16,6 +17,7 @@ from ..core.validate import validate_translation_detailed
 from ..pipeline.recording import record_candidate
 from ..core.quality import score_translation
 from ..projects.context import write_context_entry
+from .api_messages import err_payload
 from .server_logic import (
     AppState,
     _SAFE_NAMESPACE,
@@ -55,7 +57,7 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
         return {"ok": False, "error": str(exc)}
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
-        return {"ok": False, "error": f"{key} is not in the source locale"}
+        return err_payload("api_err_x_is_not_in_the_source_locale", name=key)
 
     from ..catalog.provenance import PROVIDERS
 
@@ -67,7 +69,7 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
     elif raw_provider in {"null", "local"}:
         channel = "ollama"
     else:
-        return {"ok": False, "error": f"unknown provider {provider!r}"}
+        return err_payload("api_err_unknown_provider_x", name=provider)
 
     editor_id = (str(edited_by).strip() or None) if edited_by else None
     editor_name = (str(edited_by_name).strip() or None) if edited_by_name else None
@@ -96,10 +98,9 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
 
     fk = full_key or st.notes.full_key(namespace, key)
     if full_value is not None and (not fk or fk not in source):
-        return {
-            "ok": False,
-            "error": "fullValue was sent but this key has no fullKey in the source catalogue",
-        }
+        return err_payload(
+            "api_err_fullvalue_was_sent_but_this_key_has_no_fullkey_i",
+        )
     fk_val = None
     if fk and fk in source:
         fk_val = st.catalog.load(locale, namespace).get(fk)
@@ -199,6 +200,10 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
                 hist.append(hist_locale, event)
             for hist_locale in {loc for loc, _event in pending_history}:
                 hist.compact(hist_locale)
+        if pending_history:
+            log_action(st.cfg, "save", source="web", user=editor_name or editor_id or "",
+                       locales=sorted({loc for loc, _event in pending_history}),
+                       summary=f"{len(pending_history)} value(s)")
             if editor_id:
                 from ..catalog.translator_activity import append_activity
 
@@ -265,7 +270,7 @@ def validate_key(st: AppState, locale: str, namespace: str, key: str, value: str
         return {"ok": False, "error": str(exc)}
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
-        return {"ok": False, "error": f"{key} is not in the source locale"}
+        return err_payload("api_err_x_is_not_in_the_source_locale", name=key)
     fk = st.notes.full_key(namespace, key)
     fk_val = full_value
     if fk_val is None and fk:
@@ -291,10 +296,10 @@ def set_locked(st: AppState, locale: str, namespace: str, key: str, *, locked: b
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
     if st.store is None:
-        return {"ok": False, "error": "no state directory"}
+        return err_payload("api_err_no_state_directory")
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
-        return {"ok": False, "error": f"{key} is not in the source locale"}
+        return err_payload("api_err_x_is_not_in_the_source_locale", name=key)
     from ..catalog.state import state_key
 
     sk = state_key(namespace, key)
@@ -370,6 +375,9 @@ def verify_key(
     )
     if result.get("ok"):
         patch_caches_after_save(st, locale, namespace, key)
+        if not result.get("dry_run"):
+            log_action(st.cfg, "verify" if verify else "unverify", source="web",
+                       user=edited_by_name or edited_by or "", locales=[locale], summary=f"{namespace}.{key}")
         if edited_by and not result.get("dry_run"):
             from ..catalog.translator_activity import append_activity
 
@@ -397,13 +405,13 @@ def mark_example(st: AppState, locale: str, namespace: str, key: str) -> dict:
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
     if not st.cfg.examples_file:
-        return {"ok": False, "error": "no [prompt] examples_file configured"}
+        return err_payload("api_err_no_prompt_examples_file_configured")
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
-        return {"ok": False, "error": f"{key} is not in the source locale"}
+        return err_payload("api_err_x_is_not_in_the_source_locale", name=key)
     target = st.catalog.load(locale, namespace)
     if key not in target or not str(target[key]).strip():
-        return {"ok": False, "error": f"{key} has no translation in {locale}"}
+        return err_payload("api_err_x_has_no_translation_in_x", name=key)
     written = append_example(st.cfg.examples_file, locale, source[key], target[key])
     if not written:
         return {"ok": True, "added": False, "reason": "duplicate or at capacity"}
@@ -420,12 +428,12 @@ def save_context(
     tags: list[str] | str | None = None,
 ) -> dict:
     if not isinstance(namespace, str) or (namespace and not _SAFE_NAMESPACE.fullmatch(namespace)):
-        return {"ok": False, "error": "invalid namespace"}
+        return err_payload("api_err_invalid_namespace")
     if not st.cfg.context_dir:
-        return {"ok": False, "error": "no context directory configured"}
+        return err_payload("api_err_no_context_directory_configured")
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
-        return {"ok": False, "error": f"{key} is not in the source locale"}
+        return err_payload("api_err_x_is_not_in_the_source_locale", name=key)
     patch: dict = {}
     if note is not None:
         patch["note"] = note
@@ -452,7 +460,7 @@ def save_context(
 def set_translate_enabled(st: AppState, enabled: bool) -> dict:
     config_path = st.cfg.config_path
     if config_path is None:
-        return {"ok": False, "error": "no config path"}
+        return err_payload("api_err_no_config_path")
     # Full TOML read-modify-write under the project mutation lock (callers may
     # already hold it — ADR-24 locks are re-entrant in-process).
     with project_mutation_lock(st.cfg):

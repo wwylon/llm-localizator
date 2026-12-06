@@ -67,6 +67,7 @@ def scanner_from_config(cfg, adapter: str | None = None) -> Scanner:
         t_functions=cfg.scan_t_functions, content_globs=cfg.scan_content_globs,
     )
     scanner.directive_aliases = cfg.scan_directive_aliases
+    scanner.routing_override = getattr(cfg, "scan_routing_note", "") or ""
     return scanner
 
 

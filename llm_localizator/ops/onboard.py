@@ -8,7 +8,7 @@ TOML or a hunt through the docs:
    recorded in ``.llm-localize.toml``;
 3. the shipped runtime installed only with ``install_runtime``, since it writes a
    file into the app;
-4. taskqueue registration checked. ``~/.taskqueue/projects.yaml`` is never
+4. tqdaemon registration checked. ``~/.taskqueue/projects.yaml`` is never
    edited; onboard prints the exact entry instead;
 5. the next commands: ``guide``, ``check-keys``, ``glossary-propose`` and ``cycle``.
 """
@@ -35,12 +35,23 @@ def _set_toml(path: Path, table: str, key: str, value) -> None:
 
 
 def _tq_knows(name: str) -> bool | None:
-    """Whether ``~/.taskqueue/projects.yaml`` lists the project; None when unknown."""
+    """Whether tqdaemon's ``projects.yaml`` lists the project; None when unknown.
+
+    The file lives in the tqdaemon home (``~/.tqdaemon``); ``~/.taskqueue`` is the pre-rename location.
+    """
+    from .queue import tq_home
+
     try:
         import yaml
-
-        data = yaml.safe_load((Path.home() / ".taskqueue" / "projects.yaml").read_text(encoding="utf-8"))
-    except (OSError, ValueError, ImportError):
+    except ImportError:
+        return None
+    for home in (tq_home(), Path.home() / ".taskqueue"):
+        try:
+            data = yaml.safe_load((home / "projects.yaml").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        break
+    else:
         return None
     if isinstance(data, dict):
         projects = data.get("projects", data)

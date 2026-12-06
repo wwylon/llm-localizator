@@ -566,9 +566,12 @@ def safe_collection_path(cfg: ProjectConfig, name: str, locale: str, rel: str) -
         raise ValueError(f"collection {name!r} has no directory")
     if not rel or rel.startswith(("/", "\\")) or ".." in Path(rel).parts:
         raise ValueError(f"invalid path {rel!r}")
+    # The locale is part of the path: only configured ones, or ``..`` and absolute paths escape the root.
+    if locale not in {cfg.source_locale, *cfg.targets}:
+        raise ValueError(f"invalid locale {locale!r}")
     root = (coll.root / locale).resolve()
     path = (root / rel).resolve()
-    if not path.is_relative_to(root):
+    if not root.is_relative_to(coll.root.resolve()) or not path.is_relative_to(root):
         raise ValueError(f"invalid path {rel!r}")
     return path
 

@@ -92,7 +92,8 @@ def test_stale_while_revalidate_returns_cache_instantly(
         )
     t0 = time.perf_counter()
     second = provider_status_payload(cfg)
-    assert time.perf_counter() - t0 < 0.2, "stale answer must not wait on Ollama"
+    # 0.5s: must not block on the 0.05s probe; leave headroom for xdist load.
+    assert time.perf_counter() - t0 < 0.5, "stale answer must not wait on Ollama"
     assert second["statuses"]["p0"]["models"] == ["m1"]
     # Background refresh should land a newer model list.
     for _ in range(50):

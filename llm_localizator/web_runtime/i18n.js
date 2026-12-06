@@ -1,4 +1,4 @@
-/*! llm-localizator web runtime v1.0.0 — shipped by `llm-localizator runtime install`.
+/*! llm-localizator web runtime v1.1.0 — shipped by `llm-localizator runtime install`.
  * Do not edit this copy: configure it with window.I18N_CONFIG (i18n.config.js) and
  * refresh it with `llm-localizator runtime update <project>`. Spec: docs/web-runtime.md.
  *
@@ -32,13 +32,15 @@
  *   skipSelector —                  never touch nodes inside this selector (raw templates)
  *   rtl         ['ar','he',…]       base codes that get dir="rtl"
  *   textScale   {zh:1.15,ja:1.1,ko:1.1}  body zoom per base code (px-based CSS)
- *   overlay     —                   {enabled, api, project, flatNs, localOnly}: the
- *                                   llm-localizator translator overlay, localhost + ?translate=1
+ *   overlay     —                   {enabled, api, project, flatNs, localOnly, hotkey, button,
+ *                                   liveCatalog}: localization mode on localhost (ADR-172) —
+ *                                   Ctrl+Shift+L or the floating button; ?translate=1 still
+ *                                   loads the older CTRL-inspect overlay
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var cfg = global.I18N_CONFIG || {};
   var SOURCE = cfg.source || 'en';
   var BASE = cfg.base || '/static/locales';
@@ -168,6 +170,8 @@
   }
 
   var dicts = { src: {}, cur: {} };
+  // What the app served for this locale, before localization mode patched anything (ADR-172).
+  var served = {};
 
   // ---- ICU subset: {name}, plural (=n, categories, #), selectordinal, select ----
   var rules = {};
@@ -349,6 +353,7 @@
   if (SYNC) {
     dicts.src = loadSync(SOURCE);
     dicts.cur = locale === SOURCE ? dicts.src : loadSync(locale);
+    served = Object.assign({}, dicts.cur);
     startObserver();
     whenDomReady(function () { applyDOM(); });
     ready = Promise.resolve();
@@ -357,6 +362,7 @@
       .then(function (res) {
         dicts.src = res[0] || {};
         dicts.cur = res[1] || dicts.src;
+        served = Object.assign({}, dicts.cur);
         startObserver();
         whenDomReady(function () { applyDOM(); });
       });
@@ -379,21 +385,170 @@
     var stored = lsGet(OVERLAY_FLAG);
     return stored === '1' || (stored == null && q === '1');
   }
-  function loadOverlay() {
-    var o = cfg.overlay;
-    if (!overlayWanted(o)) return false;
-    var api = String(o.api || 'http://127.0.0.1:8770').replace(/\/+$/, '');
+  function overlayApi(o) { return String(o.api || 'http://127.0.0.1:8770').replace(/\/+$/, ''); }
+  function onLoopback(o) {
+    if (!o || !o.enabled || !doc) return false;
+    var host = '';
+    try { host = global.location.hostname; } catch (e) { return false; }
+    return o.localOnly === false || LOOPBACK.indexOf(host) >= 0;
+  }
+  function labelOf(e) { return e.namespace ? e.namespace + '.' + e.key : e.key; }
+  function installBridge(o) {
+    if (global.__LLM_TRANSLATOR__) return;
     global.__LLM_TRANSLATOR__ = {
       locale: function () { return locale; },
       catalogLocale: function () { return locale; },
       project: function () { return o.project || ''; },
+      api: overlayApi(o),
+      flatNs: o.flatNs != null ? o.flatNs : '',
+      source: SOURCE,
+      liveCatalog: !!o.liveCatalog,
+      // What the app itself served for a key (before any fix shown by localization mode).
+      served: function (key) { return Object.prototype.hasOwnProperty.call(served, key) ? served[key] : null; },
+      current: function (key) { return dicts.cur[key]; },
+      sourceText: function (key) { return dicts.src[key]; },
       applyTranslation: function (e) {
         if (!e || !e.key) return;
         if (dicts.cur === dicts.src) dicts.cur = Object.assign({}, dicts.src);
-        dicts.cur[e.key] = e.value;
+        dicts.cur[e.flat === false ? labelOf(e) : e.key] = e.value;
         applyDOM();
       },
+      applyCatalog: function (values) {
+        if (!values) return;
+        if (dicts.cur === dicts.src) dicts.cur = Object.assign({}, dicts.src);
+        Object.keys(values).forEach(function (k) { dicts.cur[k] = values[k]; });
+        applyDOM();
+      },
+      whenReady: function () { return ready; },
     };
+  }
+
+  // ---- localization mode (ADR-172): Ctrl+Shift+L or the floating button, localhost only ----
+  var LOC_FLAG = 'llm_locmode';
+  var LOC_USED = 'llm_locmode_used';
+  var LOC_POS = 'llm_locmode_pos';
+  var LOC_HIDDEN = 'llm_locmode_button_hidden';
+  var locButton = null;
+  var locLoading = false;
+  function parseHotkey(spec) {
+    if (spec === false || spec === '' || spec == null && spec !== undefined) return null;
+    var parts = String(spec || 'ctrl+shift+l').toLowerCase().split('+');
+    return {
+      ctrl: parts.indexOf('ctrl') >= 0, shift: parts.indexOf('shift') >= 0, alt: parts.indexOf('alt') >= 0,
+      key: parts[parts.length - 1],
+    };
+  }
+  function hotkeyHit(hk, e) {
+    if (!hk || !e.key) return false;
+    return String(e.key).toLowerCase() === hk.key && hk.ctrl === !!(e.ctrlKey || e.metaKey) &&
+      hk.shift === !!e.shiftKey && hk.alt === !!e.altKey;
+  }
+  function toggleLocMode() {
+    lsSet(LOC_USED, '1');
+    if (global.LlmLocMode) { global.LlmLocMode.toggle(); return; }
+    lsSet(LOC_FLAG, '1');
+    startLocMode();
+  }
+  function startLocMode() {
+    if (global.LlmLocMode) { global.LlmLocMode.start(); return; }
+    if (locLoading) return;
+    locLoading = true;
+    var s = doc.createElement('script');
+    s.src = overlayApi(cfg.overlay) + '/locmode.js';
+    s.async = true;
+    s.onload = function () { if (global.LlmLocMode) global.LlmLocMode.start(); };
+    s.onerror = function () {
+      locLoading = false;
+      if (locButton) {
+        locButton.setAttribute('data-state', 'offline');
+        locButton.title = 'llm-localizator web is not answering at ' + overlayApi(cfg.overlay) +
+          ' — start it with: llm-localizator web';
+      }
+    };
+    (doc.head || doc.documentElement).appendChild(s);
+  }
+  function makeButton() {
+    var b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'llm-locmode-button';
+    b.textContent = 'Aa';
+    b.title = 'Localization mode (' + (cfg.overlay.hotkey || 'Ctrl+Shift+L') + ')';
+    b.setAttribute('aria-label', 'Localization mode');
+    b.style.cssText = 'position:fixed;z-index:2147483646;right:16px;bottom:16px;min-width:40px;height:40px;' +
+      'border-radius:20px;border:1px solid #3d6b99;background:#fff;color:#3d6b99;font:600 14px system-ui,sans-serif;' +
+      'box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;padding:0 10px;touch-action:none';
+    try {
+      var pos = JSON.parse(lsGet(LOC_POS) || 'null');
+      if (pos && typeof pos.right === 'number') {
+        b.style.right = pos.right + 'px';
+        b.style.bottom = pos.bottom + 'px';
+      }
+    } catch (e) { /* bad json */ }
+    var drag = null;
+    b.addEventListener('pointerdown', function (e) {
+      drag = { x: e.clientX, y: e.clientY, right: parseInt(b.style.right, 10), bottom: parseInt(b.style.bottom, 10),
+        moved: false };
+      try { b.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+    });
+    b.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      var dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      drag.moved = true;
+      b.style.right = Math.max(0, drag.right - dx) + 'px';
+      b.style.bottom = Math.max(0, drag.bottom - dy) + 'px';
+    });
+    b.addEventListener('pointerup', function () {
+      if (drag && drag.moved) {
+        lsSet(LOC_POS, JSON.stringify({ right: parseInt(b.style.right, 10), bottom: parseInt(b.style.bottom, 10) }));
+        b.setAttribute('data-dragged', '1');
+      }
+      drag = null;
+    });
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (b.getAttribute('data-dragged') === '1') { b.removeAttribute('data-dragged'); return; }
+      toggleLocMode();
+    });
+    return b;
+  }
+  function setupLocMode() {
+    var o = cfg.overlay;
+    if (!onLoopback(o)) return false;
+    installBridge(o);
+    var hk = parseHotkey(o.hotkey);
+    if (hk) {
+      doc.addEventListener('keydown', function (e) {
+        if (!hotkeyHit(hk, e)) return;
+        e.preventDefault();
+        toggleLocMode();
+      }, true);
+    }
+    var wantButton = o.button == null ? true : o.button;
+    if (wantButton === 'auto') wantButton = lsGet(LOC_USED) === '1';
+    if (wantButton && lsGet(LOC_HIDDEN) !== '1') {
+      whenDomReady(function () {
+        locButton = makeButton();
+        global.__LLM_TRANSLATOR__.button = locButton;
+        doc.body.appendChild(locButton);
+      });
+    }
+    global.__LLM_TRANSLATOR__.hideButton = function () {
+      lsSet(LOC_HIDDEN, '1');
+      if (locButton) locButton.remove();
+    };
+    global.__LLM_TRANSLATOR__.showButton = function () { lsDel(LOC_HIDDEN); };
+    if (lsGet(LOC_FLAG) === '1') ready.then(function () { whenDomReady(startLocMode); });
+    return true;
+  }
+
+  function loadOverlay() {
+    var o = cfg.overlay;
+    if (!overlayWanted(o)) return false;
+    var api = overlayApi(o);
+    installBridge(o);
     var s = doc.createElement('script');
     s.src = api + '/overlay.js';
     s.async = true;
@@ -405,6 +560,7 @@
     return true;
   }
   var overlayLoaded = loadOverlay();
+  var locModeAvailable = setupLocMode();
 
   global.i18n = {
     version: VERSION,
@@ -418,6 +574,8 @@
     get dir() { return dir; },
     get isQa() { return QA_LOCALES.indexOf(locale) >= 0; },
     get overlay() { return overlayLoaded; },
+    get localizationMode() { return locModeAvailable; },
+    toggleLocalizationMode: function () { if (locModeAvailable) toggleLocMode(); },
     source: SOURCE,
     locales: SUPPORTED.slice(),
     whenReady: function () { return ready; },

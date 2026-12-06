@@ -7,7 +7,7 @@ and a validation finding is far more useful next to the string it is about.
     llm-localizator web bridge          # http://127.0.0.1:8770
 
 All registered projects are available via a project switcher -- no restart
-needed to compare bridge vs taskqueue. Deliberately local-only: binds
+needed to compare bridge vs tqdaemon. Deliberately local-only: binds
 127.0.0.1. POSTs need the session token printed at startup (ADR-33).
 """
 
@@ -139,7 +139,8 @@ def _validate_scope(
         namespace and namespace != "__all__" and not _SAFE_NAMESPACE.fullmatch(namespace)
     ):
         raise ScopeError("invalid namespace")
-    if write and not namespace and not allow_empty_namespace:
+    # A flat catalogue (one file per locale) has the single namespace "", so writing to it is allowed.
+    if write and not namespace and not allow_empty_namespace and "" not in st.namespaces():
         raise ScopeError("namespace is required")
     if write and locale not in st.cfg.targets:
         raise ScopeError(f"{locale!r} is not a configured target locale")
@@ -177,7 +178,9 @@ _SHELL_STATIC_DIR = Path(__file__).parent / "static"
 _SHELL_STATIC = {
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/shell.js": ("shell.js", "application/javascript; charset=utf-8"),
+    "/static/project-pack.js": ("project-pack.js", "application/javascript; charset=utf-8"),
     "/static/ui-locale.js": ("ui-locale.js", "application/javascript; charset=utf-8"),
+    "/static/locmode-ui.js": ("locmode-ui.js", "application/javascript; charset=utf-8"),
     "/static/api.js": ("api.js", "application/javascript; charset=utf-8"),
     "/static/request-health.js": ("request-health.js", "application/javascript; charset=utf-8"),
     "/static/a11y.js": ("a11y.js", "application/javascript; charset=utf-8"),
@@ -189,6 +192,13 @@ _SHELL_STATIC = {
     "/static/home.js": ("home.js", "application/javascript; charset=utf-8"),
     "/static/placeholders.js": ("placeholders.js", "application/javascript; charset=utf-8"),
     "/static/editor-memory.js": ("editor-memory.js", "application/javascript; charset=utf-8"),
+    "/static/editor-state.js": ("editor-state.js", "application/javascript; charset=utf-8"),
+    "/static/editor-toolbar.js": ("editor-toolbar.js", "application/javascript; charset=utf-8"),
+    "/static/editor-bulk.js": ("editor-bulk.js", "application/javascript; charset=utf-8"),
+    "/static/editor-pane.js": ("editor-pane.js", "application/javascript; charset=utf-8"),
+    "/static/editor-memory-history.js": ("editor-memory-history.js", "application/javascript; charset=utf-8"),
+    "/static/editor-documents.js": ("editor-documents.js", "application/javascript; charset=utf-8"),
+    "/static/editor-screens.js": ("editor-screens.js", "application/javascript; charset=utf-8"),
     "/static/editor.js": ("editor.js", "application/javascript; charset=utf-8"),
     "/static/ops.js": ("ops.js", "application/javascript; charset=utf-8"),
     "/static/tm.js": ("tm.js", "application/javascript; charset=utf-8"),
@@ -205,6 +215,8 @@ _SHELL_STATIC = {
     "/static/setup.js": ("setup.js", "application/javascript; charset=utf-8"),
     "/static/help.js": ("help.js", "application/javascript; charset=utf-8"),
     "/static/users.js": ("users.js", "application/javascript; charset=utf-8"),
+    "/static/history.js": ("history.js", "application/javascript; charset=utf-8"),
+    "/static/screens.js": ("screens.js", "application/javascript; charset=utf-8"),
     "/static/translator-activity.js": (
         "translator-activity.js", "application/javascript; charset=utf-8",
     ),
@@ -321,7 +333,7 @@ def invalidate_caches(st: AppState) -> None:
         st._places_cache = None
     # Analysis report cache lives on the handlers module (bands/fuzzy variants).
     try:
-        from . import handlers_get as _hg
+        from . import handlers_get_reports as _hg
 
         _hg._ANALYSIS_CACHE.clear()
     except Exception:
@@ -551,6 +563,7 @@ def refresh_sidecars_from_disk(st: AppState, *, bust_catalog: bool = False) -> N
 #: Ops that write state/scores/history on disk via a fresh store (not ``st.store``).
 _OPS_REFRESH_SIDECARS = frozenset({
     "adopt",
+    "reconcile",
     "apply",
     "scan_decide",
     "scan-decide",
@@ -558,7 +571,7 @@ _OPS_REFRESH_SIDECARS = frozenset({
     "migrate_state",
     "migrate-state",
 })
-_OPS_BUST_CATALOG = frozenset({"import", "apply", "scan_decide", "scan-decide"})
+_OPS_BUST_CATALOG = frozenset({"reconcile", "import", "apply", "scan_decide", "scan-decide"})
 
 
 def _coverage_bucket(st: AppState, locale: str, namespace: str, key: str) -> str:

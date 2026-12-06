@@ -41,8 +41,23 @@
       .join("&");
   }
 
+  function localizeError(data) {
+    if (!data || typeof data !== "object" || !data.error_key || !global.uiT) return data;
+    var t = global.uiT(data.error_key);
+    if (!t || t === data.error_key) return data;
+    var args = data.error_args;
+    if (args && typeof args === "object") {
+      Object.keys(args).forEach(function (k) {
+        t = t.split("{" + k + "}").join(String(args[k]));
+      });
+    }
+    data.error = t;
+    return data;
+  }
+
   function readJson(r) {
     return r.json().catch(function () { return {}; }).then(function (data) {
+      if (data && typeof data === "object") localizeError(data);
       if (!r.ok && data && typeof data === "object") {
         if (!data.error) data.error = "HTTP " + r.status;
         data.status = r.status;
@@ -50,16 +65,9 @@
           data.authError = true;
           try {
             if (global.LLMChrome && typeof global.LLMChrome.toast === "function") {
-              global.LLMChrome.toast(
-                r.status === 401
-                  ? (global.uiT
-                    ? global.uiT("api_sign_in_required", "Sign in required (session expired or missing token).")
-                    : "Sign in required (session expired or missing token).")
-                  : (global.uiT
-                    ? global.uiT("api_not_allowed", "Not allowed for this account or locale.")
-                    : "Not allowed for this account or locale."),
-                "warn"
-              );
+              var authKey = r.status === 401 ? "api_sign_in_required" : "api_not_allowed";
+              var authMsg = global.uiT ? global.uiT(authKey) : authKey;
+              global.LLMChrome.toast(authMsg, "warn");
             }
           } catch (err) { /* ignore */ }
         }

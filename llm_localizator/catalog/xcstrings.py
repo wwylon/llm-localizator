@@ -127,6 +127,13 @@ class XcstringsCatalog(MultilangJsonCatalog):
         # Xcode treats the key as the source text when the source has no localization.
         return key if locale == self.source_locale else None
 
+    def merge_for_write(
+        self, source: FlatMessages, existing: FlatMessages, updates: FlatMessages
+    ) -> FlatMessages:
+        """No source fallback: Xcode would show the English as a finished translation."""
+        known = {**existing, **updates}
+        return {k: known[k] for k in source if k in known}
+
     def load(self, locale: str, namespace: str | None = None) -> FlatMessages:
         raw = self._load_raw(self.path_for(locale, namespace))
         out: FlatMessages = {}

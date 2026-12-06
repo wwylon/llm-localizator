@@ -79,9 +79,15 @@ class _PhpSyntax(ValueError):
     pass
 
 
+_PREAMBLE_RE = re.compile(
+    r"""/\*.*?\*/|//[^\n]*|#[^\n]*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|(?P<ret>\breturn\b)""",
+    re.DOTALL,
+)
+
+
 def _tokens(text: str) -> list[tuple[str, str]]:
     body = text
-    start = body.find("return")
+    start = next((m.start() for m in _PREAMBLE_RE.finditer(body) if m.group("ret")), -1)
     if start < 0:
         raise _PhpSyntax("no `return` statement")
     out: list[tuple[str, str]] = []
@@ -100,7 +106,9 @@ def _tokens(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def _parse_tokens(tokens: list[tuple[str, str]]) -> FlatMessages:
+def _parse_tokens(
+    tokens: list[tuple[str, str]], paths: dict[str, tuple[str, ...]] | None = None
+) -> FlatMessages:
     pos = 0
 
     def peek() -> tuple[str, str]:
@@ -123,7 +131,7 @@ def _parse_tokens(tokens: list[tuple[str, str]]) -> FlatMessages:
             parts.append(_php_literal(take("str")))
         return "".join(parts)
 
-    def array(prefix: str, out: FlatMessages) -> None:
+    def array(prefix: str, out: FlatMessages, trail: tuple[str, ...] = ()) -> None:
         nonlocal pos
         take("open")
         while True:
@@ -135,9 +143,11 @@ def _parse_tokens(tokens: list[tuple[str, str]]) -> FlatMessages:
             take("arrow")
             full = f"{prefix}.{key}" if prefix else key
             if peek()[0] == "open":
-                array(full, out)
+                array(full, out, (*trail, key))
             else:
                 out[full] = string_expr()
+                if paths is not None:
+                    paths[full] = (*trail, key)
             if peek() == ("punct", ","):
                 pos += 1
             elif peek()[0] != "close":
@@ -184,10 +194,24 @@ def _render_php_value(val, indent: int) -> list[str]:
     return [pad + _php_quote(str(val))]
 
 
-def _render_php(messages: FlatMessages) -> str:
+def _tree(messages: FlatMessages, paths: dict[str, tuple[str, ...]]) -> dict:
+    """Nest *messages*; a key that was read keeps its own path, dots and all."""
     from .json_nested import unflatten_messages
 
-    tree = unflatten_messages(messages)
+    dotted = {k: paths[k] for k in messages if any("." in part for part in paths.get(k, ()))}
+    tree = unflatten_messages({k: v for k, v in messages.items() if k not in dotted})
+    for key, trail in dotted.items():
+        node = tree
+        for part in trail[:-1]:
+            node = node.setdefault(part, {})
+            if not isinstance(node, dict):
+                raise ValueError(f"key {key!r} collides with a scalar key")
+        node[trail[-1]] = messages[key]
+    return tree
+
+
+def _render_php(messages: FlatMessages, paths: dict[str, tuple[str, ...]]) -> str:
+    tree = _tree(messages, paths)
     lines = ["<?php", "return ["]
     for key, val in sorted(tree.items()):
         if isinstance(val, dict):
@@ -230,6 +254,14 @@ class PhpArrayCatalog(Catalog):
             path, "php-array",
             lambda t: bool(re.search(r"^\s*(//|#|/\*)", t, re.MULTILINE)),
         )
-        payload = _render_php(messages)
+        paths: dict[str, tuple[str, ...]] = {}
+        # The source gives the shape of new keys; the file itself wins.
+        for known in (self.path_for(self.source_locale, namespace), path):
+            if known.is_file():
+                try:
+                    _parse_tokens(_tokens(known.read_text(encoding="utf-8")), paths)
+                except _PhpSyntax:
+                    pass  # an unreadable source only loses the shape hint
+        payload = _render_php(messages, paths)
         atomic_write_text(path, payload)
         self._bust_cache(path)

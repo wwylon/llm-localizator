@@ -17,6 +17,7 @@ from .ingest_visual import op_ingest_visual
 from .hard_keys import op_hard_keys
 from .explain_scan import ExplainScanRequest, op_explain_scan
 from .adopt import op_adopt
+from .reconcile import op_reconcile
 from .agent_backlog import op_agent_backlog
 from .agent_hardcoded import op_agent_hardcoded
 from .patch import op_patch
@@ -281,6 +282,7 @@ def _cmd_pseudo(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict
         locale=str(body.get("locale") or "en-XA"),
         length_factor=factor,
         style=str(body.get("style") or ""),
+        key_ids=bool(body.get("key_ids")),
     )).to_dict()
 
 
@@ -681,7 +683,10 @@ def _cmd_explain_scan(cfg: ProjectConfig, body: dict, report: Reporter | None) -
     if not target and body.get("file"):
         line = str(body.get("line") or "").strip()
         target = f"{body['file']}:{line}" if line else str(body["file"])
-    return op_explain_scan(cfg, ExplainScanRequest(target=target, adapter=body.get("adapter") or None)).to_dict()
+    return op_explain_scan(cfg, ExplainScanRequest(
+        target=target, adapter=body.get("adapter") or None,
+        text=str(body.get("text") or ""), confidence=str(body.get("confidence") or ""),
+    )).to_dict()
 
 
 def _first_locale(cfg: ProjectConfig, loc, locs) -> str:
@@ -760,6 +765,37 @@ def _cmd_adopt(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
         model=body.get("model") or "cursor-agent",
         provider=body.get("provider") or "agent",
         verified_by=body.get("verified_by") or body.get("verifiedBy") or "cursor-agent",
+    )).to_dict()
+
+
+def _cmd_capture_screens(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
+    from .capture_screens import op_capture_screens
+    from .types import CaptureScreensRequest
+
+    def items(name: str) -> list[str] | None:
+        raw = body.get(name)
+        if isinstance(raw, str):
+            raw = [p.strip() for p in raw.split(",") if p.strip()]
+        return [str(x) for x in raw] if raw else None
+
+    try:
+        k, quality, step = int(body.get("k") or 2), int(body.get("quality") or 0), int(body.get("step") or 0)
+    except (TypeError, ValueError):
+        k, quality, step = 2, 0, 0
+    return op_capture_screens(cfg, CaptureScreensRequest(
+        action=str(body.get("action") or "status"), mode=str(body.get("mode") or "all"),
+        pages=items("pages"), locales=items("locales"), keys=items("keys"), k=k, quality=quality,
+        serve=bool(body.get("serve")), wait=bool(body.get("wait")), dry_run=bool(body.get("dry_run")),
+        queue=bool(body.get("queue")), page=str(body.get("page") or ""), step=step,
+        title=str(body.get("title") or ""), description=str(body.get("description") or ""),
+        request=str(body.get("request") or ""), by=str(body.get("by") or "web"),
+    )).to_dict()
+
+
+def _cmd_reconcile(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
+    return op_reconcile(cfg, AdoptRequest(
+        locales=body.get("locales"),
+        dry_run=bool(body.get("dry_run")),
     )).to_dict()
 
 
@@ -1117,6 +1153,8 @@ _REGISTRY: dict[str, Callable[[ProjectConfig, dict, Reporter | None], dict]] = {
     "queue_engine": _cmd_queue_engine,
     "approach": _cmd_approach,
     "adopt": _cmd_adopt,
+    "reconcile": _cmd_reconcile,
+    "capture_screens": _cmd_capture_screens,
     "review_risk": _cmd_review_risk,
     "glossary_learn": _cmd_glossary_learn,
     "cycle": _cmd_cycle,

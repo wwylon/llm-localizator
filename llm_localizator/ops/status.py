@@ -23,6 +23,8 @@ class LocaleStatus:
     # Present in the target catalogue, differs from the source, but has no state record.
     # Counted apart from ``missing``: the text exists, only the record is absent (run ``adopt``).
     no_record: int = 0
+    # English prose copied unchanged and not marked intentional; not counted as translated.
+    identical: int = 0
     namespaces_missing: int = 0
     frozen: bool = False
     providers: dict[str, int] = field(default_factory=dict)
@@ -66,6 +68,21 @@ def leverage_line(row: LocaleStatus) -> str:
     )
 
 
+def untranslated_copy(src, value, entry: dict, locale: str) -> bool:
+    """True for English prose stored as its own translation.
+
+    Names and labels ("OK", "Search Console") are often rightly the same, so only text with
+    two or more words, one of them lowercase, counts; markup and commands do not. Only
+    ``intentional`` overrules it, as in the table's status.
+    """
+    if not isinstance(value, str) or value != src or locale.split("-")[0] == "en":
+        return False
+    if entry.get("status") == "intentional" or any(m in value for m in ("<", "_", "--", "llm-")):
+        return False
+    words = value.split()
+    return len(words) >= 2 and any(w.isalpha() and w.islower() and len(w) > 1 for w in words)
+
+
 def collect(cfg, catalog) -> list[LocaleStatus]:
     state = StateStore(cfg.state_dir) if cfg.state_dir else None
     history = HistoryStore(cfg.history_root())
@@ -106,6 +123,9 @@ def collect(cfg, catalog) -> list[LocaleStatus]:
                     model_counts[str(entry.get("model") or "?")] += 1
                     event = latest.get(state_key(ns, key))
                     buckets[leverage_bucket(entry, event.trigger if event else None)] += 1
+                elif (cfg.source_locale.split("-")[0] == "en"
+                      and untranslated_copy(src, target.get(key), entry, locale)):
+                    st.identical += 1
                 else:
                     st.translated += 1
                     provider_counts[provider_of(entry)] += 1
@@ -289,6 +309,7 @@ def op_status(cfg: ProjectConfig, req: StatusRequest, *, catalog=None) -> OpResu
         line = (
             f"{r.locale}{' (frozen)' if r.frozen else ''}: "
             f"{r.coverage:.1%} ({r.translated} done, {r.stale} stale, {r.missing} missing"
+            + (f", {r.identical} still English (V06)" if r.identical else "")
             + (f", {r.no_record} with text but no record" if r.no_record else "")
             + ")"
         )

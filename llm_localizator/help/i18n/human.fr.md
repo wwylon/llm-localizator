@@ -17,7 +17,7 @@ des vérifications. Collez par exemple :
 > files, installing runtimes, starting servers, or using a cloud engine.
 
 Essayez l’outil avant de brancher votre application : `llm-localizator demo` (vérifications
-rapides) ou `llm-localizator demo --web` (interface de relecture locale sur l’exemple fourni).
+rapides) ou `llm-localizator demo --web` (interface de relecture sur la démo intégrée, avec captures d’écran).
 
 Le guide de l’agent lui demande de vous consulter avant de toucher à votre application. C’est
 toujours vous qui choisissez les langues, le glossaire, qui écrit les textes (`approach`) et
@@ -75,11 +75,12 @@ llm-localizator approach <project> --set hybrid   # who writes the translations
 llm-localizator runtime install <project>         # plain JS apps: the shipped i18n.js ([web] runtime_path)
 # wire the UI: i18n.t('key') / data-i18n (agents follow `help agent` section 3)
 llm-localizator check-keys <project>              # every used key exists; en-XX current
-llm-localizator translate <project>               # queued (taskqueue); `tq status` to watch
+llm-localizator translate <project>               # queued (tqdaemon); `tq status` to watch
 llm-localizator validate <project>                # catalogue checks
 llm-localizator validate <project> --changed-only # after a PR: only namespaces touching git changes
 llm-localizator agent-hardcoded <project> --changed-only
 llm-localizator hardcoded-hunt <project> --serve  # en-XX crawl: what is still English on screen
+llm-localizator capture-screens <project> start --mode new --serve  # screenshot every string; layout per language
 llm-localizator web                               # review and fix in the editor
 llm-localizator cycle <project>                   # all of the checks above in one report
 llm-localizator review-risk <project> --locale pl # the translations to read first
@@ -109,6 +110,10 @@ llm-localizator review-risk <project> --locale pl # the translations to read fir
 | V49 | erreur | la description de l’application s’est glissée dans la traduction |
 | V50 | erreur | du balisage absent de la source (`**`, accents graves), ou du texte sorti d’un message ICU |
 | V51 | erreur | un symbole initial (`~`, `≈`, `<`) a été supprimé ou écrit en toutes lettres |
+
+**Captures d’écran** (Exécutions → Captures d’écran, ou `capture-screens <project>`) : chaque texte encadré sur la page où il est utilisé, dans chaque langue. Ouvrez une capture pour voir tous ses textes ; les cadres rouges sont des traductions qui ne tiennent pas (tronquées, qui débordent, sur plus de lignes que l’anglais). Les problèmes déjà présents en anglais relèvent du design, pas de la traduction. L’état indique la commande `improve --keys` pour les textes à raccourcir. Dans l’éditeur, *Où ce texte est utilisé* montre les mêmes cadres. Cliquez sur un cadre ou un texte d’une capture pour corriger la traduction sur place ; *Régénérer* capture à nouveau la page (tout de suite, ou après la capture en cours), et *Ajouter un titre et une description* nomme l’écran pour tous.
+
+**Mode localisation** (applications en JavaScript simple avec le runtime fourni, sur localhost) : appuyez sur *Ctrl+Maj+L* ou cliquez sur le bouton rond *Aa* dans votre application en cours, cliquez une fois sur *Connecter*, puis sur n’importe quel texte pour le corriger sur place (Entrée enregistre). Choisissez *Sur l’autre écran* pour l’ouvrir dans l’éditeur sur un second moniteur avec *Suivre l’application* coché. Un soulignement orange signifie que la correction est enregistrée mais que l’application sert encore une copie plus ancienne (un paquet installé ou un build) ; il devient vert dès que l’application l’affiche. Configuration : `docs/web-runtime.md`.
 
 **Rapport du parcours QA** (`~/.llm_localize/data/<name>/qa/<ts>/index.md`) :
 - **Restes** : texte encore en anglais sous en-XX. Les lignes marquées *dynamic* ne viennent
@@ -143,7 +148,7 @@ humaine.
 - [ ] `llm-localizator cycle <project>` ne signale aucune erreur de validation pour la langue.
 - [ ] Libellés courts et boutons lus par quelqu’un qui parle la langue (section 6).
 - [ ] Le parcours en-XX ne montre pas d’anglais en dehors des noms, données et unités.
-- [ ] Mise en page vérifiée dans les captures du parcours pour les langues longues ou de droite à gauche.
+- [ ] Mise en page vérifiée sur la page Captures d’écran (*Seulement avec des problèmes de mise en page*) pour chaque langue livrée.
 - [ ] Les commandes CI de la section 5 passent.
 
 ## 5. Garder le tout en CI
@@ -207,3 +212,5 @@ agent-hardcoded (**Changed only**, **Since**, **Paths**) et sur Hardcoded string
 - L’état, les scores, l’historique et les rapports sont sous `~/.llm_localize/data/<name>/`.
   Rien n’est écrit dans le dépôt de l’application à part les catalogues et, si vous
   l’installez, `i18n.js`.
+- Pour déplacer des projets vers un autre ordinateur : `llm-localizator pack`,
+  puis `unpack` sur celui-ci. Voir `docs/moving-projects.md`.

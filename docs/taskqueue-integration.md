@@ -1,6 +1,6 @@
-# Taskqueue integration
+# tqdaemon integration
 
-`llm_localizator` never imports `taskqueue` (ADR-1). The whole integration is a
+`llm_localizator` never imports `tqdaemon` (ADR-1). The whole integration is a
 generated YAML blueprint that lives in the *consumer's* repo, plus a `tq`
 subprocess call. That means the queue can be upgraded, replaced, or absent
 without touching engine code.
@@ -32,14 +32,14 @@ Flags that change *how* the work runs (`--force`, `--flagged`, `--dry-run`,
 
 Install the queue CLI first (`tq` / `tqdaemon`). The engine never imports it
 (ADR-1); it only shells out. Until `tq` is on PATH, `llm-localizator doctor`
-reports a taskqueue **warn**, and operator commands run in-process instead of
+reports a tqdaemon **warn**, and operator commands run in-process instead of
 submitting.
 
 ```bash
-# from a source checkout of tqdaemon (sibling of this repo is fine):
-uv pip install -e /path/to/tqdaemon
-# or: pip install tqdaemon
-which tq   # must resolve
+pip install tqdaemon     # https://pypi.org/project/tqdaemon/
+tq start                 # start the daemon
+which tq                 # must resolve
+# or, from a source checkout: uv pip install -e /path/to/tqdaemon
 ```
 
 Then wire the consumer:
@@ -67,7 +67,7 @@ Missing per-locale YAML is also created on first submit (consumer
 
 Non-dry-run `translate` / `improve` / `review` from CLI ops and the web UI
 **submit** when `tq` is on PATH (ADR-15). Dry-run stays local. Without `tq`,
-the ops layer **runs locally** (the engine never requires taskqueue). Explicit
+the ops layer **runs locally** (the engine never requires tqdaemon). Explicit
 `inline=true` from the web still needs `confirm=true`. `run-translate` remains
 the worker entrypoint (ADR-2).
 
@@ -170,7 +170,7 @@ from the config.
 
 Dogfood on a 6 GiB card exposed the dominant cost when translator ≠
 scorer: **per-key model swap** (translate on TG → BT on aya → unload → repeat).
-Taskqueue metrics for `localize_ui_messages__ar` showed ~**49% average GPU
+tqdaemon metrics for `localize_ui_messages__ar` showed ~**49% average GPU
 util** and ~25 s/key with 297/297 effective batch size 1 on short UI strings.
 
 Fix (2026-09-01): one `run-translate` job, two **sequential** GPU phases inside
@@ -226,9 +226,9 @@ short_batch = true    # batch short UI labels; ICU stays single-key
 | Task Manager GPU ~30%, Compute/CUDA ~90% | Wrong graph selected (3D vs Compute) or idle gaps between decode steps |
 | Memory controller load ~15–20% | Not VRAM-bandwidth saturated; fits autoregressive decode + CPU bookkeeping |
 | Phase A TG 4B | Should show higher util than old per-key swap path |
-| Phase B / rescore aya 8B | ~60–100% Compute util in taskqueue samples; 6 GiB is marginal for fully on-GPU 8B |
+| Phase B / rescore aya 8B | ~60–100% Compute util in tqdaemon samples; 6 GiB is marginal for fully on-GPU 8B |
 
-Check: `ollama ps`, `nvidia-smi -l 2`, taskqueue **metrics** dialog (Compute
+Check: `ollama ps`, `nvidia-smi -l 2`, tqdaemon **metrics** dialog (Compute
 util history). `[provider.options] num_gpu = 99` requests full offload; on 6 GiB
 some host spill may still happen for 8B models.
 
@@ -273,9 +273,9 @@ The contract is small, and everything in it is independently worth doing:
 | Progress on stdout | `[{done}/{total}] {ns}.{key} -> {locale} ({pct}%)` plus `(0%)` at job start and before each batch; lines use `flush=True` via `llm_localizator.reporting` |
 | Idempotent | State tracking means a re-run translates only what is still stale, so `tq retry` is always safe |
 | Survives an abrupt kill | State is flushed after **every batch** |
-| Run speed on disk | `{state}/_runs/*.json` from the engine (ADR-37); taskqueue GPU history is ephemeral |
+| Run speed on disk | `{state}/_runs/*.json` from the engine (ADR-37); tqdaemon GPU history is ephemeral |
 
-**Durable vs ephemeral:** taskqueue stores task-level elapsed time and GPU util
+**Durable vs ephemeral:** tqdaemon stores task-level elapsed time and GPU util
 from stdout while a job runs. The engine additionally writes `_runs/` JSON so
 `llm-localizator analytics` can compare keys/s across config changes after the fact.
 

@@ -32,6 +32,7 @@ _WEB_IGNORED = {
     ("cycle", "follow"): "following blocks the HTTP request for up to an hour; the web polls instead",
     ("cycle", "follow_timeout"): "only used with --follow, which the web never sets",
     ("engine", "json"): "CLI output format; the web reads the result data",
+    ("capture-screens", "background"): "the web always starts the capture in the background and polls status",
     ("documents", "draft_edits"): "prints draft diffs to the terminal and writes nothing",
     ("run-documents", "draft_edits"): "prints draft diffs to the terminal and writes nothing",
     ("export", "out"): "a server-side path; the web downloads the file instead",

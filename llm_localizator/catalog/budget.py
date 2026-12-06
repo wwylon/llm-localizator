@@ -148,6 +148,7 @@ class BudgetStore:
         self, amount_usd: float, *, locale: str, model: str, note: str = "",
         kind: str = "", input_tokens: int | None = None,
         output_tokens: int | None = None, characters: int | None = None,
+        cache_read_tokens: int | None = None, cache_write_tokens: int | None = None,
     ) -> float:
         # Always meter a call that already happened, even past the monthly
         # cap — remaining()/reserve refuse new work; the ledger stays truthful.
@@ -173,6 +174,10 @@ class BudgetStore:
                 event["input_tokens"] = int(input_tokens)
             if output_tokens is not None:
                 event["output_tokens"] = int(output_tokens)
+            if cache_read_tokens is not None:
+                event["cache_read_tokens"] = int(cache_read_tokens)
+            if cache_write_tokens is not None:
+                event["cache_write_tokens"] = int(cache_write_tokens)
             if characters is not None:
                 event["characters"] = int(characters)
             events.append(event)

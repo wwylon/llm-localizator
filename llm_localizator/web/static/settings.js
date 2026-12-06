@@ -18,6 +18,16 @@
     return (window.uiT || function (k, f) { return f != null ? f : k; })(key, fallback);
   }
 
+  function roleLabel(role) {
+    var keys = {
+      Admin: "role_admin",
+      Supervisor: "role_supervisor",
+      Translator: "act_col_translator",
+      Developer: "role_developer",
+    };
+    return uiT(keys[role] || ("role_" + String(role).toLowerCase()));
+  }
+
   function el(tag, className, text) {
 
     var node = document.createElement(tag);
@@ -58,9 +68,16 @@
       if (!btn) return;
       switchTab(btn.getAttribute("data-tab"));
     });
-    var hash = (location.hash || "").replace(/^#/, "");
-    if (hash === "perms") hash = "permissions";
-    switchTab(hash || "llm");
+    function fromHash() {
+      var hash = (location.hash || "").replace(/^#/, "");
+      if (hash === "perms") hash = "permissions";
+      switchTab(hash || "llm");
+    }
+    // In-app navigation no longer re-renders on a hash-only change.
+    window.addEventListener("hashchange", function () {
+      if (document.getElementById("settings-tabs") === tabs) fromHash();
+    });
+    fromHash();
   }
 
   var dirty = false;
@@ -324,7 +341,9 @@
   };
 
   function paintStatusCell(cell, status, reason, envVar) {
-    var text = " " + status;
+    var words = { online: ["set_status_online", "online"], offline: ["set_status_offline", "offline"],
+      unknown: ["set_status_unknown", "unknown"] };
+    var text = " " + (words[status] ? uiT(words[status][0], words[status][1]) : status);
     var why = STATUS_REASONS[reason || ""];
     if (why) text += " — " + uiT(why[0], why[1]) + (reason === "no_key" && envVar ? " (" + envVar + ")" : "");
     cell.replaceChildren(el("span", "status-dot status-" + status), document.createTextNode(text));
@@ -418,7 +437,8 @@
       ["translator", "judge", "both"].forEach(function (r) {
         var opt = document.createElement("option");
         opt.value = r;
-        opt.textContent = r.charAt(0).toUpperCase() + r.slice(1);
+        opt.textContent = r === "translator" ? uiT("role_translator", "Translator")
+          : r === "judge" ? uiT("eng_role_judge", "Judge") : uiT("set_role_both", "Both");
         if (r === (row.role || "translator")) opt.selected = true;
         roleSel.appendChild(opt);
       });
@@ -1011,27 +1031,32 @@
     hr.appendChild(el("th", "", uiT("set_col_operation", "Operation")));
     hr.appendChild(el("th", "", uiT("set_col_category", "Category")));
     roles.forEach(function (role) {
-      hr.appendChild(el("th", "perm-role", role));
+      hr.appendChild(el("th", "perm-role", roleLabel(role)));
     });
     thead.appendChild(hr);
     table.appendChild(thead);
     var tbody = document.createElement("tbody");
+    var OP_CAT_OTHER = "Other";
+    function permCategoryLabel(cat) {
+      return cat === OP_CAT_OTHER ? uiT("op_group_other") : cat;
+    }
     var lastCat = null;
     ops.forEach(function (op) {
-      var cat = cats[op] || "Other";
+      var cat = cats[op] || OP_CAT_OTHER;
+      var catLabel = permCategoryLabel(cat);
       if (cat !== lastCat) {
         var cr = document.createElement("tr");
         cr.className = "perm-cat";
         var cell = document.createElement("td");
         cell.colSpan = 2 + roles.length;
-        cell.textContent = cat;
+        cell.textContent = catLabel;
         cr.appendChild(cell);
         tbody.appendChild(cr);
         lastCat = cat;
       }
       var tr = document.createElement("tr");
       tr.appendChild(el("td", "settings-mono settings-accent", op));
-      tr.appendChild(el("td", "", cat));
+      tr.appendChild(el("td", "", permCategoryLabel(cat)));
       var flags = matrix[op] || [true, false, false, false];
       roles.forEach(function (_role, idx) {
         var td = el("td", "perm-check");

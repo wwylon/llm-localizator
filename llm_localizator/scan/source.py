@@ -20,7 +20,7 @@ __all__ = ["SourceScanner"]
 
 class SourceScanner(Scanner):
     @property
-    def routing_note(self) -> str:
+    def default_routing_note(self) -> str:
         return (
             "Replace the literal with this file's translation call. "
             "JSX uses t(); HTML and JS use i18n.t() or data-i18n."

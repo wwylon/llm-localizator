@@ -41,6 +41,13 @@ class JsonFlatCatalog(Catalog):
     def save(self, locale: str, namespace: str | None, messages: FlatMessages) -> None:
         path = self.path_for(locale, namespace)
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(messages, ensure_ascii=False, indent=2)
+        data: dict = dict(messages)
+        old = load_json_object(path) if path.exists() else {}
+        if any(not isinstance(v, str) for v in old.values()):
+            # Numbers, arrays and objects are not messages: keep them, in place.
+            data = {k: v if not isinstance(v, str) else messages[k]
+                    for k, v in old.items() if not isinstance(v, str) or k in messages}
+            data.update({k: v for k, v in messages.items()})
+        payload = json.dumps(data, ensure_ascii=False, indent=2)
         atomic_write_text(path, payload + "\n")
         self._bust_cache(path)

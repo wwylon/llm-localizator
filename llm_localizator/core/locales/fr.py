@@ -10,6 +10,8 @@ from .base import LocaleProfile, regex_check
 PROFILE = LocaleProfile(
     code="fr",
     name="French",
+    stopwords=frozenset("le la les des une et est pour avec pas sur dans vous ne que qui ou ce sont il non de en du au à on a sud".split()),
+    letters="àâæçéèêëîïôœùûüÿ",
     gettext_plural_forms="nplurals=2; plural=(n > 1);",
     expansion_band=(1.1, 1.4),
     decimal_mark=",",

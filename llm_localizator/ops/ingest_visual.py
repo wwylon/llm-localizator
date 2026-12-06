@@ -81,7 +81,8 @@ def op_ingest_visual(cfg: ProjectConfig, req: IngestVisualRequest) -> OpResult:
         if finding.screenshot and finding.namespace and finding.key:
             # C-012: a finding that names a real key also links its screenshot to it (no region).
             with project_mutation_lock(cfg):
-                attach_screenshot(cfg, finding.screenshot, ns, key, note=finding.message, by=finding.source or "ingest-visual")
+                attach_screenshot(cfg, finding.screenshot, ns, key, region=finding.region,
+                                  note=finding.message, by=finding.source or "ingest-visual")
         lines.append(f"enqueued {finding.locale}/{ns}.{key}: {finding.reason}")
         enqueued += 1
 
