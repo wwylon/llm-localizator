@@ -1,8 +1,5 @@
 name: llm-localizator check (translations and hardcoded strings)
-description: >
-  Install llm_localizator and run catalogue validate plus agent-hardcoded
-  (optional). No LLM calls. Use on pull requests to catch broken ICU/placeholders
-  and unextracted UI strings.
+description: Catch broken placeholders, ICU plurals and hardcoded UI strings on pull requests. No LLM calls.
 author: wwylon
 
 branding:

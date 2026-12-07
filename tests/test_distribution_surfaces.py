@@ -65,3 +65,9 @@ def test_server_json_meets_registry_rules() -> None:
     server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert len(server["description"]) <= 100
     assert f"mcp-name: {server['name']} -->" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_root_action_description_fits_the_marketplace_limit() -> None:
+    text = (ROOT / "action.yml").read_text(encoding="utf-8")
+    line = re.search(r"^description: (.+)$", text, re.M)
+    assert line and line[1] != ">" and len(line[1]) < 125
