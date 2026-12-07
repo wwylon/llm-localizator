@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-07
+
+### Fixed
+
+- MCP registry listing: the README carries the `mcp-name` marker and the `server.json` description fits the 100-character limit.
+
 ## [0.5.2] - 2026-12-07
 
 ### Added

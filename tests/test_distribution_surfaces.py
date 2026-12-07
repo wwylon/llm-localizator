@@ -58,3 +58,10 @@ def test_image_sitemap_lists_screenshots_shown_on_pages(tmp_path: Path) -> None:
     assert "xmlns:image=" in sitemap
     locs = re.findall(r"<image:loc>([^<]+)</image:loc>", sitemap)
     assert locs and all(loc.startswith("https://example.test/docs/assets/") for loc in locs)
+
+
+def test_server_json_meets_registry_rules() -> None:
+    """The MCP registry caps the description and checks for an ``mcp-name`` marker in the PyPI README."""
+    server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    assert len(server["description"]) <= 100
+    assert f"mcp-name: {server['name']} -->" in (ROOT / "README.md").read_text(encoding="utf-8")
