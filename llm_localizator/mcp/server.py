@@ -62,11 +62,37 @@ def main() -> int:
         project: str,
         locales: str = "",
         namespaces: str = "",
+        severity: str = "",
+        checks: str = "",
+        limit: int = 100,
+        cursor: str = "",
     ) -> str:
-        """Run catalogue validation without writing flags."""
+        """Run catalogue validation without writing flags.
+
+        Findings come in pages (default 100, max 500): pass ``nextCursor`` from the previous
+        reply as ``cursor``. ``severity`` is error or warning; ``checks`` is a comma list such as
+        V02,V47. Each finding has a ``repair`` hint (action and hint) when one applies.
+        """
         return _run(
             "validate_catalogue", project,
             locales=locales, namespaces=namespaces,
+            severity=severity, checks=checks, limit=limit, cursor=cursor,
+        )
+
+    @mcp.tool()
+    def await_human_approval(
+        project: str,
+        locales: str = "",
+        keys: str = "",
+        timeout_seconds: float = 30,
+    ) -> str:
+        """Wait (at most 120 s per call) until a person has approved the agent's strings in the review UI.
+
+        Returns status approved, pending (call again to keep waiting) or not_gated. Read-only.
+        """
+        return _run(
+            "await_human_approval", project,
+            locales=locales, keys=keys, timeout_seconds=timeout_seconds,
         )
 
     @mcp.tool()

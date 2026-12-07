@@ -238,7 +238,7 @@ def _public_chrome(
         f'<a href="{escape(_page_href(site, "for-coding-agents"))}">{escape(_t(labels, "mkt_nav_agents"))}</a>'
         f'<a href="{escape(_page_href(site, "hardcoded-strings"))}">{escape(_t(labels, "mkt_nav_hardcoded"))}</a>'
         f'<a href="{escape(_page_href(site, "screenshots"))}">{escape(_t(labels, "mkt_nav_screens"))}</a>'
-        f'<a href="{escape(_page_href(site, "vs-lokalise"))}">{escape(_t(labels, "mkt_nav_vs_tms"))}</a>'
+        f'<a href="{escape(_page_href(site, "vs-hosted-tms"))}">{escape(_t(labels, "mkt_nav_vs_tms"))}</a>'
         f'<a href="{escape(_GITHUB)}/blob/{_BRANCH}/LICENSE" target="_blank" '
         f'rel="noopener">{escape(_t(labels, "mkt_mit_license"))}</a>'
         "</div></div>"
@@ -376,7 +376,7 @@ def _compare_section(labels: dict[str, str], site: StaticSite | None) -> str:
         f'<h2>{escape(_t(labels, "mkt_cmp_h2"))}</h2>'
         '<div class="mkt-table-wrap"><table class="api-table mkt-compare">'
         f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>"
-        f'<p class="public-meta"><a href="{escape(_page_href(site, "vs-lokalise"))}">'
+        f'<p class="public-meta"><a href="{escape(_page_href(site, "vs-hosted-tms"))}">'
         f'{escape(_t(labels, "mkt_cmp_more"))}</a> · '
         f'<a href="{escape(_page_href(site, "engines"))}">{escape(_t(labels, "mkt_cmp_engines_link"))}</a></p>'
         "</div></section>"
@@ -870,9 +870,9 @@ def _topic_page(
     )
 
 
-def render_vs_lokalise(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+def render_vs_hosted_tms(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
     return _topic_page(
-        "vs-lokalise",
+        "vs-hosted-tms",
         title_key="mkt_vs_title",
         lede_key="mkt_vs_lede",
         body_keys=["mkt_vs_body_1", "mkt_vs_body_2", "mkt_vs_body_3"],
@@ -914,17 +914,80 @@ def render_for_coding_agents(*, app_port: int = DEFAULT_APP_PORT, site: StaticSi
     )
 
 
+def render_guide_nextjs(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "guide-nextjs-ollama",
+        title_key="mkt_g_next_title",
+        lede_key="mkt_g_next_lede",
+        body_keys=["mkt_g_next_body_1", "mkt_g_next_body_2", "mkt_g_next_body_3"],
+        meta_key="mkt_g_next_meta",
+        app_port=app_port, site=site,
+    )
+
+
+def render_guide_pseudo(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    return _topic_page(
+        "guide-pseudo-localization",
+        title_key="mkt_g_pseudo_title",
+        lede_key="mkt_g_pseudo_lede",
+        body_keys=["mkt_g_pseudo_body_1", "mkt_g_pseudo_body_2", "mkt_g_pseudo_body_3"],
+        meta_key="mkt_g_pseudo_meta",
+        app_port=app_port, site=site,
+    )
+
+
+FAQ_ITEMS = (("mkt_faq_q1", "mkt_faq_a1"), ("mkt_faq_q2", "mkt_faq_a2"),
+             ("mkt_faq_q3", "mkt_faq_a3"), ("mkt_faq_q4", "mkt_faq_a4"))
+
+
+def faq_jsonld(labels: dict[str, str]) -> str:
+    """FAQPage structured data; it repeats exactly what the page shows."""
+    import json
+
+    data = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": _t(labels, q),
+             "acceptedAnswer": {"@type": "Answer", "text": _t(labels, a)}}
+            for q, a in FAQ_ITEMS
+        ],
+    }
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
+def render_faq(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    labels = _mkt_labels()
+    sections = "".join(
+        f'<section class="card"><h2>{escape(_t(labels, q))}</h2><p>{escape(_t(labels, a))}</p></section>'
+        for q, a in FAQ_ITEMS
+    )
+    main = (
+        '<main class="public-main" id="faq" data-page="faq">'
+        f"<h1>{escape(_t(labels, 'mkt_faq_title'))}</h1>"
+        f'<p class="lede">{escape(_t(labels, "mkt_faq_lede"))}</p>{sections}</main>'
+    )
+    html = _public_chrome(
+        "faq", _t(labels, "mkt_faq_title"), main,
+        app_port=app_port, site=site, description=_t(labels, "mkt_faq_meta"),
+    )
+    return html.replace("</head>", faq_jsonld(labels) + "</head>", 1)
+
+
 _RENDERERS = {
     "tools": render_tools,
     "landing": render_landing,
     "how-it-works": render_how_it_works,
     "roadmap": render_roadmap,
     "api-docs": render_api_docs,
-    "vs-lokalise": render_vs_lokalise,
+    "vs-hosted-tms": render_vs_hosted_tms,
+    "faq": render_faq,
     "hardcoded-strings": render_hardcoded_strings,
     "screenshots": render_screenshots,
     "for-coding-agents": render_for_coding_agents,
     "engines": render_engines,
+    "guide-nextjs-ollama": render_guide_nextjs,
+    "guide-pseudo-localization": render_guide_pseudo,
 }
 
 # App-port path → marketing path (ADR-45 redirects).
@@ -934,11 +997,15 @@ MARKETING_REDIRECTS: dict[str, str] = {
     "/roadmap": "/roadmap",
     "/api-docs": "/api-docs",
     "/tools": "/tools",
-    "/vs-lokalise": "/vs-lokalise",
+    "/vs-lokalise": "/vs/hosted-tms",
+    "/vs/hosted-tms": "/vs/hosted-tms",
+    "/faq": "/faq",
     "/hardcoded-strings": "/hardcoded-strings",
     "/screenshots": "/screenshots",
     "/for-coding-agents": "/for-coding-agents",
     "/engines": "/engines",
+    "/guides/nextjs-ollama": "/guides/nextjs-ollama",
+    "/guides/pseudo-localization": "/guides/pseudo-localization",
 }
 
 # Marketing-port path → renderer id.
@@ -949,11 +1016,14 @@ MARKETING_ROUTES: dict[str, str] = {
     "/roadmap": "roadmap",
     "/api-docs": "api-docs",
     "/tools": "tools",
-    "/vs-lokalise": "vs-lokalise",
+    "/vs/hosted-tms": "vs-hosted-tms",
+    "/faq": "faq",
     "/hardcoded-strings": "hardcoded-strings",
     "/screenshots": "screenshots",
     "/for-coding-agents": "for-coding-agents",
     "/engines": "engines",
+    "/guides/nextjs-ollama": "guide-nextjs-ollama",
+    "/guides/pseudo-localization": "guide-pseudo-localization",
 }
 
 

@@ -260,7 +260,7 @@ def _add_status(sub: argparse._SubParsersAction) -> None:
     pseudo.add_argument("--length-factor", dest="length_factor", type=float, default=1.4)
     pseudo.add_argument(
         "--style", default="",
-        help="accents (en-XA pad) or xxxx (en-XX marker Xs); default from locale",
+        help="accents (en-XA pad), xxxx (en-XX marker Xs), brackets (cut-off marks) or rtl (bidi stress); default from locale",
     )
     pseudo.add_argument(
         "--key-ids", dest="key_ids", action="store_true",

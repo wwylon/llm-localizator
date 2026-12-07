@@ -1,0 +1,34 @@
+{
+  "name": "llm-localizator",
+  "displayName": "LLM Localizator",
+  "description": "Run llm-localizator checks from the editor and open the local review UI.",
+  "version": "0.1.0",
+  "publisher": "wwylon",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/wwylon/llm-localizator.git" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "llmLocalizator.status", "title": "LLM Localizator: Status" },
+      { "command": "llmLocalizator.validate", "title": "LLM Localizator: Validate Catalogues" },
+      { "command": "llmLocalizator.checkKeys", "title": "LLM Localizator: Check Keys" },
+      { "command": "llmLocalizator.openReview", "title": "LLM Localizator: Open Review UI" },
+      { "command": "llmLocalizator.setToken", "title": "LLM Localizator: Set Session Token" }
+    ],
+    "configuration": {
+      "title": "LLM Localizator",
+      "properties": {
+        "llmLocalizator.baseUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8770",
+          "description": "Review server started with `llm-localizator web` (loopback only)."
+        }
+      }
+    }
+  },
+  "scripts": { "compile": "tsc -p ." },
+  "devDependencies": { "@types/node": "^20.0.0", "@types/vscode": "^1.85.0", "typescript": "^5.4.0" }
+}

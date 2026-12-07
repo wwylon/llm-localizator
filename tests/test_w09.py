@@ -215,6 +215,7 @@ def test_mcp_tool_list_matches_phase() -> None:
         "check_keys",
         "hardcoded_status",
         "list_approaches",
+        "await_human_approval",
     )
     # Unknown tool is refused; known names are registered.
     from llm_localizator.ops.agent_mcp import dispatch_mcp_tool as dispatch

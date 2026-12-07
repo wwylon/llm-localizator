@@ -1004,9 +1004,27 @@ def check_locale_grammar(translated: str, locale: str) -> str | None:
 
 def check_locale_typography(translated: str, locale: str) -> str | None:
     """V34: the language's typography rules (warning). Rules live in its profile."""
-    violations = [
-        check.message
-        for check in profile(locale).typography_checks
-        if check.fires(translated)
-    ]
+    prof = profile(locale)
+    violations = [check.message for check in prof.typography_checks if check.fires(translated)]
+    if prof.direction == "rtl" and bidi_unbalanced(translated):
+        violations.append("unbalanced bidi controls (an embedding or isolate is opened and never closed)")
     return "; ".join(violations) if violations else None
+
+
+# Directional openers (LRE RLE LRO RLO, LRI RLI FSI) and closers (PDF, PDI). A stray opener flips
+# the rest of the line or paragraph in a right-to-left UI, so counts must match.
+_BIDI_OPEN = frozenset(chr(c) for c in (0x202A, 0x202B, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068))
+_BIDI_CLOSE = frozenset(chr(c) for c in (0x202C, 0x2069))
+
+
+def bidi_unbalanced(text: str) -> bool:
+    """True when directional openers and closers do not pair up (a model dropped or doubled one)."""
+    depth = 0
+    for ch in text or "":
+        if ch in _BIDI_OPEN:
+            depth += 1
+        elif ch in _BIDI_CLOSE:
+            depth -= 1
+            if depth < 0:
+                return True
+    return depth != 0

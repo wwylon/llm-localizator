@@ -30,6 +30,13 @@ def test_xxxx_marks_words_and_keeps_icu(value, tokens, expected) -> None:
     assert pseudo_text(value, tokens, style="xxxx") == expected
 
 
+@pytest.mark.parametrize("style, head, tail", [("brackets", "⟦", "⟧"), ("rtl", chr(0x202B), chr(0x202C))])
+def test_frame_styles_keep_text_and_icu_untouched(style, head, tail) -> None:
+    value = "{n, plural, one {# file} other {# files}} in <b>{name}</b> %s"
+    out = pseudo_text(value, {"n", "%s"}, style=style)
+    assert out == head + value + tail
+
+
 def test_accent_style_keeps_icu_keywords() -> None:
     out = pseudo_text("{n, plural, one {# file} other {# files}}", {"n"})
     assert "{n, plural, one {" in out and "} other {" in out

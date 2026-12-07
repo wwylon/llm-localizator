@@ -213,8 +213,10 @@ API_DETAILS: dict[tuple[str, str], dict] = {
     ("POST", "/api/save"): {
         "request": '{\n  "project": "bridge",\n  "locale": "de",\n  "namespace": "common",\n'
                    '  "key": "save",\n  "value": "Änderungen speichern",\n'
-                   '  "provider": "agent",   // optional\n  "model": "…"           // optional\n}',
-        "response": '// Success\n{ "ok": true, … }\n\n// Rejected by validation\n{ "ok": false, "error": "…" }',
+                   '  "provider": "agent",   // optional\n  "model": "…",          // optional\n'
+                   '  "expectedValue": "…"   // optional: the value you last read; a different stored value gives 409\n}',
+        "response": '// Success\n{ "ok": true, … }\n\n// Rejected by validation\n{ "ok": false, "error": "…" }\n\n'
+                    '// Changed since you read it (HTTP 409)\n{ "ok": false, "conflict": true, "current": "…" }',
         "note_key": "mkt_api_detail_save_note",
     },
     ("POST", "/api/push-strings"): {

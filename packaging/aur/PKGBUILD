@@ -1,0 +1,25 @@
+# Maintainer: <the human who submits this to the AUR>
+pkgname=python-llm-localizator
+_name=llm_localizator
+pkgver=0.5.1
+pkgrel=1
+pkgdesc="Local-LLM localisation: translate, validate and scan message catalogues"
+arch=('any')
+url="https://github.com/wwylon/llm-localizator"
+license=('MIT')
+depends=('python>=3.12' 'python-yaml' 'python-tomlkit')
+optdepends=('python-mcp: MCP server (llm-localizator mcp)')
+makedepends=('python-build' 'python-installer' 'python-hatchling')
+source=("https://files.pythonhosted.org/packages/source/l/${_name}/${_name}-${pkgver}.tar.gz")
+sha256sums=('853568e3d1a4a7ed0d2244372c87a11340cbd3446afe667cf61087200f23dded')
+
+build() {
+  cd "${_name}-${pkgver}"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "${_name}-${pkgver}"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

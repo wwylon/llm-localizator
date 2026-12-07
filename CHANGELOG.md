@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-07
+
+### Added
+
+- `git-merge`: a git merge driver that merges JSON catalogues key by key.
+- A root GitHub Action (`action.yml`), an MCP registry manifest (`server.json`) and a dev container.
+- Site: guides for Next.js with Ollama and for pseudo-localization, an FAQ page, an image sitemap; the hosted-platform comparison moved to `/vs/hosted-tms/`.
+- A Colab quickstart notebook.
+- Drafts, not published to their stores: an n8n node, a VS Code extension, a Homebrew formula and an AUR PKGBUILD.
+- Validation findings carry a `repair` hint (`action`: retranslate, edit, source or prune, plus a short `hint`), in the CLI JSON and over MCP.
+- MCP `validate_catalogue` pages its findings (`limit`, `cursor`, `nextCursor`) and filters by `severity` and `checks`.
+- `doctor` warns when a fastlane store listing file is over the store's character limit.
+- `validate --format github-pr` prints a Markdown summary for a pull request comment.
+- MCP `await_human_approval` waits (up to 120 s per call) for a person to approve agent strings (ADR-175).
+- `POST /api/save` accepts `expectedValue` and answers 409 when the stored value changed; the editor sends it.
+- Right-to-left locales: V34 flags a bidi embedding or isolate that is opened and never closed.
+- `init` names the i18n framework it finds (react-i18next, next-intl, vue-i18n, FormatJS, Flutter intl, Android, Xcode).
+- Editor shortcut E opens the row under the cursor.
+- `pseudo --style brackets` and `--style rtl` for cut-off and bidi stress.
+
 ## [0.5.1] - 2026-12-06
 
 ### Fixed

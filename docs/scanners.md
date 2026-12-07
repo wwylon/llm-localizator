@@ -269,6 +269,8 @@ running UI.
 |---|---|---|
 | `en-XA` (default `accents`) | Accented letters + pad | Length / overflow stress |
 | `en-XX` (`--style xxxx`) | Same-length `X` runs; placeholders kept | Browse UI: readable Latin English = hardcoded or missing key |
+| any new locale with `--style brackets` | Text unchanged inside `⟦ ⟧` | A label that lost its closing mark is cut off or joined to other text |
+| any new locale with `--style rtl` | Text unchanged inside a right-to-left embedding | Mirrored layouts and punctuation order, before a real RTL language |
 
 **Opt-in (ADR-110).** Marker locales are **not** `[locales].targets`. Enable
 routing + the language-picker entry only when you need the hunt:

@@ -80,6 +80,7 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
         "hard-keys": ("cmd_hard_keys", "run"),
         "explain-scan": ("cmd_explain_scan", "run"),
         "adopt": ("cmd_adopt", "run"),
+        "git-merge": ("cmd_git_merge", "run"),
         "reconcile": ("cmd_reconcile", "run"),
         "agent-backlog": ("cmd_agent_backlog", "run"),
         "agent-hardcoded": ("cmd_agent_hardcoded", "run"),

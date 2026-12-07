@@ -1,0 +1,8 @@
+{
+  "name": "llm-localizator demo",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install -e \".[mcp]\"",
+  "postAttachCommand": "llm-localizator demo",
+  "forwardPorts": [8765],
+  "portsAttributes": {"8765": {"label": "llm-localizator web (run: llm-localizator demo --web)"}}
+}

@@ -689,5 +689,5 @@ class GlossaryImportRequest:
 class PseudoRequest:
     locale: str = "en-XA"
     length_factor: float = 1.4
-    style: str = ""  # accents | xxxx; empty → infer from locale (en-XX → xxxx)
+    style: str = ""  # accents | xxxx | brackets | rtl; empty → infer from locale (en-XX → xxxx)
     key_ids: bool = False  # wrap each value in invisible key-id markers (ADR-170)

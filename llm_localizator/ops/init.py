@@ -11,6 +11,7 @@ from ..projects.init_layout import (
     DEFAULT_DOMAIN,
     DEFAULT_MODEL,
     DEFAULT_PROVIDER,
+    detect_framework,
     detect_layout,
     layouts_help,
     render_init_config,
@@ -176,11 +177,15 @@ def op_init(req: InitRequest) -> OpResult:
             lines.append(f"wrote {path}")
         lines.append("run 'tq sync' to register the tasks with the queue.")
 
+    framework = detect_framework(root)
+    if framework:
+        lines.append(f"framework: {framework} (an agent can wire the rest: `llm-localizator skill install`, then `help agent`)")
     return OpResult(
         ok=True,
         exit_code=0,
         command="init",
         summary=f"initialized {cfg.name}",
         lines=lines,
-        data={"project": cfg.name, "configPath": str(config_path), "blueprints": blueprints},
+        data={"project": cfg.name, "configPath": str(config_path), "blueprints": blueprints,
+              "framework": framework},
     )

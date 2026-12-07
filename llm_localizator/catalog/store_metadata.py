@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-__all__ = ["StoreGap", "store_metadata_gaps"]
+__all__ = ["StoreGap", "StoreOverrun", "store_metadata_gaps", "store_metadata_overruns"]
 
 _SKIP = {".git", "node_modules", ".venv", "build", "dist", "Pods"}
 _TEXT_SUFFIXES = {".txt", ".md"}
@@ -51,6 +51,49 @@ def _metadata_dirs(root: Path, max_depth: int = 4) -> list[Path]:
             out.append(here)
             out.extend(d for d in here.iterdir() if d.is_dir() and d.name in ("android", "ios"))
             dirnames[:] = []
+    return out
+
+
+# Per-file character limits of the store listings (the stores' public documentation; they do change,
+# so a miss here is a warning to check the console, not a hard error). Keys are paths inside a locale folder.
+_ANDROID_LIMITS = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
+_ANDROID_CHANGELOG_LIMIT = 500   # changelogs/<versionCode>.txt
+_IOS_LIMITS = {
+    "name.txt": 30, "subtitle.txt": 30, "keywords.txt": 100,
+    "description.txt": 4000, "promotional_text.txt": 170, "release_notes.txt": 4000,
+}
+
+
+@dataclass
+class StoreOverrun:
+    file: str      # relative to the project root
+    locale: str
+    limit: int
+    length: int    # characters, trailing newlines ignored
+
+
+def store_metadata_overruns(root: Path) -> list[StoreOverrun]:
+    """Listing files longer than the store allows, in every locale folder (a translation is often longer)."""
+    root = Path(root)
+    from ..scan.base import _locale_like
+
+    out: list[StoreOverrun] = []
+    for folder in _metadata_dirs(root):
+        android = folder.name == "android"
+        limits = _ANDROID_LIMITS if android else _IOS_LIMITS
+        for loc in sorted(d for d in folder.iterdir() if d.is_dir() and _locale_like(d.name)):
+            candidates = [(loc / name, limit) for name, limit in limits.items()]
+            if android and (loc / "changelogs").is_dir():
+                candidates += [(p, _ANDROID_CHANGELOG_LIMIT) for p in sorted((loc / "changelogs").glob("*.txt"))]
+            for path, limit in candidates:
+                if not path.is_file():
+                    continue
+                try:
+                    length = len(path.read_text(encoding="utf-8", errors="replace").rstrip("\r\n"))
+                except OSError:
+                    continue
+                if length > limit:
+                    out.append(StoreOverrun(path.relative_to(root).as_posix(), loc.name, limit, length))
     return out
 
 

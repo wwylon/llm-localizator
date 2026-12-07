@@ -12,9 +12,21 @@ llm-localizator finds the UI text your code forgot to translate, translates it o
 (or with Claude, GPT or DeepSeek on your key), and blocks broken placeholders and plurals in CI.
 Your coding agent does the bulk through MCP; you approve in a local review UI.
 
+Hardcoded strings slip past review, a plain LLM translation breaks `{placeholders}` and ICU plurals,
+and a longer German label only shows up cut off in production. llm-localizator lists the first,
+blocks the second in CI with no model, and flags the third from screenshots (advisory).
+
 ```bash
 pip install llm_localizator
 llm-localizator init && llm-localizator translate --locales de && llm-localizator web
+```
+
+The first win, three ways (same operations behind each):
+
+```text
+CLI  llm-localizator agent-hardcoded   # list UI text that never went through t()
+MCP  llm-localizator mcp               # the same operations as tools for Cursor or Claude Code
+Web  llm-localizator web               # review UI on http://127.0.0.1:8770, no account, no upload
 ```
 
 Site: [llm-localizator.dev](https://llm-localizator.dev/). On PyPI the package is `llm_localizator`
@@ -83,6 +95,8 @@ Not sure what to do next? `llm-localizator guide` prints a checklist and the nex
 Details: [docs/getting-started.md](docs/getting-started.md). Try the bundled demo without
 wiring your own repo: `llm-localizator demo` (or `demo --web`). Fixture:
 [`examples/demo-app/`](examples/demo-app/).
+Nothing to install locally: [open the quickstart in Colab](https://colab.research.google.com/github/wwylon/llm-localizator/blob/main/examples/colab/quickstart.ipynb)
+(runs in your own Google session).
 
 CI: reusable Action and pre-commit hooks — [docs/ci.md](docs/ci.md). On a dirty tree,
 `agent-hardcoded --changed-only` / `validate --changed-only` limit work to git-changed files.

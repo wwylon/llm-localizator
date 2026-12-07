@@ -48,6 +48,8 @@
         ? field.value
         : (cell ? cell.value : ((row.values && row.values[state.locale]) || ""));
     }
+    // Optimistic concurrency: the server refuses (409) when the stored value is no longer the one we read.
+    payload.expectedValue = (row.values && row.values[state.locale]) || "";
     return payload;
   }
 
@@ -532,9 +534,12 @@
 
     var actions = el("div", "actions");
     function doSave() {
-      post("/api/save", currentPayload(row)).then(function (data) {
+      var payload = currentPayload(row);
+      post("/api/save", payload).then(function (data) {
         if (!data.ok) throw new Error(data.error || uiT("ed_save_failed", "save failed"));
         state.editedSession[rowId(row)] = true;
+        if (!row.values) row.values = {};
+        row.values[state.locale] = typeof data.value === "string" ? data.value : (payload.value || row.values[state.locale] || "");
         openRow(row);
         refreshList();
       }).catch(showError);

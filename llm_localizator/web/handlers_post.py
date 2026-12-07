@@ -260,7 +260,10 @@ class PostRoutesMixin:
                       model=body.get("model"),
                       verified_by=body.get("verified_by") or body.get("verifiedBy"),
                       edited_by=edited_by,
-                      edited_by_name=edited_by_name)
+                      edited_by_name=edited_by_name,
+                      expected=body["expectedValue"] if isinstance(body.get("expectedValue"), str) else None)
+        if result.get("conflict"):
+            return self._send(result, 409)
         if result.get("ok") and isinstance(value, str):
             from .live import HUB
 

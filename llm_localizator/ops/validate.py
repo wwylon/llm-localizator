@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..catalog import FlagStore, catalog_for
+from ..core.repair_hints import repair_hint
 from ..pipeline.validate import SEVERITY_ERROR, Finding, run_validation
 from ..projects import ProjectConfig
 from .types import OpResult, ValidateRequest
@@ -17,7 +18,7 @@ def _finding_dict(f, *, root: Path | None = None) -> dict:
             path = Path(path).resolve().relative_to(Path(root).resolve())
         except (OSError, ValueError):
             path = Path(path).name if path else None
-    return {
+    out = {
         "check": f.check,
         "severity": f.severity,
         "locale": f.locale,
@@ -26,6 +27,10 @@ def _finding_dict(f, *, root: Path | None = None) -> dict:
         "message": f.message,
         "file": str(path) if path else None,
     }
+    hint = repair_hint(f.check)
+    if hint:
+        out["repair"] = hint  # {"action": retranslate|edit|source|prune, "hint": ...}
+    return out
 
 
 def _by_check(findings) -> dict[str, int]:

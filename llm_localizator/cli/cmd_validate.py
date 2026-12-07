@@ -67,6 +67,10 @@ def run(args: argparse.Namespace) -> int:
             title = f"{f['check']} {f.get('locale', '')}/{f.get('namespace', '')}.{f.get('key', '')}"
             message = str(f.get("message", "")).replace("\n", " ")
             print(f"::{level} {loc}title={title}::{message}")
+    elif args.fmt == "github-pr":
+        from .pr_comment import render_pr_comment
+
+        print(render_pr_comment(result.data))
     elif args.fmt == "json":
         print(json.dumps(result.data, indent=2, ensure_ascii=False))
     else:

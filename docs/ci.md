@@ -65,6 +65,12 @@ jobs:
       # - run: llm-localizator validate --unused --strict
 ```
 
+## Pull request comment
+
+`llm-localizator validate --format github-pr` prints one Markdown summary: the status, errors and warnings per
+locale, a count per check with the generic fix, and the first 20 findings. Post it with your CI's comment step, for
+example `gh pr comment --body-file`. It does not estimate cloud cost; use `estimate_localization_cost` for that.
+
 ## Localization check
 
 `ci-templates/` has a pull-request check for GitHub Actions and GitLab. It runs

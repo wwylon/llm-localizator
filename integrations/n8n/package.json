@@ -1,0 +1,19 @@
+{
+  "name": "n8n-nodes-llm-localizator",
+  "version": "0.1.0",
+  "description": "n8n node for a running llm-localizator review server: run ops, push source strings, read bundles.",
+  "keywords": ["n8n-community-node-package", "localization", "i18n", "llm"],
+  "license": "MIT",
+  "homepage": "https://github.com/wwylon/llm-localizator",
+  "repository": { "type": "git", "url": "https://github.com/wwylon/llm-localizator.git" },
+  "main": "index.js",
+  "scripts": { "build": "tsc" },
+  "files": ["dist"],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": ["dist/credentials/LlmLocalizatorApi.credentials.js"],
+    "nodes": ["dist/nodes/LlmLocalizator/LlmLocalizator.node.js"]
+  },
+  "devDependencies": { "n8n-workflow": "*", "typescript": "^5.4.0" },
+  "peerDependencies": { "n8n-workflow": "*" }
+}

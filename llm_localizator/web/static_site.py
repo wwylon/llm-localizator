@@ -23,11 +23,14 @@ PAGE_DIRS: dict[str, str] = {
     "roadmap": "roadmap/",
     "api-docs": "api-docs/",
     "tools": "tools/",
-    "vs-lokalise": "vs-lokalise/",
+    "vs-hosted-tms": "vs/hosted-tms/",
+    "faq": "faq/",
     "hardcoded-strings": "hardcoded-strings/",
     "screenshots": "screenshots/",
     "for-coding-agents": "for-coding-agents/",
     "engines": "engines/",
+    "guide-nextjs-ollama": "guides/nextjs-ollama/",
+    "guide-pseudo-localization": "guides/pseudo-localization/",
 }
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -211,18 +214,45 @@ def render_pages(site: StaticSite) -> dict[str, str]:
     return {rid: render_public(rid, site=site) for rid in route_ids}
 
 
-def _sitemap(site: StaticSite, route_ids: list[str]) -> str:
+def _content_date() -> str:
+    """Date of the last commit (not today), so the sitemap only changes when the content does."""
+    import subprocess
     from datetime import datetime, timezone
 
-    lastmod = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        out = subprocess.run(
+            ["git", "log", "-1", "--format=%cs"], cwd=Path(__file__).parent, capture_output=True,
+            text=True, timeout=10, check=False,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return out if len(out) == 10 else datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+_IMG_SRC = re.compile(r'src="([^"]*docs/assets/[^"]+[.](?:png|gif|jpg))"')
+
+
+def _page_images(site: StaticSite, html: str) -> str:
+    """Image-sitemap entries for the screenshots a page really shows."""
+    seen: list[str] = []
+    for src in _IMG_SRC.findall(html):
+        loc = site.absolute(src[src.index("docs/assets/"):])
+        if loc not in seen:
+            seen.append(loc)
+    return "".join(f"<image:image><image:loc>{loc}</image:loc></image:image>" for loc in seen)
+
+
+def _sitemap(site: StaticSite, route_ids: list[str], pages: dict[str, str] | None = None) -> str:
+    lastmod = _content_date()
     urls = "".join(
         f"<url><loc>{site.absolute(PAGE_DIRS[rid])}</loc>"
-        f"<lastmod>{lastmod}</lastmod></url>"
+        f"<lastmod>{lastmod}</lastmod>{_page_images(site, (pages or {}).get(rid, ''))}</url>"
         for rid in route_ids
     )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
         f"{urls}</urlset>\n"
     )
 
@@ -244,7 +274,13 @@ def build_site(out: Path, site: StaticSite) -> list[Path]:
         write(PAGE_DIRS[rid] + "index.html", html)
     write("site.css", slim_css(pages))
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {site.absolute('sitemap.xml')}\n")
-    write("sitemap.xml", _sitemap(site, list(pages)))
+    write("sitemap.xml", _sitemap(site, list(pages), pages))
+    # Old brand-named path: a redirect stub that search engines are told not to index.
+    new_url = site.absolute(PAGE_DIRS["vs-hosted-tms"])
+    write("vs-lokalise/index.html",
+          '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex">'
+          f'<link rel="canonical" href="{new_url}"><meta http-equiv="refresh" content="0; url={new_url}">'
+          f'<title>Moved</title><a href="{new_url}">Moved to {new_url}</a></html>\n')
     write(".nojekyll", "")
     host = urlsplit(site.site_url).hostname or ""
     if host and not host.endswith("github.io") and site.base_path == "/":

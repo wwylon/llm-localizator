@@ -51,7 +51,7 @@ agent a note (a review ticket with reason `for-agent`, which `agent-backlog` han
 the agent translated from scratch becomes untranslated again (`POST /api/agent-batches/reject`;
 keys a person already approved or rewrote are left alone). The Home badge counts waiting
 batches. Translations opens on **Needs review**, lowest score first; the chips switch to
-Missing, Approved or All. Select rows (or move with J/K) and press A to approve, R to reject
+Missing, Approved or All. Select rows (or move with J/K) and press A to approve, E to edit the row under the cursor, R to reject
 the agent's edit, T to translate; maintenance actions are under **More** in the selection bar.
 With one namespace or prefix selected, each row shows its first validation problem under the
 translation (all of them on hover). A translation reads as plain text until you click it.

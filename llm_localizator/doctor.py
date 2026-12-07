@@ -299,6 +299,16 @@ def run_doctor(
                         f"{gap.folder}: {len(files)} store file(s) only in {gap.source}, e.g. {example} "
                         f"(missing in {', '.join(gap.missing[example][:4])})",
                     ))
+            from .catalog.store_metadata import store_metadata_overruns
+
+            overruns = store_metadata_overruns(cfg.root)
+            if overruns:
+                first = overruns[0]
+                checks.append(Check(
+                    "store-text", "warn",
+                    f"{len(overruns)} store file(s) over the store's character limit, e.g. {first.file} "
+                    f"({first.length} > {first.limit}); the console rejects or cuts them",
+                ))
         except OSError:
             pass
 

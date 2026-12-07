@@ -219,6 +219,8 @@ def _pseudo_icu(text: str, xform) -> str:
     return "".join(out)
 
 
+_RLE, _PDF = chr(0x202B), chr(0x202C)  # right-to-left embedding, pop directional formatting
+
 def pseudo_text(
     value: str,
     tokens: set[str] | None = None,
@@ -231,6 +233,8 @@ def pseudo_text(
     * ``accents`` (default, en-XA): accent letters and pad — length stress.
     * ``xxxx`` (en-XX): same-length run of ``X``, placeholders/tags preserved —
       remaining readable Latin on the page is hardcoded or missing a key.
+    * ``brackets``: the text unchanged inside ``⟦ ⟧`` — a cut-off label loses its closing mark.
+    * ``rtl``: the text unchanged inside a right-to-left embedding — bidi and mirroring stress.
     """
     slots: list[str] = []
 
@@ -270,6 +274,14 @@ def pseudo_text(
             return "".join(out)
 
         return _SLOT.sub(restore, _pseudo_icu(masked, xform))
+
+    if kind in ("brackets", "rtl"):
+        # Text stays readable and ICU stays untouched; only the frame changes.
+        # brackets: a missing closing mark means the label was cut off or joined to other text.
+        # rtl: the whole value sits in a right-to-left embedding (RLE ... PDF), so mirrored
+        # layouts, punctuation order and alignment show up before a real RTL language does.
+        framed = _SLOT.sub(restore, masked)
+        return "⟦" + framed + "⟧" if kind == "brackets" else _RLE + framed + _PDF
 
     accented = _pseudo_icu(masked, lambda segment: segment.translate(_PSEUDO_MAP))
     restored = _SLOT.sub(restore, accented)

@@ -51,11 +51,12 @@ error, `130` interrupted.
 | `metrics` | no | `metrics` | Edit rate, cycle time and coverage trend from history |
 | `users` | no | — | Web accounts: `list`, `reset-password --user NAME` (ADR-166) |
 | `impact` | no | `impact` | Locales stale because the stored source hash changed |
-| `pseudo` | no | `pseudo` | Throwaway locale (`en-XA` accents+pad, or `en-XX` / `--style xxxx` marker Xs); no state. `--key-ids` adds an invisible id per string for `capture-screens` (ADR-170) |
+| `pseudo` | no | `pseudo` | Throwaway locale (`en-XA` accents+pad, `en-XX` / `--style xxxx` marker Xs, `--style brackets` cut-off marks, `--style rtl` bidi stress); no state. `--key-ids` adds an invisible id per string for `capture-screens` (ADR-170) |
 | `capture-screens` | no | `capture-screens` | Screenshot per string and layout checks per locale, found with id-marked en-XX (ADR-170) |
 | `hardcoded-hunt` | no | `hardcoded-hunt` | Pseudo en-XX + crawl (dogfood presets or `[qa]`) + static refresh (Playwright outside package) |
 | `reconcile` | no | `reconcile` | Record outside translations (web Sync) |
 | `adopt` | no | `adopt` | Stamp catalogue-only keys into state (agent provenance) |
+| `git-merge` | no | `git-merge` | Git merge driver: three-way merge of JSON catalogues key by key |
 | `agent-backlog` | no | `agent-backlog` | Prompt/JSON list of keys an AI agent should still translate |
 | `estimate-cost` | no | `estimate-cost` | Maximum USD for due strings on a cloud provider; no API call |
 | `mcp` | no | — | stdio MCP server for agents (`pip install llm_localizator[mcp]`) |
@@ -437,6 +438,19 @@ llm-localizator adopt my-app --locales es --dry-run
 
 ---
 
+## `git-merge`
+
+A git merge driver for JSON catalogues. A line merge corrupts JSON when two branches add keys side by side; this
+merges per key, so independent edits never collide. A key changed differently on both sides keeps **ours** and is
+reported (exit 1); nothing is dropped silently. Key order follows ours, and keys only theirs added are appended.
+
+```bash
+git config merge.llm-localizator.driver "llm-localizator git-merge %O %A %B"
+echo "messages/**/*.json merge=llm-localizator" >> .gitattributes
+```
+
+---
+
 ## `agent-backlog`
 
 Emit keys an AI agent should still translate or retranslate (`missing`,
@@ -510,6 +524,20 @@ a registry project name. They do not accept API keys.
   }
 }
 ```
+
+Without installing anything first, `uvx` fetches and runs it:
+
+```json
+{
+  "mcpServers": {
+    "llm-localizator": {
+      "command": "uvx",
+      "args": ["--from", "llm_localizator[mcp]", "llm-localizator", "mcp"]
+    }
+  }
+}
+```
+
 
 Tools: `estimate_localization_cost`, `request_localization` (`on_request` only),
 `localize_due` (`dynamic` only). See

@@ -52,8 +52,9 @@ def _add_validate(sub: argparse._SubParsersAction) -> None:
     v.add_argument("--locale", action="append", dest="locales", metavar="CODE",
                    help="Restrict to this locale; repeatable. Default: all configured targets.")
     v.add_argument("--namespace", default=None, help="Restrict to a single namespace")
-    v.add_argument("--format", dest="fmt", choices=["text", "github", "json"], default="text",
-                   help="Output format. 'github' emits workflow annotations.")
+    v.add_argument("--format", dest="fmt", choices=["text", "github", "github-pr", "json"], default="text",
+                   help="Output format. 'github' emits workflow annotations; 'github-pr' prints one "
+                        "Markdown summary to post as a pull request comment.")
     v.add_argument("--strict", action="store_true",
                    help="Treat warnings as errors (exit 1 instead of 2)")
     v.add_argument("--check-expansion", action="store_true",

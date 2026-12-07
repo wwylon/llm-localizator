@@ -614,6 +614,7 @@
       namespace: row.namespace,
       key: row.key,
       value: area.value,
+      expectedValue: (row.values && row.values[state.locale]) || "",
     };
     post("/api/save", payload).then(function (data) {
       if (!data.ok) throw new Error(data.error || uiT("ed_save_failed", "save failed"));

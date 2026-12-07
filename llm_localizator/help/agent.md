@@ -317,6 +317,7 @@ Check the result with `llm-localizator validate <project>`.
 | `export` | Export catalogue for translators (CSV, XLIFF, JSON or xlsx) |
 | `find-replace` | Find and replace text in one locale's translations (preview unless --confirm) |
 | `flag-source` | Flag an English string for source review |
+| `git-merge` | Git merge driver: merge JSON catalogues key by key |
 | `glossary-export` | Write the glossary as CSV or TBX |
 | `glossary-import` | Merge a CSV or TBX glossary |
 | `glossary-learn` | Propose glossary terms from repeated manual corrections (read-only) |

@@ -173,8 +173,8 @@ def op_pseudo(cfg: ProjectConfig, req: PseudoRequest) -> OpResult:
     style = (req.style or "").strip().lower()
     if not style:
         style = "xxxx" if locale.upper().endswith("-XX") else "accents"
-    if style not in ("accents", "xxxx", "x", "marker"):
-        return _fail("pseudo", f"unknown pseudo style {style!r} (accents|xxxx)")
+    if style not in ("accents", "xxxx", "x", "marker", "brackets", "rtl"):
+        return _fail("pseudo", f"unknown pseudo style {style!r} (accents|xxxx|brackets|rtl)")
     catalog = catalog_for(cfg)
     standard = get_standard(getattr(cfg, "catalog_standard", None))
     before = _source_bytes(catalog, cfg)

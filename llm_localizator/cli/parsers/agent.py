@@ -40,6 +40,19 @@ def _add_reconcile(sub: argparse._SubParsersAction) -> None:
     rc.add_argument("--format", dest="fmt", choices=["text", "json"], default="text")
 
 
+def _add_git_merge(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: git-merge."""
+    gm = sub.add_parser(
+        "git-merge",
+        help="Git merge driver: merge JSON catalogues key by key",
+        description="Three-way merge of JSON catalogues for `git config merge.llm-localizator.driver`. "
+                    "Writes the result into OURS; exits 1 when a key was changed differently on both sides.",
+    )
+    gm.add_argument("base", help="%%O: common ancestor")
+    gm.add_argument("ours", help="%%A: current branch (receives the result)")
+    gm.add_argument("theirs", help="%%B: branch being merged")
+
+
 def _add_adopt(sub: argparse._SubParsersAction) -> None:
     """Subcommands: adopt."""
     ad = sub.add_parser(

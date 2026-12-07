@@ -33,6 +33,24 @@ def test_fully_translated_listing_is_quiet(tmp_path: Path) -> None:
     assert store_metadata_gaps(tmp_path, "en") == []
 
 
+def test_overlong_listing_text_is_reported(tmp_path: Path) -> None:
+    from llm_localizator.catalog.store_metadata import store_metadata_overruns
+
+    android = tmp_path / "fastlane" / "metadata" / "android"
+    _write(android / "en-US" / "title.txt", "Short title\n")
+    _write(android / "de-DE" / "title.txt", "T" * 31 + "\n")
+    _write(android / "de-DE" / "changelogs" / "7.txt", "c" * 501)
+    ios = tmp_path / "fastlane" / "metadata" / "fr-FR"
+    _write(ios / "subtitle.txt", "s" * 30)
+    _write(ios / "keywords.txt", "k" * 101)
+    found = {(o.file, o.limit, o.length) for o in store_metadata_overruns(tmp_path)}
+    assert found == {
+        ("fastlane/metadata/android/de-DE/title.txt", 30, 31),
+        ("fastlane/metadata/android/de-DE/changelogs/7.txt", 500, 501),
+        ("fastlane/metadata/fr-FR/keywords.txt", 100, 101),
+    }
+
+
 def test_no_fastlane_folder(tmp_path: Path) -> None:
     _write(tmp_path / "src" / "app.py")
     assert store_metadata_gaps(tmp_path, "en") == []

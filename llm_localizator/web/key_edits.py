@@ -49,12 +49,23 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
          model: str | None = None,
          verified_by: str | None = None,
          edited_by: str | None = None,
-         edited_by_name: str | None = None) -> dict:
-    """Write one translation; refuses anything the validator rejects."""
+         edited_by_name: str | None = None,
+         expected: str | None = None) -> dict:
+    """Write one translation; refuses anything the validator rejects.
+
+    ``expected`` is optimistic concurrency: the value the editor last saw. When the stored value
+    differs (an agent, a CLI run or another reviewer wrote it meanwhile) nothing is written and
+    the reply carries ``conflict`` and the ``current`` value.
+    """
     try:
         _validate_scope(st, locale, namespace, write=True)
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
+    if expected is not None:
+        current = st.catalog.load(locale, namespace).get(key, "")
+        if current != expected:
+            return {"ok": False, "conflict": True, "current": current,
+                    "error": "This string changed since you opened it; review the new value and save again."}
     source = st.catalog.load(st.cfg.source_locale, namespace)
     if key not in source:
         return err_payload("api_err_x_is_not_in_the_source_locale", name=key)

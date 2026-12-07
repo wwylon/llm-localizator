@@ -16,6 +16,20 @@ MCP clients read the resource `llm-localizator://help/agent`. Tools such as
 `check_keys`, `hardcoded_status`, `list_approaches`, `localization_status`,
 `validate_catalogue` and `agent_backlog` wrap the same commands.
 
+`validate_catalogue` returns findings in pages so a large catalogue never fills your context:
+the default page is 100 findings (maximum 500); pass the reply's `nextCursor` back as `cursor`.
+Narrow it with `severity` (`error` or `warning`) and `checks` (for example `V02,V47`).
+Every finding has a `repair` object (`action`: `retranslate`, `edit`, `source` or `prune`, plus a
+short `hint`) when generic advice exists; the finding's `message` names the specifics, so an agent
+can fix a broken translation in one turn (`set`, or `translate --force --keys ...`).
+
+`await_human_approval` (ADR-175) waits, at most 120 seconds per call, until a person has approved your strings in the
+review UI. It returns `approved`, `pending` (call again to keep waiting) or `not_gated` (the project has no
+`[review] require_approval_for`). It only reads.
+
+Saving over the web API (`POST /api/save`) accepts `expectedValue`, the value you last read. If the stored value is
+different now, nothing is written and the reply is HTTP 409 with `conflict` and the `current` value.
+
 ## What humans should paste to you
 
 If the project owner has not given a brief yet, ask them to confirm this (or wait

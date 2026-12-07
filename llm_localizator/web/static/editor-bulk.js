@@ -278,7 +278,7 @@
   }
 
   // Review shortcuts, only when focus is not in a field: A approves the selection, R rejects agent
-  // edits, T translates,
+  // edits, T translates, E edits the row under the cursor,
   // J/K move between rows (and select the row), Esc clears the selection.
   document.addEventListener("keydown", function (event) {
     var t = event.target;
@@ -295,6 +295,18 @@
     if (key === "Escape" && selectedKeys().length) {
       state.selected = {};
       refreshList();
+      return;
+    }
+    if (String(key).toLowerCase() === "e") {
+      // E opens the row under the cursor (J/K) in the editing pane and puts the caret in the translation.
+      var current = document.querySelector("#editor-tbody tr.editor-row.is-cursor");
+      if (!current) return;
+      event.preventDefault();
+      current.click();
+      window.setTimeout(function () {
+        var field = document.getElementById("translation-field");
+        if (field) field.focus();
+      }, 0);
       return;
     }
     if (key !== "j" && key !== "k") return;

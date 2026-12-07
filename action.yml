@@ -1,0 +1,84 @@
+name: llm-localizator check (translations and hardcoded strings)
+description: >
+  Install llm_localizator and run catalogue validate plus agent-hardcoded
+  (optional). No LLM calls. Use on pull requests to catch broken ICU/placeholders
+  and unextracted UI strings.
+author: wwylon
+
+branding:
+  icon: globe
+  color: blue
+
+inputs:
+  path:
+    description: Working directory that contains .llm-localize.toml (or a parent)
+    required: false
+    default: "."
+  python-version:
+    description: Python version for setup-python
+    required: false
+    default: "3.12"
+  package:
+    description: Pip install target (pin with llm_localizator==0.3.0 if needed)
+    required: false
+    default: "llm_localizator"
+  validate-args:
+    description: Extra arguments for llm-localizator validate
+    required: false
+    default: "--format github --strict"
+  hardcoded:
+    description: Also run agent-hardcoded (true/false)
+    required: false
+    default: "true"
+  hardcoded-args:
+    description: Extra arguments for llm-localizator agent-hardcoded
+    required: false
+    default: "--format json"
+  fail-on-hardcoded:
+    description: Exit non-zero when agent-hardcoded reports any high/medium hit
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install llm_localizator
+      shell: bash
+      run: pip install "${{ inputs.package }}"
+
+    - name: Validate catalogues
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      run: llm-localizator validate ${{ inputs.validate-args }}
+
+    - name: Hardcoded-string report
+      if: ${{ inputs.hardcoded == 'true' }}
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      run: |
+        set -euo pipefail
+        out="$(mktemp)"
+        llm-localizator agent-hardcoded ${{ inputs.hardcoded-args }} | tee "$out"
+        if [[ "${{ inputs.fail-on-hardcoded }}" == "true" ]]; then
+          python - "$out" <<'PY'
+        import json, sys
+        path = sys.argv[1]
+        raw = open(path, encoding="utf-8").read().strip()
+        if not raw:
+            raise SystemExit(0)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            raise SystemExit(0)
+        hits = data.get("hits") or (data.get("data") or {}).get("hits") or []
+        actionable = [h for h in hits if (h.get("confidence") or "high") != "low"]
+        if actionable:
+            print(f"::error::{len(actionable)} high/medium hardcoded string(s)")
+            raise SystemExit(1)
+        PY
+        fi

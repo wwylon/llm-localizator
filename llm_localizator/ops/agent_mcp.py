@@ -31,6 +31,7 @@ __all__ = [
     "source_impact",
     "agent_backlog",
     "list_places",
+    "await_human_approval",
     "dispatch_mcp_tool",
 ]
 # check_keys, hardcoded_status and list_approaches (ADR-121, ADR-123) are dispatched below.
@@ -48,6 +49,7 @@ MCP_TOOLS = (
     "check_keys",
     "hardcoded_status",
     "list_approaches",
+    "await_human_approval",
 )
 
 
@@ -196,7 +198,14 @@ def dispatch_mcp_tool(cfg: ProjectConfig, name: str, arguments: dict) -> dict:
     if name == "localization_status":
         return localization_status(cfg, missing=bool(arguments.get("missing"))).to_dict()
     if name == "validate_catalogue":
-        return validate_catalogue(cfg, locales=locales, namespaces=namespaces).to_dict()
+        result = validate_catalogue(cfg, locales=locales, namespaces=namespaces).to_dict()
+        return page_findings(
+            result,
+            severity=str(arguments.get("severity") or ""),
+            checks=_csv(arguments.get("checks")),
+            limit=arguments.get("limit"),
+            cursor=arguments.get("cursor"),
+        )
     if name == "source_impact":
         return source_impact(cfg).to_dict()
     if name == "agent_backlog":
@@ -210,6 +219,12 @@ def dispatch_mcp_tool(cfg: ProjectConfig, name: str, arguments: dict) -> dict:
             out_dir=str(arguments.get("out_dir") or "") or None,
             budget_tokens=budget,
         ).to_dict()
+    if name == "await_human_approval":
+        try:
+            wait = DEFAULT_WAIT_S if arguments.get("timeout_seconds") in (None, "") else float(arguments["timeout_seconds"])
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "timeout_seconds must be a number"}
+        return await_human_approval(cfg, locales=locales, keys=keys, timeout_s=wait)
     if name == "list_places":
         return list_places(cfg).to_dict()
     if name == "check_keys":
@@ -225,6 +240,92 @@ def dispatch_mcp_tool(cfg: ProjectConfig, name: str, arguments: dict) -> dict:
 
         return op_approach(cfg).to_dict()
     return {"ok": False, "error": f"unknown tool {name!r}"}
+
+
+MAX_WAIT_S = 120.0
+DEFAULT_WAIT_S = 30.0
+APPROVAL_POLL_S = 2.0
+MAX_PENDING_LISTED = 50
+
+
+def await_human_approval(
+    cfg: ProjectConfig,
+    *,
+    locales: list[str] | None = None,
+    keys: list[str] | None = None,
+    timeout_s: float = DEFAULT_WAIT_S,
+    sleep=None,
+    clock=None,
+) -> dict:
+    """Wait until no agent string in scope is awaiting a person (ADR-175). Read-only; see the ADR.
+
+    ``keys`` are ``key`` or ``namespace.key``. Returns ``status`` ``approved``, ``pending`` or ``not_gated``.
+    """
+    import time
+
+    from ..catalog import catalog_for
+    from .validate import unapproved_findings
+
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    if not cfg.review_require_approval_for:
+        return {"ok": True, "status": "not_gated", "pending": [], "pendingCount": 0,
+                "hint": "Set [review] require_approval_for to gate agent strings behind a person."}
+    wait = max(0.0, min(float(timeout_s), MAX_WAIT_S))
+    catalog = catalog_for(cfg)
+    scope = locales or list(cfg.active_targets())
+    wanted = set(keys or [])
+    started = clock()
+    while True:
+        found = [f for f in unapproved_findings(cfg, catalog, scope)
+                 if not wanted or f.key in wanted or f"{f.namespace}.{f.key}" in wanted]
+        waited = round(clock() - started, 1)
+        if not found:
+            return {"ok": True, "status": "approved", "pending": [], "pendingCount": 0, "waitedSeconds": waited}
+        if clock() - started >= wait:
+            rows = [{"locale": f.locale, "namespace": f.namespace, "key": f.key}
+                    for f in found[:MAX_PENDING_LISTED]]
+            return {"ok": True, "status": "pending", "pending": rows, "pendingCount": len(found),
+                    "waitedSeconds": waited,
+                    "hint": "A person approves these in the review UI (or `verify`); call again to keep waiting."}
+        sleep(APPROVAL_POLL_S)
+
+
+DEFAULT_FINDINGS_PAGE = 100
+MAX_FINDINGS_PAGE = 500
+
+
+def page_findings(result: dict, *, severity: str = "", checks: list[str] | None = None,
+                  limit=None, cursor=None) -> dict:
+    """Filter and page ``data.findings`` so an agent never ingests a whole catalogue's worth.
+
+    ``severity`` is ``error`` or ``warning``; ``checks`` are codes such as ``V02``. ``cursor``
+    is the offset returned as ``nextCursor`` by the previous page. Counts in ``data`` (errors,
+    warnings, byCheck) still describe the whole run; ``matched`` counts after filtering.
+    """
+    data = result.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+        return result
+    try:
+        size = DEFAULT_FINDINGS_PAGE if limit in (None, "") else int(limit)
+        start = 0 if cursor in (None, "") else int(cursor)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "limit and cursor must be integers"}
+    size = max(1, min(size, MAX_FINDINGS_PAGE))
+    start = max(0, start)
+    wanted = {c.strip().upper() for c in (checks or []) if c.strip()}
+    sev = severity.strip().lower()
+    rows = [f for f in data["findings"]
+            if (not sev or f.get("severity") == sev) and (not wanted or str(f.get("check", "")).upper() in wanted)]
+    page = rows[start:start + size]
+    out = dict(result)
+    out["data"] = {**data, "findings": page, "matched": len(rows),
+                   "nextCursor": str(start + size) if start + size < len(rows) else None}
+    if page:
+        out["lines"] = [f"{f['severity']} [{f['check']}] {f['locale']}/{f['key']}: {f['message']}" for f in page]
+    else:
+        out["lines"] = []
+    return out
 
 
 def _csv(value) -> list[str] | None:

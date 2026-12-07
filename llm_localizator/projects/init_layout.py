@@ -50,6 +50,61 @@ def detect_layout(root: Path, source_locale: str = "en") -> tuple[str, str, str 
     return _search_layout(root, source_locale)
 
 
+# package.json dependency -> framework name, most specific first (next-intl before the generic i18next).
+_JS_FRAMEWORKS: tuple[tuple[str, str], ...] = (
+    ("next-intl", "next-intl"),
+    ("react-i18next", "react-i18next"),
+    ("vue-i18n", "vue-i18n"),
+    ("react-intl", "FormatJS (react-intl)"),
+    ("@formatjs/intl", "FormatJS"),
+    ("@ngx-translate/core", "ngx-translate"),
+    ("i18next", "i18next"),
+    ("svelte-i18n", "svelte-i18n"),
+    ("@lingui/core", "Lingui"),
+)
+
+
+def detect_framework(root: Path) -> str | None:
+    """Name the i18n framework a project uses, from its manifest files (never reads source code).
+
+    Reads ``package.json`` dependencies, ``pubspec.yaml`` (Flutter ``intl``), Android resource folders
+    and Apple string catalogues. ``None`` when nothing is recognised.
+    """
+    root = Path(root)
+    package = root / "package.json"
+    if package.is_file():
+        try:
+            data = json.loads(package.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        deps: dict = {}
+        for section in ("dependencies", "devDependencies", "peerDependencies"):
+            value = data.get(section) if isinstance(data, dict) else None
+            if isinstance(value, dict):
+                deps.update(value)
+        for dep, name in _JS_FRAMEWORKS:
+            if dep in deps:
+                return name
+    pubspec = root / "pubspec.yaml"
+    if pubspec.is_file():
+        try:
+            text = pubspec.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if re.search(r"(?m)^\s*(flutter_localizations|intl)\s*:", text):
+            return "Flutter intl"
+    if (root / "app" / "src" / "main" / "res" / "values" / "strings.xml").is_file():
+        return "Android resources"
+    base_depth = len(root.parts)
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in _SCAN_SKIP and not d.startswith(".")]
+        if len(Path(dirpath).parts) - base_depth >= 4:
+            dirnames[:] = []
+        if any(name.endswith(".xcstrings") for name in filenames):
+            return "Xcode String Catalog"
+    return None
+
+
 #: Files whose folder most likely holds texts users see (screens, templates).
 _UI_SUFFIXES = frozenset({".tsx", ".jsx", ".vue", ".svelte", ".html", ".htm", ".astro", ".erb", ".jinja", ".j2"})
 #: Other source files, used when a project has no UI files at all (a CLI, a bot, a server).
