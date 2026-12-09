@@ -634,6 +634,8 @@ class InitRequest:
     approach: str | None = None
     #: No catalogue yet: set the project up to find its hardcoded texts first (scanner, src_dirs, a future path).
     scan_only: bool = False
+    #: A framework preset (``llm_localizator/projects/presets.py``): layout and scan settings in one step.
+    framework: str | None = None
 
 
 @dataclass

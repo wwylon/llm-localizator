@@ -25,6 +25,7 @@ FORMAT_BLURBS: dict[str, str] = {
     "js-module": "mkt_fmt_json_flat",  # shares the label until a JS-module label is translated into every locale
     "csv": "mkt_fmt_csv",
     "go-i18n": "mkt_fmt_go_i18n",
+    "toml": "mkt_fmt_toml",
     "ios-strings": "mkt_fmt_ios_strings",
     "ios-stringsdict": "mkt_fmt_ios_stringsdict",
     "json-flat": "mkt_fmt_json_flat",

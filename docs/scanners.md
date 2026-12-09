@@ -439,6 +439,8 @@ Known limits:
 | v55 | M2 rest: one per-file routine for `scan` and `agent-hardcoded` (same `t_functions`, relative paths, directives on every file, duplicate `(line, text)` dropped, delegates inherit `[scan]` settings, per-scan caches reset); scan-cache key covers side files (`go.mod`, `package.json`, `.strings`/`.xcstrings`, `project.pbxproj`, `Info.plist`); innermost UI sink before a literal; Mustache `{{name}}` at end of line is a slot; short Svelte/Vue expressions lose their braces; PHP code is not read as HTML; char literals (`'"'`) open no string in Go/C#/Rust; embedded-markup hits get their own line in triple-quoted strings; Markdown content dirs judged below the root; coverage counts only scanned files; log calls ignore parentheses in strings; JS call stack pops only a matching bracket; a full `UI_CALLS` callee beats a non-UI last segment; multi-line MDX `export`; L26–L31 (locale-table keys, `promptText`, apostrophes in `textContent`/`createTextNode`/dialogs, `el()` third-arg concat, `.HTML`) |
 | v56 | M4 speed, identical hits on all 146 dev projects: relative paths by string prefix instead of `Path.relative_to`, `path_is_skipped` memoised per walk, lexers and the JS tokenizer jump to the next character that can start a token, one `ast.parse` per Python module, cached `is_prose`, no `resolve()` per file; about a third less scan CPU |
 | v57 | Plain-text templates drop `key: {{ value }}` lines with a lowercase key (a machine-readable record such as patchman's `report.txt`); `Reported by: {{ name }}` is still reported |
+| v75 | No change to what is reported. The `source` scanner now also records the keys code uses (backreferences, V41) for i18next (`useTranslation`, `t('ns:key')`, `<Trans i18nKey>`), vue-i18n (`$t`, `keypath`), svelte-i18n (`$_`), Laravel (`__`, `trans`, `@lang`), WordPress (`__('Text', 'domain')` family) and Hugo (`{{ T "key" }}`) (ADR-180) |
+| v74 | No change to what is reported for existing adapters. `adapter = "i18next"` (written by older `init`) is now a name for the generic `source` scanner instead of an error; `init --framework` presets (ADR-178) |
 | v73 | No change to what is reported. Scanners' routing wording became `default_routing_note`; `[scan] routing_note` in the project overrides it for agent prompts (`agent-hardcoded`, `apply`, Find strings) |
 | v72 | CSS attribute-selector lists (`[class*="-err"], [class*="-msg"]`) are not copy (dogfood `a11y.js` false positive). QA crawl: readiness probe timeout 3s→15s (Next cold start); `PYTHONUNBUFFERED=1` and `npm`→`npm.cmd` on Windows when starting `[qa] start` |
 | v71 | Apple `project.pbxproj` walk skips the same hard `SKIP_DIR_PARTS` as the main scanner (plus catalogue skip dirs), case-insensitively — avoids descending into `node_modules` / build trees when indexing Xcode targets |
@@ -558,6 +560,11 @@ references. A key like `item_one` counts as used when `item` is. Keys built at r
 (`t(`status.${x}`)`) cannot be seen; list them in `[scan] unused_allow`. It is a warning, and
 `--strict` turns it into a failure for CI. Without `[scan] adapter` and `src_dirs` it prints a note
 and skips the check.
+
+The `source` scanner records key references for next-intl, i18next, vue-i18n, svelte-i18n, Laravel,
+WordPress and Hugo. A reference with no namespace (`__('auth.failed')`, `$t('nav.home')`) matches by the full
+`namespace.key` text, so it fits a catalogue split per file (`auth` / `failed`) and a single-file one
+(`nav.home`) alike (ADR-180).
 
 ## Control comments (ADR-106)
 

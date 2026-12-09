@@ -1,0 +1,7 @@
+# Hugo site strings
+home = "Home"
+
+[readingTime]
+one = "One minute to read"
+other = "{{ .Count }} minutes to read"
+description = "Shown under the post title"

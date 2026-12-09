@@ -56,6 +56,13 @@ class SourceScanner(Scanner):
         return cache[cls]
 
     def scan_file(self, path: Path, lines: list[str], result: ScanResult) -> None:
+        from .library_usages import add_library_usages
+
+        start = len(result.usages)
+        self._scan_one(path, lines, result)
+        add_library_usages(relative_posix(path, self.root), lines, result, start)
+
+    def _scan_one(self, path: Path, lines: list[str], result: ScanResult) -> None:
         if path.name.lower().endswith(".blade.php"):
             from .templates import scan_template_file
 

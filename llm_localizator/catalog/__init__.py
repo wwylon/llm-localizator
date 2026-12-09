@@ -24,6 +24,7 @@ from .qt_ts import QtTsCatalog
 from .js_module import JsModuleCatalog
 from .xliff import XliffCatalog
 from .yaml_nested import YamlNestedCatalog
+from .hugo_toml import HugoTomlCatalog
 from .state import (
     LEGACY_TIMESTAMPS,
     StateStore,
@@ -107,6 +108,7 @@ _ADAPTERS: dict[str, type[Catalog]] = {
     "csv": CsvCatalog,                     # spreadsheet / CSV export
     "php-array": PhpArrayCatalog,          # Laravel / Symfony PHP arrays
     "go-i18n": GoI18nCatalog,             # go-i18n v2 JSON
+    "toml": HugoTomlCatalog,               # Hugo i18n/<locale>.toml (go-i18n v2 in TOML)
     "ios-strings": IosStringsCatalog,      # Apple Localizable.strings
     "ios-stringsdict": IosStringsdictCatalog,  # Apple .stringsdict plurals
     "xcstrings": XcstringsCatalog,         # Apple string catalog, all locales in one file
@@ -131,6 +133,7 @@ _ALIASES: dict[str, str] = {
     "yml": "yaml",
     "glossary": "multilang-json",
     "laravel": "php-array",
+    "hugo": "toml",
     "laravel-array": "php-array",
     "spring": "properties",
     "dotnet": "resx",

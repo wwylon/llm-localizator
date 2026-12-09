@@ -1,25 +1,62 @@
-"""stdio MCP server for agents. Optional extra: ``pip install llm_localizator[mcp]``."""
+"""stdio MCP server for agents. Optional extra: ``pip install llm_localizator[mcp]``.
+
+Works with the ``mcp`` SDK 2.x (``MCPServer``) and 1.x (``FastMCP``). Every tool carries a
+purpose-first description, a description on each parameter and the four annotation hints
+(``tests/test_mcp_server_tools.py`` checks them).
+"""
 
 from __future__ import annotations
 
 import json
+from typing import Annotated, Any
+
+from pydantic import Field
+
+# One wording per shared parameter, reused by every tool.
+Project = Annotated[str, Field(description=(
+    "Registered project name or path to a folder with .llm-localize.toml "
+    "(see `llm-localizator projects`)."
+))]
+Locales = Annotated[str, Field(description=(
+    "Comma-separated target locales, e.g. 'de,fr'. Empty = every target locale in the config."
+))]
+Namespaces = Annotated[str, Field(description=(
+    "Comma-separated catalogue namespaces (text places), e.g. 'common,checkout'. Empty = all."
+))]
+Keys = Annotated[str, Field(description=(
+    "Comma-separated message keys, e.g. 'nav.home,nav.cart'. Empty = no key filter."
+))]
+
+def _annotations(*, read_only: bool, destructive: bool = False, idempotent: bool = True,
+                 open_world: bool = False) -> Any:
+    from mcp.types import ToolAnnotations
+
+    return ToolAnnotations.model_validate({
+        "readOnlyHint": read_only,
+        "destructiveHint": destructive,
+        "idempotentHint": idempotent,
+        "openWorldHint": open_world,
+    })
 
 
-def main() -> int:
+READ_ONLY = {"read_only": True}
+
+
+def build_server():
+    """Create the server with all tools and resources registered. Raises ImportError without ``mcp``."""
     try:
-        from mcp.server.fastmcp import FastMCP
+        from mcp.server.mcpserver import MCPServer as Server
     except ImportError:
-        print(
-            "error: MCP extra is not installed. "
-            "Install with: pip install 'llm_localizator[mcp]'",
-        )
-        return 1
+        from mcp.server.fastmcp import FastMCP as Server
 
     from ..projects import resolve
     from ..projects.config import ConfigError
     from ..ops.agent_mcp import dispatch_mcp_tool
 
-    mcp = FastMCP("llm-localizator")
+    mcp = Server("llm-localizator")
+
+    def tool(**hints):
+        return mcp.tool(annotations=_annotations(**hints))
 
     def _run(name: str, project: str, **arguments) -> str:
         try:
@@ -29,117 +66,184 @@ def main() -> int:
         payload = dispatch_mcp_tool(cfg, name, arguments)
         return json.dumps(payload, ensure_ascii=False)
 
-    @mcp.tool()
+    @tool(**READ_ONLY)
     def estimate_localization_cost(
-        project: str,
-        locales: str = "",
-        namespaces: str = "",
-        keys: str = "",
+        project: Project, locales: Locales = "", namespaces: Namespaces = "", keys: Keys = "",
     ) -> str:
-        """Maximum USD to localize due strings. Does not call a model or spend."""
-        return _run(
-            "estimate_localization_cost", project,
-            locales=locales, namespaces=namespaces, keys=keys,
-        )
+        """Quote the maximum USD cost of localizing the strings that are due, before any spending.
 
-    @mcp.tool()
-    def request_localization(project: str, keys: str, locales: str = "") -> str:
-        """Localize an explicit key list. Requires budget mode on_request."""
+        Use this before request_localization or localize_due to see the price and whether the
+        budget allows it. Read-only: never calls a model and never spends. A local model costs 0.
+        Returns JSON with data.max_usd, data.local, data.allowed and data.keys (string count).
+        """
+        return _run("estimate_localization_cost", project,
+                    locales=locales, namespaces=namespaces, keys=keys)
+
+    @tool(read_only=False, idempotent=False, open_world=True)
+    def request_localization(
+        project: Project,
+        keys: Annotated[str, Field(description=(
+            "Required. Comma-separated message keys to localize, e.g. 'nav.home,nav.cart'."
+        ))],
+        locales: Locales = "",
+    ) -> str:
+        """Queue a translation job for an explicit list of keys.
+
+        Use this when [budget] mode is "on_request"; use localize_due instead in "dynamic" mode,
+        and estimate_localization_cost first to see the price. The job runs in the background
+        task queue and writes translations into the catalogue files; this call returns at once.
+        It may call a cloud model if the project is configured for one (refused when over budget).
+        Returns JSON with the cost quote and the queue result, or ok=false with the reason.
+        """
         return _run("request_localization", project, keys=keys, locales=locales)
 
-    @mcp.tool()
-    def localize_due(project: str, locales: str = "") -> str:
-        """Localize strings that are due. Requires budget mode dynamic."""
+    @tool(read_only=False, idempotent=False, open_world=True)
+    def localize_due(project: Project, locales: Locales = "") -> str:
+        """Queue a translation job for every string that is due (missing or stale).
+
+        Use this when [budget] mode is "dynamic"; use request_localization instead for chosen
+        keys in "on_request" mode. The job runs in the background task queue and writes
+        translations into the catalogue files; this call returns at once. It may call a cloud
+        model if configured (refused when over budget). Returns JSON with the cost quote and the
+        queue result, or ok=false with the reason.
+        """
         return _run("localize_due", project, locales=locales)
 
-    @mcp.tool()
-    def localization_status(project: str, missing: bool = False) -> str:
-        """Coverage and leverage summary. Does not call a model."""
+    @tool(**READ_ONLY)
+    def localization_status(
+        project: Project,
+        missing: Annotated[bool, Field(description=(
+            "True = also list every missing key per locale. Default false (counts only)."
+        ))] = False,
+    ) -> str:
+        """Show translation coverage per locale: done, missing, stale and flagged strings.
+
+        Use this first to see where a project stands; use agent_backlog instead for a worklist of
+        keys to translate yourself, and validate_catalogue for quality problems. Read-only, no model.
+        Returns JSON: ok, summary, lines and data with the counts per locale.
+        """
         return _run("localization_status", project, missing=missing)
 
-    @mcp.tool()
+    @tool(**READ_ONLY)
     def validate_catalogue(
-        project: str,
-        locales: str = "",
-        namespaces: str = "",
-        severity: str = "",
-        checks: str = "",
-        limit: int = 100,
-        cursor: str = "",
+        project: Project,
+        locales: Locales = "",
+        namespaces: Namespaces = "",
+        severity: Annotated[str, Field(description=(
+            "'error' or 'warning' to keep one severity. Empty = both."
+        ))] = "",
+        checks: Annotated[str, Field(description=(
+            "Comma-separated check ids, e.g. 'V02,V47'. Empty = all checks."
+        ))] = "",
+        limit: Annotated[int, Field(description="Findings per page, 1-500. Default 100.")] = 100,
+        cursor: Annotated[str, Field(description=(
+            "nextCursor from the previous reply to get the next page. Empty = first page."
+        ))] = "",
     ) -> str:
-        """Run catalogue validation without writing flags.
+        """Check translations for errors: broken placeholders, ICU plurals, markup, length, glossary.
 
-        Findings come in pages (default 100, max 500): pass ``nextCursor`` from the previous
-        reply as ``cursor``. ``severity`` is error or warning; ``checks`` is a comma list such as
-        V02,V47. Each finding has a ``repair`` hint (action and hint) when one applies.
+        Use this to find quality problems; use localization_status instead for coverage counts.
+        Read-only: findings are returned, not written as flags. Findings come in pages.
+        Returns JSON with findings (each with a repair hint when one applies) and nextCursor
+        when more pages exist.
         """
-        return _run(
-            "validate_catalogue", project,
-            locales=locales, namespaces=namespaces,
-            severity=severity, checks=checks, limit=limit, cursor=cursor,
-        )
+        return _run("validate_catalogue", project, locales=locales, namespaces=namespaces,
+                    severity=severity, checks=checks, limit=limit, cursor=cursor)
 
-    @mcp.tool()
+    @tool(**READ_ONLY)
     def await_human_approval(
-        project: str,
-        locales: str = "",
-        keys: str = "",
-        timeout_seconds: float = 30,
+        project: Project,
+        locales: Locales = "",
+        keys: Keys = "",
+        timeout_seconds: Annotated[float, Field(description=(
+            "How long to wait in this call, in seconds, at most 120. Default 30."
+        ))] = 30,
     ) -> str:
-        """Wait (at most 120 s per call) until a person has approved the agent's strings in the review UI.
+        """Wait until a person has approved the agent's strings in the review UI.
 
-        Returns status approved, pending (call again to keep waiting) or not_gated. Read-only.
+        Use this after writing strings in a project whose places need review (see list_places).
+        Read-only; blocks for up to timeout_seconds, then returns. Call again while pending.
+        Returns JSON with status approved, pending or not_gated.
         """
-        return _run(
-            "await_human_approval", project,
-            locales=locales, keys=keys, timeout_seconds=timeout_seconds,
-        )
+        return _run("await_human_approval", project,
+                    locales=locales, keys=keys, timeout_seconds=timeout_seconds)
 
-    @mcp.tool()
-    def source_impact(project: str) -> str:
-        """Keys whose stored src_sha no longer matches source. Read-only."""
+    @tool(**READ_ONLY)
+    def source_impact(project: Project) -> str:
+        """List keys whose source text changed since they were translated (stored src_sha differs).
+
+        Use this after editing source strings to see which translations are now stale; use
+        localization_status instead for overall counts. Read-only, no model.
+        Returns JSON: ok, summary, lines and data with the affected keys.
+        """
         return _run("source_impact", project)
 
-    @mcp.tool()
+    @tool(read_only=False, idempotent=True)
     def agent_backlog(
-        project: str,
-        locales: str = "",
-        namespaces: str = "",
-        split: str = "",
-        out_dir: str = "",
-        budget_tokens: int = 0,
+        project: Project,
+        locales: Locales = "",
+        namespaces: Namespaces = "",
+        split: Annotated[str, Field(description=(
+            "'locale' or 'namespace' to write part files split that way. Empty = return one list, write nothing."
+        ))] = "",
+        out_dir: Annotated[str, Field(description=(
+            "Folder for part files, relative to the project root and inside it. Used only with split."
+        ))] = "",
+        budget_tokens: Annotated[int, Field(description=(
+            "Approximate size limit per part file in tokens. 0 = default 15000."
+        ))] = 0,
     ) -> str:
-        """Agent-ready backlog of missing / stale / empty keys.
+        """Build a worklist of missing, stale and empty keys for an agent to translate itself.
 
-        With split=locale|namespace it writes size-bounded part files under out_dir
-        (inside the project) and returns the part index; otherwise it writes nothing.
+        Use this when you (the agent) will write translations; use request_localization or
+        localize_due instead to let the engine translate. Without split it writes nothing; with
+        split it writes (and replaces) size-bounded part files under out_dir in the project.
+        Returns JSON: ok, summary, lines and data with the backlog items or the part file index.
         """
-        return _run(
-            "agent_backlog", project,
-            locales=locales, namespaces=namespaces,
-            split=split, out_dir=out_dir, budget_tokens=budget_tokens,
-        )
+        return _run("agent_backlog", project, locales=locales, namespaces=namespaces,
+                    split=split, out_dir=out_dir, budget_tokens=budget_tokens)
 
-    @mcp.tool()
-    def list_places(project: str) -> str:
-        """Text places (catalogue namespaces) and their policy: auto, request, review, never. Read-only."""
+    @tool(**READ_ONLY)
+    def list_places(project: Project) -> str:
+        """List text places (catalogue namespaces) and their policy: auto, request, review or never.
+
+        Use this before translating to know which places need human review (then
+        await_human_approval) and which must never be machine-translated. Read-only.
+        Returns JSON: ok, summary, lines and data with each place and its policy.
+        """
         return _run("list_places", project)
 
-    @mcp.tool()
-    def check_keys(project: str, strict: bool = False) -> str:
-        """Keys used in source vs the source catalogue, unused keys, stale en-XX. No LLM, read-only."""
+    @tool(**READ_ONLY)
+    def check_keys(
+        project: Project,
+        strict: Annotated[bool, Field(description=(
+            "True = treat unused keys and stale en-XX as failures (ok=false). Default false."
+        ))] = False,
+    ) -> str:
+        """Compare keys used in the source code with the source catalogue.
+
+        Use this to find keys the code calls but the catalogue lacks, and unused keys; use
+        hardcoded_status instead for text not yet moved into keys. Read-only, no model.
+        Returns JSON: ok, summary, lines and data with missing, unused and stale en-XX keys.
+        """
         return _run("check_keys", project, strict=strict)
 
-    @mcp.tool()
-    def hardcoded_status(project: str) -> str:
-        """Scan cache and en-XX readiness plus the next hardcoded-text steps. Read-only."""
+    @tool(**READ_ONLY)
+    def hardcoded_status(project: Project) -> str:
+        """Report the hardcoded-text scan: cache freshness, en-XX pseudo readiness and next steps.
+
+        Use this to see whether user-visible text is still written directly in the code; use
+        check_keys instead for keys that already exist. Read-only (reads the scan cache only).
+        Returns JSON with data (cache state, counts and the suggested next commands).
+        """
         return _run("hardcoded_status", project)
 
-    @mcp.tool()
-    def list_approaches(project: str) -> str:
-        """How this project can be localized (local, cloud, agent, human, hybrid) and a recommendation.
+    @tool(**READ_ONLY)
+    def list_approaches(project: Project) -> str:
+        """List the ways this project can be localized (local, cloud, agent, human, hybrid) with a recommendation.
 
-        Show these to the user and let them choose before translating (agent guide rule 2).
+        Use this before the first translation: show the options to the user and let them choose
+        (agent guide rule 2). Read-only. Returns JSON with data.approaches and data.recommended.
         """
         return _run("list_approaches", project)
 
@@ -155,5 +259,17 @@ def main() -> int:
         """The operator's guide: decisions, workflow, reading results."""
         return guide_text("human")
 
-    mcp.run()
+    return mcp
+
+
+def main() -> int:
+    try:
+        server = build_server()
+    except ImportError:
+        print(
+            "error: MCP extra is not installed. "
+            "Install with: pip install 'llm_localizator[mcp]'",
+        )
+        return 1
+    server.run()
     return 0

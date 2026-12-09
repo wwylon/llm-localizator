@@ -302,6 +302,7 @@ Check the result with `llm-localizator validate <project>`.
 | `capture-screens` | Screenshot every string where it is used, with its box and layout checks (ADR-170) |
 | `check` | CI gate: exit 1 when translations are stale or incomplete (no LLM) |
 | `check-keys` | Keys used in source vs the source catalogue, unused keys, stale en-XX (no LLM) |
+| `compile` | Compile gettext .po catalogues into .mo (and WordPress .l10n.php + script JSON) |
 | `concordance` | Search the translation memory (no LLM) |
 | `context-note` | Write one per-key translator note |
 | `context-propose` | Suggest translator notes for short placeholder frames (read-only) |

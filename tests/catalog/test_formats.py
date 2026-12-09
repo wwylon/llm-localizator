@@ -22,6 +22,7 @@ FORMATS = [
     ("po", "locale/{locale}/LC_MESSAGES/{namespace}.po"),
     ("arb", "lib/l10n/{namespace}_{locale}.arb"),
     ("android-xml", "res/values-{locale}/{namespace}.xml"),
+    ("toml", "i18n/{locale}/{namespace}.toml"),
 ]
 IDS = [f[0] for f in FORMATS]
 

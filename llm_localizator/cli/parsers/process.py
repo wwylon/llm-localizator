@@ -46,6 +46,12 @@ def _add_badge(sub: argparse._SubParsersAction) -> None:
     add_project_args(bd)
     bd.add_argument("--out", default=None, help="SVG file to write (default: print to stdout)")
     bd.add_argument("--label", default="i18n", help="Left-hand text (default i18n)")
+    cm = sub.add_parser("compile", help="Compile gettext .po catalogues into .mo (and WordPress .l10n.php + script JSON)")
+    add_project_args(cm)
+    cm.add_argument("--locale", action="append", default=None, help="Only this locale; repeatable")
+    cm.add_argument("--wordpress", choices=("auto", "yes", "no"), default="auto",
+                    help="Also write .l10n.php and per-script JSON (auto: when the path starts with languages/)")
+    cm.add_argument("--include-source", action="store_true", help="Also compile the source language")
 
 
 def _add_metrics(sub: argparse._SubParsersAction) -> None:

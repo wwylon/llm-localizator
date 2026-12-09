@@ -26,6 +26,8 @@ _SCANNERS: dict[str, type[Scanner]] = {
     # react-intl uses the same t()/useTranslations surface in practice.
     "react-intl": NextIntlScanner,
     "raw-js": RawJsScanner,
+    # ``init`` has written ``adapter = "i18next"`` for i18next layouts; the generic scanner reads .jsx/.tsx/.vue.
+    "i18next": SourceScanner,
     "source": SourceScanner,
 }
 

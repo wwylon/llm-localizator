@@ -318,8 +318,13 @@ def _add_init(sub: argparse._SubParsersAction) -> None:
                    help="No message files yet: set the project up to find its hardcoded texts first")
     i.add_argument("--yes", action="store_true",
                    help="Do not ask questions; use detected values and the defaults")
+    from ...projects.presets import preset_names
 
-    cp = sub.add_parser("context-propose",
+    i.add_argument("--framework", default=None, choices=preset_names(),
+                   help="Use the layout and scan settings of an i18n library (message files, code folders, "
+                        "translate helpers). Detected message files still win.")
+
+    cp =sub.add_parser("context-propose",
                         help="Suggest translator notes for short placeholder frames (read-only)")
     add_project_args(cp)
     cp.add_argument("--write", action="store_true", help="Write the proposed notes")

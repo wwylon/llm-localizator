@@ -65,6 +65,10 @@ def _merge_config(existing: str, rendered: str, req: InitRequest) -> str:
         put("provider", "kind")
     if "scan" not in doc and "scan" in fresh:
         doc["scan"] = fresh["scan"]
+    elif req.framework and "scan" in fresh:
+        for key in ("adapter", "src_dirs", "t_functions"):
+            if key in fresh["scan"]:
+                doc["scan"][key] = fresh["scan"][key]
     return tomlkit.dumps(doc)
 
 
@@ -105,11 +109,41 @@ def op_init(req: InitRequest) -> OpResult:
                 return _usage_error(f"invalid target locale {code!r}", str(exc))
 
         src_dirs: list[str] | None = None
+        pending_catalog: bool | None = None
+        preset = None
+        if req.framework:
+            from ..projects.presets import existing_src_dirs, get_preset
+
+            try:
+                preset = get_preset(req.framework)
+            except ValueError as exc:
+                return _usage_error(f"unknown framework {req.framework!r}", str(exc))
         detected = None if req.catalog_format else detect_layout(root, req.source_locale)
+        if preset is not None and detected is not None:
+            from ..projects.presets import has_source_files
+
+            if has_source_files(root, preset, req.source_locale):
+                detected = None  # the library's own layout wins (vue-i18n nests keys in src/locales/{locale}.json)
         if req.catalog_format:
             fmt, template, scanner = req.catalog_format, req.catalog_path, None
             lines.append(f"using {fmt} — {template}")
             namespaces, locales = [], []
+            if preset is not None:
+                scanner, src_dirs, pending_catalog = preset.adapter, existing_src_dirs(root, preset), False
+        elif detected is None and preset is not None:
+            from ..projects.presets import has_source_files
+
+            fmt, template, scanner = preset.catalog_format, preset.catalog_path, preset.adapter
+            src_dirs = existing_src_dirs(root, preset)
+            if has_source_files(root, preset, req.source_locale):
+                pending_catalog = False
+                namespaces, locales = survey_layout(root, template, fmt, req.source_locale)
+                lines.append(f"framework preset {preset.name}: found {fmt} — {template}")
+                lines.append(f"  {len(namespaces)} namespace(s), {len(locales)} existing locale(s)")
+            else:
+                pending_catalog = True
+                namespaces, locales = [], []
+                lines.append(f"framework preset {preset.name}: {fmt} — {template} (no message files yet)")
         elif detected is None and req.scan_only:
             from ..projects.init_layout import suggest_scan_only
 
@@ -135,6 +169,8 @@ def op_init(req: InitRequest) -> OpResult:
                     ],
                 )
             fmt, template, scanner = detected
+            if preset is not None:
+                scanner, src_dirs, pending_catalog = preset.adapter, existing_src_dirs(root, preset), False
             namespaces, locales = survey_layout(root, template, fmt, req.source_locale)
             lines.append(f"detected {fmt} — {template}")
             lines.append(
@@ -148,7 +184,12 @@ def op_init(req: InitRequest) -> OpResult:
             domain=req.domain or DEFAULT_DOMAIN,
             provider=req.provider or DEFAULT_PROVIDER,
             src_dirs=src_dirs,
+            t_functions=list(preset.t_functions) if preset else None,
+            pending_catalog=pending_catalog,
         )
+        if preset is not None:
+            lines.append(f"  scan {', '.join(src_dirs or [])} with the {scanner} scanner")
+            lines.extend(f"  note: {note}" for note in preset.notes)
         if config_path.exists():
             rendered = _merge_config(config_path.read_text(encoding="utf-8"), rendered, req)
             lines.append("merged into the existing config (comments and other sections kept)")
@@ -178,6 +219,12 @@ def op_init(req: InitRequest) -> OpResult:
         lines.append("run 'tq sync' to register the tasks with the queue.")
 
     framework = detect_framework(root)
+    if framework and not req.framework:
+        from ..projects.presets import DETECTED_TO_PRESET
+
+        if framework in DETECTED_TO_PRESET:
+            lines.append(f"tip: `llm-localizator init --framework {DETECTED_TO_PRESET[framework]} --force` "
+                         "also sets the scan folders and translate helpers")
     if framework:
         lines.append(f"framework: {framework} (an agent can wire the rest: `llm-localizator skill install`, then `help agent`)")
     return OpResult(

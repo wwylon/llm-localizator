@@ -107,6 +107,7 @@ def run(
         provider=args.provider,
         approach=getattr(args, "approach", None) or answers.get("approach"),
         scan_only=bool(getattr(args, "scan_only", False)),
+        framework=getattr(args, "framework", None),
     ))
     for line in result.lines:
         print(line)

@@ -30,12 +30,15 @@ def unused_keys(
     """Catalogue ``{namespace: [keys]}`` minus used ``(namespace, key)``. Pure.
 
     A plural-suffixed key counts as used when its base key is. Keys matching an
-    ``allow`` glob are never reported.
+    ``allow`` glob are never reported. A use matches by its full ``namespace.key`` text, so a reference that
+    named no namespace (``__('auth.failed')``, ``$t('nav.home')``) still matches namespace ``auth`` / key
+    ``failed`` or a single-file catalogue's key ``nav.home`` (ADR-180).
     """
+    full = {f"{u_ns}.{u_key}" if u_ns else u_key for u_ns, u_key in used}
     out: list[tuple[str, str]] = []
     for ns in sorted(catalogue):
         for key in catalogue[ns]:
-            if any((ns, base) in used for base in _bases(key)):
+            if any((ns, base) in used or (f"{ns}.{base}" if ns else base) in full for base in _bases(key)):
                 continue
             if any(key_glob_matches(g, ns, key) for g in allow):
                 continue

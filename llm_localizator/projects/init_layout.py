@@ -26,6 +26,8 @@ KNOWN_LAYOUTS: list[tuple[str, str, str | None, str]] = [
     ("po", "locale/{locale}/LC_MESSAGES/{namespace}.po", None, "*.po"),
     ("po", "locales/{locale}/LC_MESSAGES/{namespace}.po", None, "*.po"),
     ("po", "po/{locale}.po", None, "*.po"),
+    # Hugo
+    ("toml", "i18n/{locale}.toml", "source", "*.toml"),
     # Flutter
     ("arb", "lib/l10n/{namespace}_{locale}.arb", None, "*.arb"),
     # Android
@@ -206,6 +208,8 @@ def render_init_config(
     domain: str = DEFAULT_DOMAIN,
     provider: str = DEFAULT_PROVIDER,
     src_dirs: list[str] | None = None,
+    t_functions: list[str] | None = None,
+    pending_catalog: bool | None = None,
 ) -> str:
     """A commented starter config holding only the essentials.
 
@@ -231,7 +235,7 @@ def render_init_config(
         "[catalog]\n"
         + ("# Not created yet: this project has no message files. Find its hardcoded texts first\n"
            "# (Find strings page, or `llm-localizator agent-hardcoded`); accepted texts are added here.\n"
-           if src_dirs else "")
+           if (src_dirs if pending_catalog is None else pending_catalog) else "")
         + f"format = {_toml_str(fmt)}\n"
         f"path = {_toml_str(template)}\n"
         'namespaces = "*"   # translate every namespace\n'
@@ -261,6 +265,8 @@ def render_init_config(
         f"\n[scan]\nadapter = {_toml_str(scanner)}\n"
         + (f"src_dirs = [{', '.join(_toml_str(d) for d in src_dirs)}]   # where the texts users see live\n"
            if src_dirs else "")
+        + (f"t_functions = [{', '.join(_toml_str(f) for f in t_functions)}]   # translate helpers the code calls\n"
+           if t_functions else "")
         + "\n[apply]\n"
         "# How a scan result you accept reaches the catalogue (llm-localizator scan-decide):\n"
         "#   manual  = recorded only; you run `llm-localizator apply --confirm`\n"

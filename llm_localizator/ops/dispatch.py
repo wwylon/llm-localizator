@@ -219,6 +219,7 @@ def _dispatch_op_body(
             domain=body.get("domain") or None,
             provider=body.get("provider") or None,
             scan_only=bool(body.get("scan_only")),
+            framework=body.get("framework") or None,
         )
         if not req.directory and cfg is not None:
             req.directory = str(cfg.root)

@@ -46,6 +46,7 @@ FORMAT_PAGES: tuple[FormatPage, ...] = (
     FormatPage("php-array", "PHP / Laravel lang files", ("laravel",), "lang/{locale}/{namespace}.php", False,
                ""),
     FormatPage("go-i18n", "go-i18n", ("Go",), "active.{locale}.json", False, ""),
+    FormatPage("toml", "Hugo TOML", ("hugo",), "i18n/{locale}.toml", False, "one / other tables"),
     FormatPage("csv", "CSV", ("spreadsheet",), "i18n/{namespace}.csv", False, ""),
     FormatPage("multilang-json", "multi-language JSON", ("glossary",), "i18n/{namespace}.json", False, ""),
 )

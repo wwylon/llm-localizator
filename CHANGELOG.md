@@ -6,6 +6,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `llm-localizator mcp` works with the `mcp` 2.x SDK (`MCPServer`); before, it printed "MCP extra is not
+  installed" even when it was. The 1.x SDK still works.
+
+### Changed
+
+- MCP tools: each description says what the tool does, when to use it instead of a sibling tool, what it
+  writes and what it returns; every parameter has a description; every tool sets the read-only,
+  destructive, idempotent and open-world hints. `glama.json` added for the Glama directory.
+
+## [0.6.1] - 2026-12-09
+
+### Added
+
+- `init --framework next-intl|react-i18next|vue-i18n|laravel|wordpress`: message-file layout, scanner, code
+  folders and translate helpers for that library in one step (ADR-178). Sample apps in `examples/frameworks/`.
+  Plain `init` prints a tip when it recognises the library. Roadmap item "Framework presets".
+- `compile`: `.po` to `.mo`, plus WordPress `.l10n.php` and per-script JSON, in pure Python (ADR-179).
+- Key references (used keys) for i18next, vue-i18n, svelte-i18n, Laravel, WordPress and Hugo in the `source`
+  scanner, so `validate --unused` (V41) and backreferences work for those projects (ADR-180, scanner v75).
+- `toml` catalogue format (alias `hugo`) for Hugo `i18n/{locale}.toml`, and a `hugo` preset (ADR-179).
+
+### Fixed
+
+- `init` wrote `[scan] adapter = "i18next"` for i18next layouts, which the scanner refused; the name now works
+  and scans `.jsx`, `.tsx` and `.vue`.
+
+### Changed
+
+- Docs: new `docs/integrations.md` (VS Code extension and n8n node, both drafts); `--format sarif` listed for
+  `validate`, `scan` and `agent-hardcoded` in `docs/cli.md`; `/api/projects` `root` and scan-only add in
+  `docs/web.md`; landing text on the hardcoded-strings page mentions SARIF (5 languages).
+- Packaging pins (Homebrew, AUR) point to the 0.6.0 sdist.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

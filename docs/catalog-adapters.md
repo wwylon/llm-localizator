@@ -25,6 +25,7 @@ what the file on disk actually looks like.
 | `properties` | | `src/main/resources/{namespace}_{locale}.properties` | no |
 | `php-array` | `laravel` | `lang/{locale}/{namespace}.php` | no |
 | `go-i18n` | | `active.{locale}.json` | no |
+| `toml` | `hugo` | `i18n/{locale}.toml` (Hugo; plural tables `one` / `other`, `description` kept) | no |
 | `csv` | | `i18n/{namespace}.csv` | no |
 | `multilang-json` | `glossary` | one file, every locale inline | no |
 
@@ -207,6 +208,12 @@ entries (images, files), designer metadata (`>>name`, `$name`), resheaders and t
 left byte for byte; saving splices the changed strings into the existing text. Use the culture
 code in the file name, e.g. `Resources/{namespace}.{locale}.resx`. A culture-neutral
 `Strings.resx` is not mapped to the source locale: name the source file `Strings.en.resx`.
+
+## Compiling `.po` for PHP and WordPress
+
+Runtimes load `.mo`, not `.po`. `llm-localizator compile` writes a `.mo` next to every target `.po`; for a
+WordPress layout (`languages/...`, or `--wordpress yes`) it also writes `.l10n.php` and the per-script
+`{domain}-{locale}-{md5}.json` files. Fuzzy and untranslated entries are left out. See ADR-179.
 
 ## gettext `.pot` templates
 

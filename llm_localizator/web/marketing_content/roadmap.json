@@ -128,6 +128,13 @@
       "status": "in-progress"
     },
     {
+      "id": "d9-framework-presets",
+      "area": "Distribution",
+      "title": "Framework presets.",
+      "detail": "init --framework sets up next-intl, react-i18next, vue-i18n, Laravel, WordPress and Hugo projects in one step; compile writes the .mo, .l10n.php and script JSON files WordPress loads. Next: Nuxt, Svelte, Angular, Lingui, Symfony, Jekyll, Ghost and Astro, then npm, Composer and WordPress plugin packages.",
+      "status": "in-progress"
+    },
+    {
       "id": "p1-sarif-lsp",
       "area": "Product",
       "title": "SARIF and thin LSP diagnostics.",

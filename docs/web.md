@@ -97,7 +97,8 @@ folder** shows what would happen and writes nothing: the message files it found,
 languages, and whether the folder already has `.llm-localize.toml`. **Add project** then
 registers it, writing `.llm-localize.toml` first when there is none, and switches to it
 (`POST /api/projects/add`, `confirm: true`). A folder with no recognisable message files is
-refused with a pointer to `llm-localizator init --path …`.
+set up as scan-only: it can look for hardcoded strings but has nothing to translate yet. Add
+message files later with `llm-localizator init --path …`.
 
 Every project registered in `~/.llm_localize/projects.yaml` loads at startup.
 A dropdown in the header lets you switch between them with no restart. The URL
@@ -624,7 +625,7 @@ The page is a thin client over these endpoints:
 
 | Endpoint | |
 |---|---|
-| `GET /api/projects` | `{projects: [{name, exists}], default}` — all loaded projects; `exists: false` means the config file is gone |
+| `GET /api/projects` | `{projects: [{name, exists, root}], default}` — all loaded projects; `exists: false` means the config file is gone; `root` is the project folder (editors use it to pick the project for the open folder) |
 | `GET /api/overview?project=` | Combined lite + stats (backward compatible) |
 | `GET /api/scan/status?project=` | Hardcoded-string scan cache: `cached`, `stale`, `counts`, `decisions` (pending, accepted, applied, ignored, orphaned), `ts` (Admin, Developer) |
 | `GET /api/status?project=&group_by=screen` | Coverage grouped by screen (`data.screens`) |

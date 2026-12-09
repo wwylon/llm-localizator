@@ -160,7 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wwylon/llm-localizator@v0.6.0
+      - uses: wwylon/llm-localizator@v0.6.1
 ```
 
 The repository needs a `.llm-localize.toml` (`llm-localizator init`). The job fails on catalogue errors and
@@ -202,7 +202,7 @@ Tracked on the [public roadmap](https://llm-localizator.dev/roadmap/). Highlight
 |----------|------|
 | Shipped (distribution) | GitHub Action (`.github/actions/check`), pre-commit hooks, `llms-full.txt`, `--changed-only` / `--paths`, `demo` CLI |
 | Distribution | MCP directory listings |
-| Product | SARIF / LSP diagnostics, unused-key `gc`, assisted extract (proposed patch only — no silent source rewrite), overlay polish, context harvester (screenshots and on-screen context shipped; prompt use behind a bakeoff), docs/MDX adapter, stylebook clarity, QE triage UX, standalone binaries |
+| Product | LSP diagnostics (SARIF output already ships), unused-key `gc`, assisted extract (proposed patch only — no silent source rewrite), overlay polish, context harvester (screenshots and on-screen context shipped; prompt use behind a bakeoff), docs/MDX adapter, stylebook clarity, QE triage UX, standalone binaries |
 | Delivery | Local OTA bundle compiler for *your* S3/R2/Pages (no hosted CDN); Figma sync stays parked |
 | Later | Cross-platform key linking, branch isolation, locale format lint, RTL/BiDi guardrails, formality variants |
 
@@ -233,6 +233,7 @@ Tracked on the [public roadmap](https://llm-localizator.dev/roadmap/). Highlight
 | Back up projects or move them to another computer (`pack` / `unpack`) | [docs/moving-projects.md](docs/moving-projects.md) |
 | Try it with no project: `llm-localizator demo --web` | [docs/getting-started.md](docs/getting-started.md#try-the-demo-first) |
 | CI integration | [docs/ci.md](docs/ci.md) |
+| VS Code extension and n8n node (drafts) | [docs/integrations.md](docs/integrations.md) |
 | Browser runtime for plain JS apps | [docs/web-runtime.md](docs/web-runtime.md) |
 | Queue integration (tqdaemon) | [docs/taskqueue-integration.md](docs/taskqueue-integration.md) |
 | Choosing and comparing models | [docs/model-evaluation.md](docs/model-evaluation.md) |

@@ -128,6 +128,7 @@ Probe for a known catalogue layout and write `.llm-localize.toml`.
 | `--no-register` | Skip the `~/.llm_localize/projects.yaml` entry |
 | `--force` | Overwrite an existing config |
 | `--scan-only` | The app is not localized yet (no message files): set it up to find its hardcoded texts first. Picks the folders with UI files (else source files) as `[scan] src_dirs`, the `source` scanner, and a `json-flat` catalogue path next to the UI code that is created when you accept the first texts. **Add project** in the web UI does this by itself when it finds no message files. |
+| `--framework NAME` | Set the project up the way an i18n library expects: `next-intl`, `react-i18next`, `vue-i18n`, `laravel`, `wordpress`, `hugo`. Fills the message-file format and path, the scanner, `[scan] src_dirs` and `[scan] t_functions` (the translate helpers). When the library's path already has files it wins over detection; with `--force` it replaces the scan settings of an existing config. Plain `init` prints a tip when it recognises the library. See [integrations.md](integrations.md#framework-presets). |
 
 Detection covers `apps/web/messages/`, `src/messages/`, `messages/`,
 `locales/`, and `public/locales/`. If none match, pass `--format` and `--path`
@@ -235,7 +236,7 @@ All checks in [validation-rules.md](validation-rules.md). No LLM.
 |------|---------|
 | `--locale CODE` | Restrict; repeatable |
 | `--namespace NAME` | Restrict to one namespace |
-| `--format text\|github\|json` | `github` emits workflow annotations |
+| `--format text\|github\|json\|sarif` | `github` emits workflow annotations; `sarif` prints a SARIF 2.1.0 document for Code Scanning ([ci.md](ci.md)) |
 | `--strict` | Warnings become errors (exit 1 instead of 2) |
 | `--check-expansion` | Enable V14, the noisy expansion-band check. `--semantic` enables V14 as well |
 | `--check-numbers` | Enable V38, the locale number and date-order check. Off unless this flag is set |
@@ -287,7 +288,7 @@ Read source code for `t()` call sites and hardcoded user-visible strings.
 | `--adapter NAME` | Override the configured adapter |
 | `--out-dir PATH` | Where usage artefacts go |
 | `--no-write` | Report only |
-| `--format text\|github\|json` | |
+| `--format text\|github\|json\|sarif` | `sarif`: SARIF 2.1.0 for Code Scanning |
 | `--strict` | Exit 1 if any hardcoded string is found in a surface that is to be fixed. Never calls a model. |
 | `--surface a,b` | Only these `[scan.surfaces]` names (`other` is the part no surface matches) |
 | `--changed-only` | Scan only files changed in git (working tree + staged) |
@@ -560,7 +561,7 @@ This is the **static** half of hardcoded detection. Pair it with the visual
 |------|---------|
 | `--adapter NAME` | Override `[scan] adapter` |
 | `--limit N` | Cap source files |
-| `--format prompt\|json` | Paste-ready markdown (default) or JSON |
+| `--format prompt\|json\|sarif` | Paste-ready markdown (default), JSON, or SARIF 2.1.0 (one `hardcoded-string` result per hit) |
 | `--show-low` | Include low-confidence bare literals (default report is high+medium) |
 | `--llm` | Optional local-model second pass. Off by default. Slow. |
 | `--dry-run` | With `--llm`, list files and do not call the model |
@@ -1087,6 +1088,24 @@ llm-localizator users reset-password --user alice --password '...'
 ```
 
 Resetting signs the user out of every open session.
+
+## `compile`
+
+Turns the project's gettext `.po` catalogues into the files runtimes load: a `.mo` next to every target `.po`.
+For a WordPress layout (catalogue path starts with `languages/`, or `--wordpress yes`) it also writes
+`.l10n.php` (WordPress 6.5+) and one `{domain}-{locale}-{md5}.json` per script named in the `#:` references, for
+`wp_set_script_translations`. Fuzzy and untranslated entries are left out, as `msgfmt` does. No `msgfmt` or
+WP-CLI needed (ADR-179).
+
+```bash
+llm-localizator compile my-theme
+```
+
+| Flag | Purpose |
+|------|---------|
+| `--locale CODE` | Only this locale; repeatable |
+| `--wordpress auto\|yes\|no` | WordPress files (default `auto`: when the path starts with `languages/`) |
+| `--include-source` | Also compile the source language |
 
 ## `badge`
 
