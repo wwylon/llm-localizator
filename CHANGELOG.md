@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-09
+
 ### Fixed
 
 - `llm-localizator mcp` works with the `mcp` 2.x SDK (`MCPServer`); before, it printed "MCP extra is not
