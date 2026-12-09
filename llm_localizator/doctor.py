@@ -214,6 +214,237 @@ def _key_checks(cfg) -> list[Check]:
     )]
 
 
+def _package_checks(cfg, ctx: dict) -> list[Check]:
+    pinfo = package_info()
+    out = [Check(
+        "package",
+        "ok",
+        f"v{pinfo['version']} ({pinfo['installMode']}) at {pinfo['packagePath']}",
+    )]
+    if pinfo.get("distributionVersion") not in (pinfo["version"], "(not installed)"):
+        out.append(Check(
+            "package",
+            "warn",
+            f"distribution metadata says {pinfo['distributionVersion']}",
+        ))
+    return out
+
+
+def _web_checks(cfg, ctx: dict) -> list[Check]:
+    web_port = ctx["web_port"]
+    web_check = _check_web(web_port, ui_digest(), __version__)
+    if "no server" not in web_check.detail:
+        return [web_check]
+    pid = _pid_listening_on(web_port)
+    if pid:
+        return [Check(
+            "web-port",
+            "warn",
+            f"PID {pid} is listening on :{web_port} but it is not llm-localizator",
+        )]
+    return []
+
+
+def _tq_checks(cfg, ctx: dict) -> list[Check]:
+    if shutil.which("tq"):
+        return [Check("tqdaemon", "ok", "tq found on PATH")]
+    return [Check("tqdaemon", "warn", "tq not on PATH (submit commands need it; pip install tqdaemon)")]
+
+
+def _config_checks(cfg, ctx: dict) -> list[Check]:
+    return [Check("config", "ok", str(cfg.config_path or cfg.root)), *_key_checks(cfg)]
+
+
+def _catalog_checks(cfg, ctx: dict) -> list[Check]:
+    from .catalog import build_catalog
+
+    try:
+        catalog = build_catalog(cfg.catalog_format, cfg.root, cfg.catalog_path, cfg.source_locale)
+        namespaces = cfg.namespaces_for(catalog)
+        keys = sum(len(catalog.load(cfg.source_locale, ns)) for ns in namespaces)
+    except Exception as exc:
+        return [Check("catalog", "fail", str(exc))]
+    out = [Check("catalog", "ok", f"{len(namespaces)} namespace(s), {keys} source key(s)")]
+    if keys == 0:
+        out.append(Check(
+            "source", "fail",
+            f"no {cfg.source_locale} strings found at {cfg.catalog_path} — "
+            "add your source strings, or fix [catalog] path in the config",
+        ))
+    return out
+
+
+def _store_text_checks(cfg, ctx: dict) -> list[Check]:
+    from .catalog.store_metadata import store_metadata_gaps, store_metadata_overruns
+
+    out: list[Check] = []
+    try:
+        for gap in store_metadata_gaps(
+            cfg.root, cfg.source_locale, expect_locales=list(cfg.targets or []),
+        ):
+            if gap.absent_locales:
+                out.append(Check(
+                    "store-text", "warn",
+                    f"{gap.folder}: no store locale folder for "
+                    f"{', '.join(gap.absent_locales[:6])} "
+                    f"(source listing is in {gap.source})",
+                ))
+            files = list(gap.missing)
+            if files:
+                example = files[0]
+                out.append(Check(
+                    "store-text", "warn",
+                    f"{gap.folder}: {len(files)} store file(s) only in {gap.source}, e.g. {example} "
+                    f"(missing in {', '.join(gap.missing[example][:4])})",
+                ))
+        overruns = store_metadata_overruns(cfg.root)
+        if overruns:
+            first = overruns[0]
+            out.append(Check(
+                "store-text", "warn",
+                f"{len(overruns)} store file(s) over the store's character limit, e.g. {first.file} "
+                f"({first.length} > {first.limit}); the console rejects or cuts them",
+            ))
+    except OSError:
+        pass
+    return out
+
+
+def _fluent_checks(cfg, ctx: dict) -> list[Check]:
+    from .projects.init_layout import fluent_paths
+
+    try:
+        ftl = fluent_paths(cfg.root)
+    except OSError:
+        return []
+    if not ftl:
+        return []
+    return [Check(
+        "fluent", "warn",
+        f"found {len(ftl)} Fluent .ftl file(s) (e.g. {ftl[0]}) but there is no "
+        "Fluent catalogue adapter yet — keep using your configured [catalog] format, "
+        "or convert to a supported layout",
+    )]
+
+
+def _target_checks(cfg, ctx: dict) -> list[Check]:
+    if not cfg.targets:
+        return [Check(
+            "targets", "warn",
+            "no target languages yet — add one: llm-localizator add-locale --locale pl",
+        )]
+    try:
+        for locale in cfg.targets:
+            cfg.model_for(locale)
+    except ValueError as exc:
+        return [Check("model", "fail", str(exc))]
+    return []
+
+
+def _state_checks(cfg, ctx: dict) -> list[Check]:
+    from .catalog.flush_journal import flush_block_message
+
+    state_root = cfg.state_root()
+    out = [Check("data-home", "ok", f"{cfg.data_home} → {cfg.data_root()}")]
+    if state_root.exists():
+        writable = os_access_writable(state_root)
+        out.append(Check(
+            "state",
+            "ok" if writable else "warn",
+            f"{state_root}" + ("" if writable else " (not writable)"),
+        ))
+    else:
+        out.append(Check("state", "ok", f"{state_root} (created on the first translation)"))
+    blocked = flush_block_message(state_root)
+    if blocked:
+        out.append(Check("flush", "warn", blocked))
+    try:
+        from .catalog import StateStore
+
+        changed = StateStore(state_root).integrity_issues() if state_root.is_dir() else []
+    except Exception as exc:
+        changed = []
+        out.append(Check("state-integrity", "warn", f"could not check state: {exc}"))
+    if changed:
+        out.append(Check(
+            "state-integrity", "warn",
+            f"state edited outside llm-localizator: {', '.join(changed)} (run adopt, then any write reseals)",
+        ))
+    return out
+
+
+def _context_checks(cfg, ctx: dict) -> list[Check]:
+    if not cfg.context_dir:
+        return []
+    from .projects.context import context_json_errors
+
+    errors = context_json_errors(cfg.context_dir)
+    if errors:
+        return [Check("context", "fail", "; ".join(errors))]
+    if cfg.context_dir.is_dir():
+        return [Check("context", "ok", str(cfg.context_dir))]
+    return [Check("context", "warn", f"missing: {cfg.context_dir}")]
+
+
+def _ollama_checks(cfg, ctx: dict) -> list[Check]:
+    if ctx["skip_ollama"]:
+        return []
+    if cfg is None:
+        return [_ping_ollama("http://127.0.0.1:11434")]
+    uses_ollama = (cfg.provider.kind or "ollama") == "ollama"
+    ollama_check = _ping_ollama(cfg.provider.url)
+    if ollama_check.status == "warn" and uses_ollama:
+        # The project translates with Ollama, so say how to start it. It stays a
+        # warning: doctor is also run where no model server is up (CI, a fresh
+        # checkout). ``doctor --strict`` turns this warning into a failure.
+        from .providers.ollama import ollama_unreachable_message
+
+        ollama_check = Check("ollama", "warn", ollama_unreachable_message(cfg.provider.url))
+    out = [ollama_check]
+    if ollama_check.status == "ok" and uses_ollama:
+        from .providers.ollama import OllamaProvider
+        from .providers.preflight import configured_model_pins, missing_configured_models
+
+        installed = OllamaProvider(url=cfg.provider.url).available_models()
+        missing = missing_configured_models(cfg, installed)
+        if missing:
+            out.append(Check(
+                "models",
+                "warn",
+                "configured but not installed: "
+                + ", ".join(missing)
+                + f" — run `ollama pull {' '.join(missing[:1])}`"
+                + (" …" if len(missing) > 1 else ""),
+            ))
+        elif configured_model_pins(cfg):
+            out.append(Check(
+                "models",
+                "ok",
+                f"{len(configured_model_pins(cfg))} configured pin(s) present locally",
+            ))
+    return out
+
+
+# (name, needs a project config, check). Order is the report order. Each check is
+# isolated: one that raises becomes a ``fail`` row instead of ending the report.
+DOCTOR_CHECKS: tuple[tuple[str, bool, object], ...] = (
+    ("dependencies", False, lambda cfg, ctx: _dependency_checks()),
+    ("package", False, _package_checks),
+    ("web", False, _web_checks),
+    ("tqdaemon", False, _tq_checks),
+    ("config", True, _config_checks),
+    ("catalog", True, _catalog_checks),
+    ("store-text", True, _store_text_checks),
+    ("fluent", True, _fluent_checks),
+    ("scan", True, lambda cfg, ctx: scan_checks(cfg)),
+    ("targets", True, _target_checks),
+    ("state", True, _state_checks),
+    ("context", True, _context_checks),
+    ("ollama", False, _ollama_checks),
+    ("consumer", True, lambda cfg, ctx: consumer_checks(cfg)),
+)
+
+
 def run_doctor(
     cfg=None,
     *,
@@ -221,215 +452,15 @@ def run_doctor(
     skip_ollama: bool = False,
 ) -> list[Check]:
     """Run health checks; ``cfg`` is optional ``ProjectConfig``."""
+    ctx = {"web_port": web_port, "skip_ollama": skip_ollama}
     checks: list[Check] = []
-    checks.extend(_dependency_checks())
-    pinfo = package_info()
-    digest = ui_digest()
-
-    checks.append(Check(
-        "package",
-        "ok",
-        f"v{pinfo['version']} ({pinfo['installMode']}) at {pinfo['packagePath']}",
-    ))
-    if pinfo.get("distributionVersion") not in (pinfo["version"], "(not installed)"):
-        checks.append(Check(
-            "package",
-            "warn",
-            f"distribution metadata says {pinfo['distributionVersion']}",
-        ))
-
-    web_check = _check_web(web_port, digest, __version__)
-    if "no server" not in web_check.detail:
-        checks.append(web_check)
-    if "no server" in web_check.detail:
-        pid = _pid_listening_on(web_port)
-        if pid:
-            checks.append(Check(
-                "web-port",
-                "warn",
-                f"PID {pid} is listening on :{web_port} but it is not llm-localizator",
-            ))
-
-    if shutil.which("tq"):
-        checks.append(Check("tqdaemon", "ok", "tq found on PATH"))
-    else:
-        checks.append(Check("tqdaemon", "warn", "tq not on PATH (submit commands need it; pip install tqdaemon)"))
-
-    if cfg is not None:
-        checks.append(Check("config", "ok", str(cfg.config_path or cfg.root)))
-        checks.extend(_key_checks(cfg))
+    for name, needs_cfg, check in DOCTOR_CHECKS:
+        if needs_cfg and cfg is None:
+            continue
         try:
-            catalog = __import__(
-                "llm_localizator.catalog", fromlist=["build_catalog"]
-            ).build_catalog(
-                cfg.catalog_format, cfg.root, cfg.catalog_path, cfg.source_locale,
-            )
-            namespaces = cfg.namespaces_for(catalog)
-            keys = sum(len(catalog.load(cfg.source_locale, ns)) for ns in namespaces)
-            checks.append(Check(
-                "catalog", "ok", f"{len(namespaces)} namespace(s), {keys} source key(s)",
-            ))
-            if keys == 0:
-                checks.append(Check(
-                    "source", "fail",
-                    f"no {cfg.source_locale} strings found at {cfg.catalog_path} — "
-                    "add your source strings, or fix [catalog] path in the config",
-                ))
-        except Exception as exc:
-            checks.append(Check("catalog", "fail", str(exc)))
-
-        try:
-            from .catalog.store_metadata import store_metadata_gaps
-
-            for gap in store_metadata_gaps(
-                cfg.root, cfg.source_locale, expect_locales=list(cfg.targets or []),
-            ):
-                if gap.absent_locales:
-                    checks.append(Check(
-                        "store-text", "warn",
-                        f"{gap.folder}: no store locale folder for "
-                        f"{', '.join(gap.absent_locales[:6])} "
-                        f"(source listing is in {gap.source})",
-                    ))
-                files = list(gap.missing)
-                if files:
-                    example = files[0]
-                    checks.append(Check(
-                        "store-text", "warn",
-                        f"{gap.folder}: {len(files)} store file(s) only in {gap.source}, e.g. {example} "
-                        f"(missing in {', '.join(gap.missing[example][:4])})",
-                    ))
-            from .catalog.store_metadata import store_metadata_overruns
-
-            overruns = store_metadata_overruns(cfg.root)
-            if overruns:
-                first = overruns[0]
-                checks.append(Check(
-                    "store-text", "warn",
-                    f"{len(overruns)} store file(s) over the store's character limit, e.g. {first.file} "
-                    f"({first.length} > {first.limit}); the console rejects or cuts them",
-                ))
-        except OSError:
-            pass
-
-        try:
-            from .projects.init_layout import fluent_paths
-
-            ftl = fluent_paths(cfg.root)
-            if ftl:
-                checks.append(Check(
-                    "fluent", "warn",
-                    f"found {len(ftl)} Fluent .ftl file(s) (e.g. {ftl[0]}) but there is no "
-                    "Fluent catalogue adapter yet — keep using your configured [catalog] format, "
-                    "or convert to a supported layout",
-                ))
-        except OSError:
-            pass
-
-        checks.extend(scan_checks(cfg))
-
-        if not cfg.targets:
-            checks.append(Check(
-                "targets", "warn",
-                "no target languages yet — add one: llm-localizator add-locale --locale pl",
-            ))
-        else:
-            try:
-                for locale in cfg.targets:
-                    cfg.model_for(locale)
-            except ValueError as exc:
-                checks.append(Check("model", "fail", str(exc)))
-
-        state_root = cfg.state_root()
-        checks.append(Check(
-            "data-home",
-            "ok",
-            f"{cfg.data_home} → {cfg.data_root()}",
-        ))
-        if state_root.exists():
-            writable = os_access_writable(state_root)
-            checks.append(Check(
-                "state",
-                "ok" if writable else "warn",
-                f"{state_root}" + ("" if writable else " (not writable)"),
-            ))
-        else:
-            checks.append(Check(
-                "state", "ok", f"{state_root} (created on the first translation)",
-            ))
-        from .catalog.flush_journal import flush_block_message
-
-        blocked = flush_block_message(state_root)
-        if blocked:
-            checks.append(Check("flush", "warn", blocked))
-
-        try:
-            from .catalog import StateStore
-
-            changed = StateStore(state_root).integrity_issues() if state_root.is_dir() else []
-        except Exception as exc:
-            changed = []
-            checks.append(Check("state-integrity", "warn", f"could not check state: {exc}"))
-        if changed:
-            checks.append(Check(
-                "state-integrity", "warn",
-                f"state edited outside llm-localizator: {', '.join(changed)} (run adopt, then any write reseals)",
-            ))
-
-        if cfg.context_dir:
-            from .projects.context import context_json_errors
-
-            errors = context_json_errors(cfg.context_dir)
-            if errors:
-                checks.append(Check("context", "fail", "; ".join(errors)))
-            elif cfg.context_dir.is_dir():
-                checks.append(Check("context", "ok", str(cfg.context_dir)))
-            else:
-                checks.append(Check("context", "warn", f"missing: {cfg.context_dir}"))
-
-        if not skip_ollama:
-            ollama_check = _ping_ollama(cfg.provider.url)
-            if ollama_check.status == "warn" and (cfg.provider.kind or "ollama") == "ollama":
-                # The project translates with Ollama, so say how to start it. It stays a
-                # warning: doctor is also run where no model server is up (CI, a fresh
-                # checkout). ``doctor --strict`` turns this warning into a failure.
-                from .providers.ollama import ollama_unreachable_message
-
-                ollama_check = Check(
-                    "ollama", "warn",
-                    ollama_unreachable_message(cfg.provider.url),
-                )
-            checks.append(ollama_check)
-            if ollama_check.status == "ok" and (cfg.provider.kind or "ollama") == "ollama":
-                from .providers.ollama import OllamaProvider
-                from .providers.preflight import (
-                    configured_model_pins,
-                    missing_configured_models,
-                )
-
-                provider = OllamaProvider(url=cfg.provider.url)
-                installed = provider.available_models()
-                missing = missing_configured_models(cfg, installed)
-                if missing:
-                    checks.append(Check(
-                        "models",
-                        "warn",
-                        "configured but not installed: "
-                        + ", ".join(missing)
-                        + f" — run `ollama pull {' '.join(missing[:1])}`"
-                        + (" …" if len(missing) > 1 else ""),
-                    ))
-                elif configured_model_pins(cfg):
-                    checks.append(Check(
-                        "models",
-                        "ok",
-                        f"{len(configured_model_pins(cfg))} configured pin(s) present locally",
-                    ))
-    elif not skip_ollama:
-        checks.append(_ping_ollama("http://127.0.0.1:11434"))
-
-    if cfg is not None:
-        checks.extend(consumer_checks(cfg))
+            checks.extend(check(cfg, ctx))
+        except Exception as exc:  # noqa: BLE001 -- one broken check must not hide the others
+            checks.append(Check(name, "fail", f"check crashed: {type(exc).__name__}: {exc}"))
     return checks
 
 

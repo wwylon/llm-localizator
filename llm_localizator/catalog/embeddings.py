@@ -81,8 +81,10 @@ def cosine(a: list[float] | dict[str, float], b: list[float] | dict[str, float])
     if isinstance(a, dict) and isinstance(b, dict):
         if not a or not b:
             return 0.0
-        keys = set(a) | set(b)
-        return sum(a.get(k, 0.0) * b.get(k, 0.0) for k in keys)
+        if len(a) > len(b):
+            a, b = b, a
+        # only shared n-grams contribute; walk the smaller vector
+        return sum(v * b[k] for k, v in a.items() if k in b)
     if isinstance(a, list) and isinstance(b, list):
         n = min(len(a), len(b))
         if n == 0:

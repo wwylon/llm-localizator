@@ -6,7 +6,7 @@ import argparse
 
 from .checks import _add_capture_screens, _add_quality, _add_validate, _add_ingest_visual
 from .project import _add_web, _add_scan, _add_projects, _add_places, _add_status
-from .process import _add_analytics, _add_watch, _add_metrics, _add_users, _add_workflow, _add_suggest_source_review_bulk_clear
+from .process import _add_analytics, _add_watch, _add_badge, _add_metrics, _add_users, _add_workflow, _add_suggest_source_review_bulk_clear
 from .agent import (
     _add_hard_keys, _add_adopt, _add_git_merge, _add_reconcile, _add_agent_backlog, _add_explain_scan, _add_scan_decide,
     _add_patch, _add_apply, _add_migrate_state, _add_guide, _add_init, _add_demo,
@@ -34,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_places(sub)
     _add_analytics(sub)
     _add_watch(sub)
+    _add_badge(sub)
     _add_metrics(sub)
     _add_users(sub)
     _add_workflow(sub)

@@ -77,7 +77,9 @@ def clear_fragment_cache() -> None:
 def _complete_span(
     provider, prompt: str, llm_source: str, locale: str, model: str, cfg,
 ) -> str | None:
-    cache_key = (locale, model, llm_source)
+    # The prompt carries glossary, register and strictness: keying on the source alone
+    # served one batch's answer to another batch, and the strict retry its own failed answer.
+    cache_key = (locale, model, prompt)
     if cache_key in _fragment_cache:
         return _fragment_cache[cache_key]
     try:

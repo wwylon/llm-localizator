@@ -15,6 +15,7 @@ from pathlib import Path
 from ..engines import _BUILTIN, Engine, _load_dir
 
 _ROADMAP = Path(__file__).resolve().parent / "marketing_content" / "roadmap.json"
+_ROADMAP_I18N = Path(__file__).resolve().parent / "marketing_content" / "roadmap.i18n.json"
 
 # Every canonical adapter id -> blurb key (tests assert full coverage).
 FORMAT_BLURBS: dict[str, str] = {
@@ -157,19 +158,34 @@ def shots_section(labels: dict[str, str], site=None) -> str:
     )
 
 
-def roadmap_items() -> list[dict[str, str]]:
-    """Public roadmap: ``marketing_content/roadmap.json`` (never plan/)."""
+def roadmap_items(locale: str = "en") -> list[dict[str, str]]:
+    """Public roadmap: ``marketing_content/roadmap.json`` (never plan/).
+
+    Area, title and detail are replaced by ``roadmap.i18n.json`` for the
+    locale when it has an entry for the item; English is the fallback.
+    """
     try:
         raw = json.loads(_ROADMAP.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
     items = raw.get("items") if isinstance(raw, dict) else None
-    return [i for i in items or [] if isinstance(i, dict) and i.get("id")]
+    out = [i for i in items or [] if isinstance(i, dict) and i.get("id")]
+    if locale == "en":
+        return out
+    try:
+        i18n = json.loads(_ROADMAP_I18N.read_text(encoding="utf-8")).get(locale, {})
+    except (OSError, json.JSONDecodeError, AttributeError):
+        i18n = {}
+    for item in out:
+        for field, value in i18n.get(str(item["id"]), {}).items():
+            if value:
+                item[field] = value
+    return out
 
 
-def roadmap_list(labels: dict[str, str]) -> str:
+def roadmap_list(labels: dict[str, str], locale: str = "en") -> str:
     rows: list[str] = []
-    for item in roadmap_items():
+    for item in roadmap_items(locale):
         status = str(item.get("status", "planned"))
         done = "yes" if status == "done" else "no"
         rows.append(

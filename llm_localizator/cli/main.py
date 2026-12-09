@@ -62,6 +62,7 @@ _DIRECT_COMMANDS: dict[str, tuple[str, str]] = {
         "unpack": ("cmd_pack", "run_unpack"),
         "analytics": ("cmd_analytics", "run"),
         "metrics": ("cmd_metrics", "run"),
+        "badge": ("cmd_badge", "run"),
         "users": ("cmd_users", "run"),
         "workflow": ("cmd_workflow", "run"),
         "suggest": ("cmd_webui_ops", "run_suggest"),

@@ -84,6 +84,22 @@ def _split_branches(body: str) -> dict[str, str]:
     return out
 
 
+def _apple_categories(key: str, branches: dict[str, str]) -> dict[str, str]:
+    """ICU exact matches as stringsdict keys: iOS reads only category names.
+
+    Apple applies ``zero`` to the number 0 in every language, so ``=0`` maps there;
+    ``=1`` becomes ``one`` when there is no ``one``. Other exact values have no key.
+    """
+    out = {k: v for k, v in branches.items() if not k.startswith("=")}
+    for exact, category in (("=0", "zero"), ("=1", "one")):
+        if exact in branches:
+            out.setdefault(category, branches[exact])
+    other = sorted(k for k in branches if k.startswith("=") and k not in ("=0", "=1"))
+    if other:
+        raise ValueError(f"{key!r}: stringsdict has no key for ICU {', '.join(other)}; use plural categories")
+    return out
+
+
 def _icu_to_entry(key: str, icu: str, old: dict | None) -> dict:
     block = _find_plural_block(icu)
     if block is None:
@@ -93,7 +109,7 @@ def _icu_to_entry(key: str, icu: str, old: dict | None) -> dict:
     if old and isinstance(old.get(var), dict):
         value_type = old[var].get(_VALUE, "d")
     rule: dict = {_SPEC: _PLURAL, _VALUE: value_type}
-    rule.update(_split_branches(body))
+    rule.update(_apple_categories(key, _split_branches(body)))
     return {_FMT_KEY: icu[:start] + f"%#@{var}@" + icu[end:], var: rule}
 
 

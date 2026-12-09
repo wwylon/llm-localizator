@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .marketing_formats import format_page_dirs
+
 DEFAULT_SITE_URL = "https://llm-localizator.dev"
 
 # Renderer id -> path under the base path ("" is the landing page).
@@ -32,6 +34,7 @@ PAGE_DIRS: dict[str, str] = {
     "guide-nextjs-ollama": "guides/nextjs-ollama/",
     "guide-pseudo-localization": "guides/pseudo-localization/",
 }
+PAGE_DIRS.update(format_page_dirs())
 
 _REPO = Path(__file__).resolve().parents[2]
 _APP_CSS = Path(__file__).resolve().parent / "static" / "app.css"
@@ -46,21 +49,41 @@ _SYSTEM_FONTS = (
 )
 
 
+#: Languages the public site is built in: English at the root, each other one under ``/<code>/``.
+#: Only UI catalogues a person can read (no pseudo-locale ``en-XX``).
+SITE_LOCALES: tuple[str, ...] = ("en", "de", "fr", "pl", "ar")
+RTL_LOCALES = frozenset({"ar"})
+_OG_LOCALE = {"en": "en_US", "de": "de_DE", "fr": "fr_FR", "pl": "pl_PL", "ar": "ar_AR"}
+
+
+def locale_dir(locale: str) -> str:
+    """Folder prefix of a site language ("" for English)."""
+    return "" if locale == "en" else f"{locale}/"
+
+
 @dataclass(frozen=True)
 class StaticSite:
     """Public-mode settings for one export."""
 
     base_path: str = "/"
     site_url: str = DEFAULT_SITE_URL
+    locale: str = "en"
 
     def __post_init__(self) -> None:
         base = "/" + self.base_path.strip("/") + "/"
         object.__setattr__(self, "base_path", base.replace("//", "/"))
         object.__setattr__(self, "site_url", self.site_url.rstrip("/"))
 
+    def with_locale(self, locale: str) -> "StaticSite":
+        return StaticSite(base_path=self.base_path, site_url=self.site_url, locale=locale)
+
+    def page_path(self, route_id: str, locale: str | None = None) -> str:
+        """Path of a page relative to the base path, in this (or the given) language."""
+        return locale_dir(self.locale if locale is None else locale) + PAGE_DIRS[route_id]
+
     def page(self, route_id: str) -> str:
         """Base-path link to a page (directory index)."""
-        return self.base_path + PAGE_DIRS[route_id]
+        return self.base_path + self.page_path(route_id)
 
     def asset(self, name: str) -> str:
         return self.base_path + name.lstrip("/")
@@ -96,7 +119,15 @@ def seo_head(
     import json
     from html import escape
 
-    url = site.absolute(PAGE_DIRS[route_id])
+    url = site.absolute(site.page_path(route_id))
+    alternates = [
+        f'<link rel="alternate" hreflang="{loc}" href="{escape(site.absolute(site.page_path(route_id, loc)))}">'
+        for loc in SITE_LOCALES
+    ]
+    alternates.append(
+        f'<link rel="alternate" hreflang="x-default" '
+        f'href="{escape(site.absolute(site.page_path(route_id, "en")))}">'
+    )
     image = site.absolute(SOCIAL_IMAGE_PATH)
     ld = {
         "@context": "https://schema.org",
@@ -115,6 +146,7 @@ def seo_head(
     tags = [
         f'<meta name="description" content="{escape(description)}">',
         f'<link rel="canonical" href="{escape(url)}">',
+        *alternates,
         f'<link rel="icon" type="image/svg+xml" href="{escape(site.absolute(FAVICON_PATH))}">',
         f'<link rel="apple-touch-icon" href="{escape(site.absolute(APPLE_ICON_PATH))}">',
         '<meta property="og:type" content="website">',
@@ -122,6 +154,7 @@ def seo_head(
         f'<meta property="og:title" content="{escape(title)}">',
         f'<meta property="og:description" content="{escape(description)}">',
         f'<meta property="og:url" content="{escape(url)}">',
+        f'<meta property="og:locale" content="{_OG_LOCALE.get(site.locale, "en_US")}">',
         f'<meta property="og:image" content="{escape(image)}">',
         '<meta name="twitter:card" content="summary_large_image">',
         f'<meta name="twitter:title" content="{escape(title)}">',
@@ -242,16 +275,35 @@ def _page_images(site: StaticSite, html: str) -> str:
     return "".join(f"<image:image><image:loc>{loc}</image:loc></image:image>" for loc in seen)
 
 
-def _sitemap(site: StaticSite, route_ids: list[str], pages: dict[str, str] | None = None) -> str:
+def _sitemap(
+    site: StaticSite, route_ids: list[str], pages: dict[str, str] | None = None,
+    locales: tuple[str, ...] = ("en",),
+) -> str:
     lastmod = _content_date()
+
+    def alternates(rid: str) -> str:
+        if len(locales) < 2:
+            return ""
+        links = [
+            f'<xhtml:link rel="alternate" hreflang="{loc}" href="{site.absolute(site.page_path(rid, loc))}"/>'
+            for loc in locales
+        ]
+        links.append(
+            f'<xhtml:link rel="alternate" hreflang="x-default" href="{site.absolute(site.page_path(rid, "en"))}"/>'
+        )
+        return "".join(links)
+
     urls = "".join(
-        f"<url><loc>{site.absolute(PAGE_DIRS[rid])}</loc>"
-        f"<lastmod>{lastmod}</lastmod>{_page_images(site, (pages or {}).get(rid, ''))}</url>"
+        f"<url><loc>{site.absolute(site.page_path(rid, loc))}</loc>"
+        f"<lastmod>{lastmod}</lastmod>{alternates(rid)}"
+        f"{_page_images(site, (pages or {}).get(rid, '')) if loc == 'en' else ''}</url>"
+        for loc in locales
         for rid in route_ids
     )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml" '
         'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
         f"{urls}</urlset>\n"
     )
@@ -272,9 +324,16 @@ def build_site(out: Path, site: StaticSite) -> list[Path]:
 
     for rid, html in pages.items():
         write(PAGE_DIRS[rid] + "index.html", html)
-    write("site.css", slim_css(pages))
+    every_page = dict(pages)
+    for loc in SITE_LOCALES:
+        if loc == "en":
+            continue
+        for rid, html in render_pages(site.with_locale(loc)).items():
+            write(locale_dir(loc) + PAGE_DIRS[rid] + "index.html", html)
+            every_page[f"{loc}:{rid}"] = html
+    write("site.css", slim_css(every_page))
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {site.absolute('sitemap.xml')}\n")
-    write("sitemap.xml", _sitemap(site, list(pages), pages))
+    write("sitemap.xml", _sitemap(site, list(pages), pages, SITE_LOCALES))
     # Old brand-named path: a redirect stub that search engines are told not to index.
     new_url = site.absolute(PAGE_DIRS["vs-hosted-tms"])
     write("vs-lokalise/index.html",

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from llm_localizator.catalog.action_log import log_action, read_actions
-from llm_localizator.cli import main as cli_main
+import importlib
+
+# The module, not the cli.main() wrapper function: `from llm_localizator.cli import main` gives the function or the
+# module depending on whether another test imported llm_localizator.cli.main first.
+cli_main = importlib.import_module("llm_localizator.cli.main")
 from llm_localizator.ops import dispatch_op
 
 from tests.pipeline.test_translate import setup_project

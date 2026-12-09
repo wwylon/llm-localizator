@@ -108,6 +108,8 @@ class CellResult:
     gate_ok: bool
     provider_errors: int = 0
     out_map: dict[str, str] = field(default_factory=dict)
+    translate_s: float = 0.0  # translation only; ``wall`` also covers scoring
+    rows: list[dict[str, Any]] = field(default_factory=list)  # one per key, rejects included
 
 
 @dataclass
@@ -269,9 +271,21 @@ def run_cell(
 
     scores: list[float] = []
     out_map: dict[str, str] = {}
+    rows: list[dict[str, Any]] = []
+    pending: list[tuple[KeyRow, str, dict[str, Any]]] = []
     rejects = glossary_rejects = provider_errors = 0
     started = time.perf_counter()
     label = f"{cell.model} {cell.locale} [{cell.mode}/{cell.family}]"
+
+    def free(model: str) -> None:
+        # A separate scorer and the translator may not fit on the GPU together.
+        stop = getattr(provider, "stop", None)
+        if bt_model != cell.model and callable(stop):
+            try:
+                stop(model)
+            except Exception:  # best effort; a failed unload must not end the run
+                pass
+
     with log_heartbeat(f"bakeoff {label}", interval_s=45.0, reporter=report):
         for index, row in enumerate(keys, start=1):
             if progress:
@@ -284,6 +298,11 @@ def run_cell(
                 item, language, domain, block, locale=cell.locale, register=register,
                 family=cell.family,
             )
+            detail: dict[str, Any] = {
+                "key": row.key, "bucket": row.bucket, "source": row.source, "translation": None,
+                "status": "ok", "reason": "", "back": None, "score": None,
+            }
+            rows.append(detail)
             try:
                 raw = provider.complete(CompletionRequest(
                     prompt=prompt, model=cell.model, timeout_s=timeout,
@@ -293,13 +312,20 @@ def run_cell(
                 report(f"  FAIL {cell.model}/{row.key}: {exc}")
                 rejects += 1
                 provider_errors += 1
+                detail.update(status="error", reason=str(exc))
                 continue
+            detail["translation"] = raw
             ok, reason = validate_translation(row.source, raw, cell.locale, cell_glossary)
             if not ok:
                 rejects += 1
                 if "glossary" in reason.lower() or "forbidden" in reason.lower():
                     glossary_rejects += 1
+                detail.update(status="rejected", reason=reason)
                 continue
+            pending.append((row, raw, detail))
+        translate_s = time.perf_counter() - started
+        free(cell.model)
+        for row, raw, detail in pending:
             try:
                 back = provider.complete(CompletionRequest(
                     prompt=build_backtranslate_prompt(raw, language),
@@ -310,8 +336,10 @@ def run_cell(
             quality = score_translation(
                 row.source, raw, cell.locale, cell_glossary, back_translated=back,
             )
+            detail.update(back=back, score=round(quality.score, 4))
             scores.append(quality.score)
             out_map[row.key] = raw
+        free(bt_model)
 
     wall = time.perf_counter() - started
     mean = statistics.fmean(scores) if scores else 0.0
@@ -330,6 +358,8 @@ def run_cell(
             and rejects / max(1, len(keys)) <= GATE_REJECT_RATE
         ),
         out_map=out_map,
+        translate_s=translate_s,
+        rows=rows,
     )
 
 
@@ -467,6 +497,14 @@ def run_bakeoff(
         safe = cell.model.replace(":", "_").replace("/", "_")
         (out_dir / f"{safe}_{cell.locale}_{cell.mode}_{cell.family}.json").write_text(
             json.dumps(result.out_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
+        (out_dir / f"{safe}_{cell.locale}_{cell.mode}_{cell.family}.details.json").write_text(
+            json.dumps(
+                {"model": cell.model, "locale": cell.locale, "mode": cell.mode, "family": cell.family,
+                 "translate_s": round(result.translate_s, 1), "rows": result.rows},
+                ensure_ascii=False, indent=2,
+            ) + "\n",
+            encoding="utf-8",
         )
         report_progress(index + 1, total, f"done {label}")
         report_metric(done=index + 1, total=total)

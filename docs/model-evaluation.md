@@ -185,8 +185,15 @@ dated bakeoff Winner). Weights: [Hy-MT3-1.8B-GGUF](https://huggingface.co/tencen
 There is no official Ollama library tag yet — create a local Modelfile from the
 GGUF, e.g.:
 
+The template imported from the GGUF drops the prompt (the model answers with
+unrelated text), so set it in the Modelfile:
+
 ```text
 FROM ./Hy-MT3-1.8B-Q4_K_M.gguf
+TEMPLATE """<｜hy_begin▁of▁sentence｜>{{ if .System }}{{ .System }}<｜hy_place▁holder▁no▁3｜>{{ end }}<｜hy_User｜>{{ .Prompt }}<｜hy_Assistant｜>{{ .Response }}"""
+PARAMETER stop "<｜hy_place▁holder▁no▁2｜>"
+PARAMETER stop "<｜hy_place▁holder▁no▁8｜>"
+PARAMETER stop "<｜hy_User｜>"
 PARAMETER temperature 0.7
 PARAMETER top_p 0.6
 PARAMETER top_k 20

@@ -9,13 +9,11 @@ edits and ``--refresh``.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
-from .io import atomic_write_text
+from .json_items_store import JsonItemsStore
 from .state import now_iso
-from .io import read_json
 
 __all__ = [
     "ACCEPTED", "APPLIED", "IGNORED", "KIND_COLLECTION", "KIND_HIT", "ScanDecisions",
@@ -28,7 +26,6 @@ APPLIED = "applied"
 STATUSES = (ACCEPTED, IGNORED, APPLIED)
 KIND_HIT = "hit"
 KIND_COLLECTION = "collection"
-_VERSION = 1
 
 
 def _digest(*parts: str) -> str:
@@ -48,38 +45,19 @@ def decisions_path(cfg) -> Path:
     return cfg.state_root() / "scan_decisions.json"
 
 
-class ScanDecisions:
+class ScanDecisions(JsonItemsStore):
     """Read-modify-write store; callers hold the project mutation lock (ADR-24) to write."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
 
     @classmethod
     def for_project(cls, cfg) -> "ScanDecisions":
         return cls(decisions_path(cfg))
 
-    def items(self) -> dict[str, dict[str, Any]]:
-        try:
-            raw = read_json(self.path)
-        except (OSError, ValueError):
-            return {}
-        items = raw.get("items") if isinstance(raw, dict) else None
-        return items if isinstance(items, dict) else {}
-
     def exists(self) -> bool:
         return bool(self.items())
-
-    def get(self, item_id: str) -> dict[str, Any] | None:
-        return self.items().get(item_id)
 
     def status_of(self, item_id: str) -> str | None:
         entry = self.get(item_id)
         return entry.get("status") if entry else None
-
-    def _write(self, items: dict[str, dict[str, Any]]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"version": _VERSION, "items": items}
-        atomic_write_text(self.path, json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
     def decide(
         self,
@@ -104,12 +82,7 @@ class ScanDecisions:
         return entry
 
     def reset(self, item_id: str) -> bool:
-        items = self.items()
-        if item_id not in items:
-            return False
-        del items[item_id]
-        self._write(items)
-        return True
+        return self._remove(item_id)
 
     def summary(self, live_ids: set[str] | None = None, kind: str = KIND_HIT) -> dict[str, int]:
         """Counts per status; with ``live_ids`` also ``pending`` and ``orphaned``."""

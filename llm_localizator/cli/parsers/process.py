@@ -40,6 +40,14 @@ def _add_watch(sub: argparse._SubParsersAction) -> None:
     wa.add_argument("--diff", action="store_true", help="Also write the work manifest each time")
 
 
+def _add_badge(sub: argparse._SubParsersAction) -> None:
+    """Subcommands: badge."""
+    bd = sub.add_parser("badge", help="Write a README SVG badge with translation coverage (no service needed)")
+    add_project_args(bd)
+    bd.add_argument("--out", default=None, help="SVG file to write (default: print to stdout)")
+    bd.add_argument("--label", default="i18n", help="Left-hand text (default i18n)")
+
+
 def _add_metrics(sub: argparse._SubParsersAction) -> None:
     """Subcommands: metrics."""
     mt = sub.add_parser(

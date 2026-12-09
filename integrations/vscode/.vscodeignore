@@ -1,2 +1,7 @@
 .vscode-test/
 *.vsix
+src/
+tsconfig.json
+package-lock.json
+.vscode/
+media/

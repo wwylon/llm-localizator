@@ -349,7 +349,7 @@ def test_export_report_status_mix(project_root, make_config, make_catalog) -> No
     assert {item["key"] for item in report["keys"]} == {"greet", "bye"}
 
 
-def test_merge_coverage_clamps_negative_delta_and_sums_totals() -> None:
+def test_merge_coverage_clamps_negative_delta_and_keeps_total() -> None:
     from llm_localizator.catalog.import_formats import _merge_coverage
 
     merged = _merge_coverage([
@@ -359,7 +359,7 @@ def test_merge_coverage_clamps_negative_delta_and_sums_totals() -> None:
     row = merged[0]
     assert row["before"] == 5
     assert row["after"] == 6
-    assert row["total"] == 20
+    assert row["total"] == 10  # each part counts the whole catalogue (GEN-11 P4)
 
 
 def test_headerless_extra_cells_are_structural(project_root, make_config, make_catalog) -> None:

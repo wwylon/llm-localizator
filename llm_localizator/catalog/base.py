@@ -264,11 +264,12 @@ class Catalog(abc.ABC):
         """
         if not hasattr(self, "_locales_present_regex"):
             _pat = re.escape(self.path_template).replace(r"\{locale\}", "(?P<locale>[^/\\\\]+)")
-            _pat = _pat.replace(r"\{namespace\}", r"[^/\\]+")
+            # namespaces may be nested folders (admin/users), as namespaces() allows
+            _pat = _pat.replace(r"\{namespace\}", r"(?:[^/\\]+[/\\])*[^/\\]+")
             self._locales_present_regex = re.compile("^" + _pat + "$")
         regex = self._locales_present_regex
 
-        glob = self.path_template.replace("{locale}", "*").replace("{namespace}", "*")
+        glob = self.path_template.replace("{locale}", "*").replace("{namespace}", "**/*")
         found: set[str] = set()
         for path in self.root.glob(glob):
             rel = path.relative_to(self.root).as_posix()

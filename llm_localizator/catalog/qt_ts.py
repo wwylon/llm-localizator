@@ -221,7 +221,8 @@ class QtTsCatalog(Catalog):
                     body += (f"    <message{attr}>\n        <source>{xml_escape(source)}</source>\n{com}"
                              f"        {tr}\n    </message>\n")
                 existing = re.search(
-                    rf"(<context>\s*<name>{re.escape(xml_escape(ctx))}</name>.*?)(</context>)", text, re.DOTALL)
+                    rf"(<context\b[^>]*>\s*<name>{re.escape(xml_escape(ctx))}</name>.*?)(</context>)",
+                    text, re.DOTALL)
                 if existing:
                     text = text[: existing.start(2)] + body.replace("\n", nl) + text[existing.start(2):]
                 else:
@@ -230,5 +231,9 @@ class QtTsCatalog(Catalog):
                     if close < 0:
                         raise ValueError(f"{path} has no closing </TS>")
                     text = text[:close] + block.replace("\n", nl) + text[close:]
+        try:  # the edits are regex splices: never put malformed XML on disk
+            xml_fromstring(text)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path}: refusing to write malformed XML ({exc})") from exc
         atomic_write_text(path, text)
         self._bust_cache(path)

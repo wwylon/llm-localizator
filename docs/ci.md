@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
+      - uses: wwylon/llm-localizator/.github/actions/check@v0.6.0
         with:
           # path: "."                       # directory with .llm-localize.toml
-          # package: "llm_localizator==0.5.0"
+          # package: "llm_localizator==0.6.0"
           # validate-args: "--format github --strict"
           # hardcoded: "true"
           # hardcoded-args: "--format json"
@@ -43,7 +43,7 @@ On pull requests, fetch enough history for `--changed-only` / `--since` if you u
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: wwylon/llm-localizator/.github/actions/check@v0.5.0
+- uses: wwylon/llm-localizator/.github/actions/check@v0.6.0
   with:
     hardcoded-args: "--changed-only --since origin/${{ github.base_ref }} --format json"
 ```
@@ -70,6 +70,20 @@ jobs:
 `llm-localizator validate --format github-pr` prints one Markdown summary: the status, errors and warnings per
 locale, a count per check with the generic fix, and the first 20 findings. Post it with your CI's comment step, for
 example `gh pr comment --body-file`. It does not estimate cloud cost; use `estimate_localization_cost` for that.
+
+## Code Scanning (SARIF)
+
+`validate`, `scan` and `agent-hardcoded` accept `--format sarif` and print a SARIF 2.1.0 document. Upload it so
+problems show on the pull request diff:
+
+```yaml
+      - run: llm-localizator agent-hardcoded --format sarif > hardcoded.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: hardcoded.sarif }
+```
+
+Each hardcoded string is a `hardcoded-string` result at its file and line; each `validate` finding uses its check
+id (`V13`...) as the rule id. Findings that have no file are listed without a location.
 
 ## Localization check
 

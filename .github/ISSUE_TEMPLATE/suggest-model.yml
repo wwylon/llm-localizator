@@ -1,0 +1,40 @@
+name: Suggest a model for the leaderboard
+description: Propose one translation model. We test at most a few a month, with no promise to test any.
+title: "Model suggestion: "
+labels: ["model-suggestion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One model per issue; bulk lists are closed without review. Nothing is downloaded or run automatically.
+        We accept: an open GGUF file, a licence that allows this use, a size that fits a 6 GB GPU (larger ones
+        are slow and rarely tested), no custom code.
+  - type: input
+    id: link
+    attributes:
+      label: Model page
+      placeholder: https://huggingface.co/...
+    validations:
+      required: true
+  - type: input
+    id: gguf
+    attributes:
+      label: GGUF file and size
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence
+    validations:
+      required: true
+  - type: input
+    id: languages
+    attributes:
+      label: Languages it is meant for
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why test it?

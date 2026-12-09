@@ -296,6 +296,7 @@ Check the result with `llm-localizator validate <project>`.
 | `apply` | Apply catalogue additions from scan (writes catalogue files, not source files) |
 | `apply-near` | Copy one edited translation onto similar keys you name (preview unless --confirm) |
 | `approach` | Show how this project can be localized (local, cloud, agent, human, hybrid) |
+| `badge` | Write a README SVG badge with translation coverage (no service needed) |
 | `bakeoff` | Compare local models on your own strings (evidence for ADR-12) |
 | `bulk-clear` | Send stale or old machine translations back to the backlog (human keys are kept) |
 | `capture-screens` | Screenshot every string where it is used, with its box and layout checks (ADR-170) |

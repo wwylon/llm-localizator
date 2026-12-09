@@ -121,8 +121,9 @@ class CsvCatalog(Catalog):
             buf, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
         )
         writer.writeheader()
-        for key in sorted(existing_rows):
-            writer.writerow(existing_rows[key])
+        # keep the file's row order; new keys go at the end (dicts keep insertion order)
+        for row in existing_rows.values():
+            writer.writerow(row)
         atomic_write_text(path, buf.getvalue())
         self._bust_cache(path)
 

@@ -14,12 +14,12 @@
     {
       "id": "hybrid-local-haiku",
       "file": "hybrid-local-haiku.toml",
-      "sha256": "da1f45594997979ca66d7b313c71d8602ffec3759994539cd2c82e9c865391c4"
+      "sha256": "5d491c9227ae1b29750afc6a0c2ee25a8cd494c93eafcf0d79b9aab8ed8d7dc1"
     },
     {
       "id": "local-16gb",
       "file": "local-16gb.toml",
-      "sha256": "02fb063ac3be8acd245fb324b5aa26f43198dfad60fb6c850f85ff7bd2c332f4"
+      "sha256": "0f9a833b6bce51ed26a95a04aae7f345f6f5d383b7e3a4d5a4f5d5b1cab4859a"
     },
     {
       "id": "local-4gb",
@@ -29,7 +29,7 @@
     {
       "id": "local-8gb",
       "file": "local-8gb.toml",
-      "sha256": "bf15e4470860361937ea0caa3995834c904eea7c7601b35dbf3d05c8a4e4549e"
+      "sha256": "0a5436be2be325a1972a66f8bd5bdae1c15b94295981d1eb50ed9dad56f03154"
     },
     {
       "id": "local-hy-mt3-1.8b",

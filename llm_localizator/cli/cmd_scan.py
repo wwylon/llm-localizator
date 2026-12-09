@@ -40,6 +40,10 @@ def run(args: argparse.Namespace) -> int:
         for h in result.data.get("hardcoded", []):
             print(f"::warning file={h['file']},line={h['line']},"
                   f"title=Hardcoded string::{h['reason']}: {h['text']!r}")
+    elif args.fmt == "sarif":
+        from .sarif import dumps, hardcoded_results
+
+        print(dumps(hardcoded_results(result.data.get("hardcoded", []), cfg.root)))
     elif args.fmt == "json":
         print(json.dumps(result.data, indent=2, ensure_ascii=False))
     else:

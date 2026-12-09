@@ -2,6 +2,8 @@
 
 # llm-localizator
 
+**English** · [Deutsch](https://github.com/wwylon/llm-localizator/blob/main/README.de.md) · [Français](https://github.com/wwylon/llm-localizator/blob/main/README.fr.md) · [Polski](https://github.com/wwylon/llm-localizator/blob/main/README.pl.md) · [العربية](https://github.com/wwylon/llm-localizator/blob/main/README.ar.md)
+
 <!-- mcp-name: io.github.wwylon/llm-localizator -->
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/wwylon/llm-localizator/blob/main/LICENSE)
@@ -146,17 +148,39 @@ any other heavy jobs on your machine, such as training, batch scripts, or AI age
 Setup details: [docs/taskqueue-integration.md](docs/taskqueue-integration.md) ·
 [GitHub](https://github.com/wwylon/tqdaemon) · [PyPI](https://pypi.org/project/tqdaemon/).
 
+## GitHub Action
+
+Check translations on every pull request, with no model calls. In `.github/workflows/translations.yml`:
+
+```yaml
+name: translations
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wwylon/llm-localizator@v0.6.0
+```
+
+The repository needs a `.llm-localize.toml` (`llm-localizator init`). The job fails on catalogue errors and
+warnings; hardcoded strings are only reported unless you set `fail-on-hardcoded`. Inputs:
+[docs/ci.md](docs/ci.md).
+
 ## Engines
 
 | Engine | Runs on | Status | Notes |
 |--------|---------|--------|-------|
-| `local-8gb` | Ollama, ~6 GB VRAM | Benchmarked | aya-expanse:8b; best local default for most locales |
+| `local-8gb` | Ollama, ~6 GB VRAM | Benchmarked | aya-expanse:8b; highest scores for most locales; **non-commercial licence** |
 | `local-4gb` | Ollama, 4 GB GPU | Benchmarked | translategemma:4b; strong for FR, AR, TH, VI |
-| `local-16gb` | Ollama, ~10 GB VRAM | Preview | aya translates; qwen2.5:14b scores and improves |
-| `hybrid-local-haiku` | Ollama + cloud | Preview | Local translation; Haiku scoring |
+| `local-16gb` | Ollama, ~10 GB VRAM | Preview | aya translates (**non-commercial licence**); qwen2.5:14b scores and improves |
+| `hybrid-local-haiku` | Ollama + cloud | Preview | aya translates (**non-commercial licence**); Haiku scoring |
 | `claude-haiku` | Cloud, no GPU | Cloud (BYOK) | ~$0.12 per 2,300-key locale sweep |
 | `deepseek` | Cloud, no GPU | Preview | Strong BT scores in a Polish smoke test |
 | `openai` | Cloud, no GPU | Preview | Not benchmarked on this pipeline yet |
+
+`aya-expanse:8b` is licensed CC-BY-NC 4.0: do not use it for commercial products without Cohere's
+permission. Check the licence of any model you choose.
 
 `llm-localizator engine list` shows each engine's evidence status and whether this machine can run
 it. Cloud engines never switch cloud on by themselves: they need `[privacy] allow_cloud = true`

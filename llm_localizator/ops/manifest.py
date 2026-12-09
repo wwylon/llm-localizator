@@ -102,7 +102,7 @@ def _help_by_name(sub_action: argparse._SubParsersAction) -> dict[str, str]:
 
 
 # CLI / HTTP ops that are not driven from the Operations carousel.
-_OPS_EXCLUDED = frozenset({"web", "git-merge", "mcp", "add-locale", "watch", "check", "workflow", "quality",
+_OPS_EXCLUDED = frozenset({"badge", "web", "git-merge", "mcp", "add-locale", "watch", "check", "workflow", "quality",
                            "runtime", "check-keys", "approach", "localize-project",
                            "help", "skill", "set", "onboard", "demo",
                            "context-propose", "context-note", "server-copy",

@@ -14,10 +14,33 @@
     "commands": [
       { "command": "llmLocalizator.status", "title": "LLM Localizator: Status" },
       { "command": "llmLocalizator.validate", "title": "LLM Localizator: Validate Catalogues" },
-      { "command": "llmLocalizator.checkKeys", "title": "LLM Localizator: Check Keys" },
+      { "command": "llmLocalizator.hardcoded", "title": "LLM Localizator: Hardcoded Strings", "icon": "$(refresh)" },
+      { "command": "llmLocalizator.prevHit", "title": "LLM Localizator: Previous Hardcoded String", "icon": "$(arrow-up)" },
+      { "command": "llmLocalizator.nextHit", "title": "LLM Localizator: Next Hardcoded String", "icon": "$(arrow-down)" },
+      { "command": "llmLocalizator.selectProject", "title": "LLM Localizator: Select Project" },
       { "command": "llmLocalizator.openReview", "title": "LLM Localizator: Open Review UI" },
       { "command": "llmLocalizator.setToken", "title": "LLM Localizator: Set Session Token" }
     ],
+    "views": {
+      "explorer": [
+        { "id": "llmLocalizator.hardcodedView", "name": "LLM Localizator: Hardcoded Strings" }
+      ]
+    },
+    "keybindings": [
+      { "command": "llmLocalizator.nextHit", "key": "alt+f8" },
+      { "command": "llmLocalizator.prevHit", "key": "shift+alt+f8" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "llmLocalizator.prevHit", "group": "navigation@1", "when": "resourceScheme == file" },
+        { "command": "llmLocalizator.nextHit", "group": "navigation@2", "when": "resourceScheme == file" }
+      ],
+      "view/title": [
+        { "command": "llmLocalizator.hardcoded", "when": "view == llmLocalizator.hardcodedView", "group": "navigation" },
+        { "command": "llmLocalizator.prevHit", "when": "view == llmLocalizator.hardcodedView", "group": "navigation" },
+        { "command": "llmLocalizator.nextHit", "when": "view == llmLocalizator.hardcodedView", "group": "navigation" }
+      ]
+    },
     "configuration": {
       "title": "LLM Localizator",
       "properties": {

@@ -28,7 +28,7 @@ export class LlmLocalizator implements INodeType {
 				noDataExpression: true,
 				default: 'runOp',
 				options: [
-					{ name: 'Run Operation', value: 'runOp', description: 'POST /api/ops/<command> (status, validate, check-keys, ...)', action: 'Run an operation' },
+					{ name: 'Run Operation', value: 'runOp', description: 'POST /api/ops/<command> (status, validate, ...)', action: 'Run an operation' },
 					{ name: 'Push Strings', value: 'pushStrings', description: 'Add or update source strings; marks translations stale, never translates', action: 'Push source strings' },
 					{ name: 'Get Bundle', value: 'getBundle', description: 'Read the current catalogue for a locale and namespace', action: 'Get a bundle' },
 				],
@@ -39,7 +39,7 @@ export class LlmLocalizator implements INodeType {
 				type: 'string',
 				default: 'status',
 				displayOptions: { show: { operation: ['runOp'] } },
-				description: 'Any read-only CLI-equivalent command, e.g. status, validate, check-keys',
+				description: 'A server operation, e.g. status or validate. A validation with findings returns ok: false.',
 			},
 			{
 				displayName: 'Options (JSON)',
@@ -54,7 +54,7 @@ export class LlmLocalizator implements INodeType {
 				name: 'namespace',
 				type: 'string',
 				default: '',
-				required: true,
+				description: 'The catalogue file name without .json. For Get Bundle, empty means all namespaces.',
 				displayOptions: { show: { operation: ['pushStrings', 'getBundle'] } },
 			},
 			{
@@ -98,7 +98,19 @@ export class LlmLocalizator implements INodeType {
 					throw new NodeOperationError(this.getNode(), 'Command must be a plain CLI command name', { itemIndex: i });
 				}
 				const body = asObject(this.getNodeParameter('body', i), i, 'Options');
-				response = await this.helpers.httpRequest({ method: 'POST', url: `${base}/api/ops/${command}`, headers, body, json: true });
+				// A check that finds problems answers HTTP 400 with a normal result: pass that on (with ok: false)
+				// and fail the step only when the operation itself did not run.
+				const full = (await this.helpers.httpRequest({
+					method: 'POST', url: `${base}/api/ops/${command}`, headers, body, json: true,
+					returnFullResponse: true, ignoreHttpStatusErrors: true,
+				})) as { statusCode: number; body: IDataObject };
+				const result = full.body;
+				const ran = typeof result === 'object' && result !== null && 'exit_code' in result && !result.error;
+				if (full.statusCode >= 300 && !ran) {
+					const reason = (result as IDataObject | null)?.error ?? (result as IDataObject | null)?.summary ?? '';
+					throw new NodeOperationError(this.getNode(), `HTTP ${full.statusCode}: ${String(reason)}`, { itemIndex: i });
+				}
+				response = result;
 			} else if (operation === 'pushStrings') {
 				const namespace = this.getNodeParameter('namespace', i) as string;
 				const strings = asObject(this.getNodeParameter('strings', i), i, 'Strings');

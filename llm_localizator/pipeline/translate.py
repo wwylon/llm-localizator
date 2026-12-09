@@ -962,7 +962,7 @@ def _translate_locale_group(st: _Run, locale: str, model: str, items: list[WorkI
     cloud_kind = paying_cloud_kind(cfg, locale)
     if cloud_kind:
         model = resolve_translation_model(cfg, locale, cloud_kind)
-    register, _style_notes = cfg.style_for(locale)
+    register, _style_notes = cfg.style_for(locale, model)
     if cfg.localize_prompt_for(model):
         from .prompt_i18n import ensure_localized
 

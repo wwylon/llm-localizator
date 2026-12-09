@@ -578,7 +578,7 @@ def _shorten(provider, item, translated, language, max_chars, model,
     prompt = build_shorten_prompt(
         item.source, translated, language, max_chars, cfg.domain, glossary_block,
         notes.note(item.namespace, item.key), register=register,
-        style_notes=cfg.style_for(item.locale, model)[1],
+        style_notes=cfg.style_for(item.locale, model)[1], locale=item.locale,
     )
     try:
         shortened = provider.complete(CompletionRequest(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .jsonl import append_jsonl, iter_jsonl_objects, rewrite_jsonl_lines
+from .jsonl import append_jsonl, iter_jsonl_objects, load_jsonl_objects, rewrite_jsonl_lines
 from .state import state_key
 
 
@@ -29,8 +29,8 @@ class FlagStore:
     def rows(self) -> list[dict]:
         if self.path is None:
             return []
-        out = [row for row, _raw in iter_jsonl_objects(self.path)]
-        return out
+        rows, self.malformed = load_jsonl_objects(self.path)
+        return [row for row in rows if isinstance(row, dict)]
 
     def grouped(self) -> dict[str, set[str]]:
         out: dict[str, set[str]] = {}

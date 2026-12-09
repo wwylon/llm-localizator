@@ -249,7 +249,7 @@ def _add_export_import(sub: argparse._SubParsersAction) -> None:
                     help="Text collection (default: messages). Markdown export is the file.")
     ex.add_argument("--locales", type=_csv, default=None)
     ex.add_argument("--namespace", default=None, help="Restrict to a single namespace")
-    ex.add_argument("--format", choices=["csv", "xliff", "json", "xlsx", "zip"], default="csv",
+    ex.add_argument("--format", choices=["csv", "xliff", "json", "xlsx", "review-html", "zip"], default="csv",
                     help="csv, xliff, json, or xlsx (needs the xlsx extra; one sheet per namespace). "
                          "zip is csv plus screenshots (same as --screenshots)")
     ex.add_argument("--only", default="all",

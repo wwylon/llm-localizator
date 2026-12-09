@@ -471,6 +471,7 @@ class GettextPoCatalog(Catalog):
                       plural_forms: str | None) -> PoEntry:
         header = next((e for e in existing if e.msgid == "" and not e.msgctxt), None)
         if header is not None:
+            header = _copy_po_entry(header)  # never edit the cached entry (a failed write must not leak)
             if plural_forms and "Plural-Forms:" not in header.msgstr:
                 header.msgstr = header.msgstr.rstrip("\n") + f"\nPlural-Forms: {plural_forms}\n"
             return header

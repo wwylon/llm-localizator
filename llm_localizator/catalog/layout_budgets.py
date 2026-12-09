@@ -44,11 +44,10 @@ def load_budgets(data_root: Path, locale: str) -> dict[str, dict[str, Any]]:
 
 def save_budgets(data_root: Path, locale: str, budgets: dict[str, dict[str, Any]]) -> Path:
     path = budget_path(data_root, locale)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(budgets, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    from .io import atomic_write_text
+
+    # atomic: validate --check-layout may read it at the same time
+    atomic_write_text(path, json.dumps(budgets, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
     return path
 
 

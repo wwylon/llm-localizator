@@ -952,6 +952,16 @@ zip; every sheet must share the first sheet's header. The old `.xls` format is n
 read: save it as `.xlsx` first. Cells are plain text, so a translation starting with
 `=` is stored with a leading apostrophe and restored on import.
 
+`--format review-html` writes one self-contained web page for a reviewer who has no
+llm-localizator: send the file by email or chat, they open it in any browser, edit the
+translations and click **Download review file**. That saves a normal handoff JSON with only
+the changed rows; merge it with `llm-localizator import review-pl.json` (same validation as
+any import). The page needs no server and loads nothing from the network.
+
+```bash
+llm-localizator export --format review-html --locales pl --only low_score --out review-pl.html
+```
+
 `--approved-only` blanks every translation that is not verified (or, with
 `[delivery] require = "reviewed"`, not verified or still under an open review
 ticket). Blank cells import back as untranslated, so the file shows exactly what
@@ -1077,6 +1087,18 @@ llm-localizator users reset-password --user alice --password '...'
 ```
 
 Resetting signs the user out of every open session.
+
+## `badge`
+
+Writes a README badge with the coverage of the active target languages, for example
+`i18n | 5 locales · 92%`. It is a static SVG made on your machine: no badge service, no network.
+Frozen languages are left out. The percentage is rounded down, so 100% means nothing is missing.
+
+```bash
+llm-localizator badge --out docs/i18n-badge.svg
+```
+
+Then show that file as an image in your README (the path is relative to your repo, not to this page). Re-run it in CI to keep it current.
 
 ## `metrics`
 

@@ -303,7 +303,8 @@ def test_previous_model_is_unloaded_when_the_bakeoff_switches(project_root, make
         def stop(self, model: str) -> None:
             stopped.append(model)
 
-    a = Cell(model="a:7b", locale="pl", mode="consumer", family="chat")
+    # self-scored cells: a separate scorer adds its own unloads (test_bakeoff_details)
+    a = Cell(model="a:7b", locale="pl", mode="stripped", family="chat")
     cells = [a, dataclasses.replace(a, locale="de"), dataclasses.replace(a, model="b:7b")]
     run_bakeoff(cfg, Unloading(handler=_handler), cells, load_corpus_file()[:2],
                 out_dir=tmp_path / "b", report=_quiet)

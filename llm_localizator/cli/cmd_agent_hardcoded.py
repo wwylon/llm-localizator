@@ -43,7 +43,7 @@ def run(args: argparse.Namespace) -> int:
         AgentHardcodedRequest(
             adapter=getattr(args, "adapter", None),
             limit=getattr(args, "limit", None),
-            fmt=getattr(args, "fmt", "prompt") or "prompt",
+            fmt="json" if getattr(args, "fmt", "prompt") == "sarif" else (getattr(args, "fmt", "prompt") or "prompt"),
             llm=llm,
             dry_run=dry,
             submit=submit,
@@ -62,7 +62,11 @@ def run(args: argparse.Namespace) -> int:
         if result.summary:
             print(result.summary)
         return result.exit_code
-    if getattr(args, "fmt", "prompt") == "json":
+    if getattr(args, "fmt", "prompt") == "sarif":
+        from .sarif import dumps, hardcoded_results
+
+        print(dumps(hardcoded_results(result.data.get("hits") or [], cfg.root)))
+    elif getattr(args, "fmt", "prompt") == "json":
         print(json.dumps(result.data, indent=2, ensure_ascii=False))
     else:
         print("\n".join(result.lines))

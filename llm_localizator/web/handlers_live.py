@@ -175,6 +175,9 @@ class LiveRoutesMixin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.end_headers()
+        from .auth import locale_allowed
+
+        actor = self._actor()
         inbox = HUB.subscribe(project)
         lock = threading.Lock()
 
@@ -197,6 +200,9 @@ class LiveRoutesMixin:
                     if not write(": ping\n\n"):
                         return None
                     continue
+                loc = str(event.get("locale") or "")
+                if loc and loc != st.cfg.source_locale and not locale_allowed(actor, loc):
+                    continue  # a translator limited to some locales sees only those
                 if not write(f"data: {json.dumps(event, ensure_ascii=False)}\n\n"):
                     return None
         finally:

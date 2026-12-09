@@ -669,7 +669,7 @@ The page is a thin client over these endpoints:
 | `GET /api/provider-status?project=` | Probe named providers (Ollama `/api/tags`; cloud = env key present). Soft-cached 60s; stale-while-revalidate to 5 min so Settings does not wait on a slow Ollama host |
 | `POST /api/remove-locale` | `{locale}` — drop from targets and related maps; catalogue files kept |
 | `POST /api/push-strings` | `{namespace, strings:{key:source}}` — Admin/Developer; updates source only; does not translate (ADR-40) |
-| `GET /api/bundle?project=&locale=&namespace=` | Catalogue JSON + `etag`; `If-None-Match` → 304 empty body. Loopback only; no new CORS |
+| `GET /api/bundle?project=&locale=&namespace=` | Catalogue JSON + `etag` (`messages` by namespace; the key is `""` for one file per locale); `If-None-Match` → 304 empty body. Loopback only; no new CORS |
 | `GET /api/workflow?project=&name=` | Named workflows (`script`, `warnings`, `rules`, `maxImproveLoops`, `notify`, `locales`, `lastRun`, `run`, plus `options` and `assignments`) or one by name (ADR-63) |
 | `POST /api/workflow` | `{workflows:{name:{script|rules|high+low, maxImproveLoops, notify, locales}}, notifyWebhook?}` — `script` is a nested block tree (`{type, field, op, value, then[], else[]}`); validated like the config loader; the canonical pipeline is written compactly as high/low |
 | `POST /api/ops/workflow` | `{name?, route_only?, dry_run?, locales?}` — runs the script; `data.run` carries status and per-block `counts` (`-1` = whole scope). Under tqdaemon LLM blocks park the run as `waiting` |

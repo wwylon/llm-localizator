@@ -56,7 +56,7 @@ def _add_scan(sub: argparse._SubParsersAction) -> None:
     sc.add_argument("--adapter", default=None, help="Override the configured scan adapter")
     sc.add_argument("--out-dir", type=Path, default=None, help="Where to write usage artefacts")
     sc.add_argument("--no-write", action="store_true", help="Report only; write nothing")
-    sc.add_argument("--format", dest="fmt", choices=["text", "github", "json"], default="text")
+    sc.add_argument("--format", dest="fmt", choices=["text", "github", "json", "sarif"], default="text")
     sc.add_argument("--strict", action="store_true",
                     help="Exit 1 if any hardcoded string is found")
     sc.add_argument("--lint-directives", action="store_true",

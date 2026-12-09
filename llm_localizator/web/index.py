@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 MAX_PAGE_LIMIT = 250
 PAGE_SIZE_ALL_THRESHOLD = 500
 FULL_FINDINGS_THRESHOLD = 2000
+MAX_REGEXP_CHARS = 256
 
 _STATUS_ORDER = {
     "missing": 0,
@@ -220,6 +221,8 @@ class MessageIndex:
         mode = (mode or "exact").lower()
         regexp = None
         if mode == "regexp" and needle:
+            if len(needle) > MAX_REGEXP_CHARS:  # long patterns are the usual catastrophic-backtracking shape
+                return []
             try:
                 regexp = re.compile(needle, re.IGNORECASE)
             except re.error:

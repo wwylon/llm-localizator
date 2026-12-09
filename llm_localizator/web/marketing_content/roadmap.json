@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-09",
   "items": [
     {
       "id": "launch-repo",
@@ -12,7 +12,7 @@
       "id": "launch-pypi",
       "area": "Launch",
       "title": "PyPI release.",
-      "detail": "pip install llm_localizator (command: llm-localizator). Public v0.3.0.",
+      "detail": "pip install llm_localizator (command: llm-localizator). First public release: v0.3.0.",
       "status": "done"
     },
     {
@@ -114,11 +114,25 @@
       "status": "planned"
     },
     {
+      "id": "d7-vscode",
+      "area": "Distribution",
+      "title": "VS Code extension.",
+      "detail": "Hardcoded-string list with click-to-open and next/previous, status and validate, project picker. Draft: not yet run in a second window or published to the Marketplace.",
+      "status": "in-progress"
+    },
+    {
+      "id": "d8-n8n",
+      "area": "Distribution",
+      "title": "n8n node.",
+      "detail": "Run operations, push source strings and read bundles from n8n workflows against your own local server. Draft: not yet run in n8n or published to npm.",
+      "status": "in-progress"
+    },
+    {
       "id": "p1-sarif-lsp",
       "area": "Product",
       "title": "SARIF and thin LSP diagnostics.",
-      "detail": "--format github exists; add SARIF for Code Scanning and lightweight editor squiggles.",
-      "status": "planned"
+      "detail": "--format sarif for validate, scan and agent-hardcoded feeds Code Scanning; editor squiggles (LSP) are still to do.",
+      "status": "partial"
     },
     {
       "id": "p2-unused-gc",

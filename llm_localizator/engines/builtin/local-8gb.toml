@@ -1,6 +1,6 @@
 id = "local-8gb"
 name = "Local Ollama, 8 GB GPU (aya-expanse:8b)"
-summary = "Free and private. aya-expanse:8b (about 5.2 GiB) for every role; the 2026-08-30 bakeoff Winner for most locales."
+summary = "Free and private. aya-expanse:8b (about 5.2 GiB) for every role; the 2026-08-30 bakeoff Winner for most locales. Non-commercial model licence (CC-BY-NC 4.0): not for commercial products."
 status = "benchmarked"
 evidence = "experiments/quality_bakeoff/REPORT.md Winners 2026-08-30 (re-bakeoff due: older than 45 days)"
 

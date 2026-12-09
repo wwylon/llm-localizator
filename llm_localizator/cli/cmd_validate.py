@@ -67,6 +67,10 @@ def run(args: argparse.Namespace) -> int:
             title = f"{f['check']} {f.get('locale', '')}/{f.get('namespace', '')}.{f.get('key', '')}"
             message = str(f.get("message", "")).replace("\n", " ")
             print(f"::{level} {loc}title={title}::{message}")
+    elif args.fmt == "sarif":
+        from .sarif import dumps, validate_results
+
+        print(dumps(validate_results(result.data.get("findings", []), cfg.root)))
     elif args.fmt == "github-pr":
         from .pr_comment import render_pr_comment
 

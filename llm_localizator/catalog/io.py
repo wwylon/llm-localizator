@@ -119,16 +119,23 @@ def append_text_line(path: Path, line: str) -> None:
 
 # Cross-process exclusion for appends: an OS lock on byte 0 (locks past EOF are
 # allowed), held only for the torn-tail check and the write.
+# A crashed holder releases the lock with its handle; the deadline only stops a
+# stalled holder from hanging every writer forever.
+APPEND_LOCK_TIMEOUT_S = 60.0
+
 if os.name == "nt":
     import msvcrt
 
-    def _lock_file(fh) -> None:
+    def _lock_file(fh, timeout_s: float | None = None) -> None:
+        deadline = time.monotonic() + (APPEND_LOCK_TIMEOUT_S if timeout_s is None else timeout_s)
         fh.seek(0)
         while True:
             try:
-                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
                 return
             except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"could not lock {fh.name} for appending") from None
                 time.sleep(0.01)
 
     def _unlock_file(fh) -> None:
@@ -140,8 +147,16 @@ if os.name == "nt":
 else:
     import fcntl
 
-    def _lock_file(fh) -> None:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+    def _lock_file(fh, timeout_s: float | None = None) -> None:
+        deadline = time.monotonic() + (APPEND_LOCK_TIMEOUT_S if timeout_s is None else timeout_s)
+        while True:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"could not lock {fh.name} for appending") from None
+                time.sleep(0.01)
 
     def _unlock_file(fh) -> None:
         fcntl.flock(fh.fileno(), fcntl.LOCK_UN)

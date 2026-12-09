@@ -1,6 +1,6 @@
 id = "local-16gb"
 name = "Local Ollama, 16 GB GPU (aya-expanse:8b + qwen2.5:14b)"
-summary = "Free and private. aya translates; the larger qwen2.5:14b (about 9.2 GiB) scores and improves. Not benchmarked yet."
+summary = "Free and private. aya translates; the larger qwen2.5:14b (about 9.2 GiB) scores and improves. Not benchmarked yet. Non-commercial model licence (CC-BY-NC 4.0): not for commercial products."
 status = "unbenchmarked"
 evidence = ""
 

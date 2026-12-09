@@ -71,3 +71,11 @@ def test_root_action_description_fits_the_marketplace_limit() -> None:
     text = (ROOT / "action.yml").read_text(encoding="utf-8")
     line = re.search(r"^description: (.+)$", text, re.M)
     assert line and line[1] != ">" and len(line[1]) < 125
+
+
+def test_action_examples_pin_the_current_version() -> None:
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    for name in ("README.md", "docs/ci.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        pins = re.findall(r"wwylon/llm-localizator[\w./-]*@v([\d.]+)", text)
+        assert pins and set(pins) == {version}, (name, pins)

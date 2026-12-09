@@ -8,17 +8,15 @@ lock (ADR-24) to write.
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any
 
-from .io import atomic_write_text, read_json
+from .json_items_store import JsonItemsStore
 from .state import now_iso
 
 __all__ = ["DiscussionStore", "discussions_path", "parse_mentions"]
 
-_VERSION = 1
 _MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9][\w.-]*)")
 
 
@@ -31,29 +29,10 @@ def parse_mentions(text: str) -> list[str]:
     return list(dict.fromkeys(m.rstrip(".-") for m in _MENTION.findall(text)))
 
 
-class DiscussionStore:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-
+class DiscussionStore(JsonItemsStore):
     @classmethod
     def for_project(cls, cfg) -> "DiscussionStore":
         return cls(discussions_path(cfg))
-
-    def items(self) -> dict[str, dict[str, Any]]:
-        try:
-            raw = read_json(self.path)
-        except (OSError, ValueError):
-            return {}
-        items = raw.get("items") if isinstance(raw, dict) else None
-        return items if isinstance(items, dict) else {}
-
-    def get(self, ref: str) -> dict[str, Any] | None:
-        return self.items().get(ref)
-
-    def _write(self, items: dict[str, dict[str, Any]]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"version": _VERSION, "items": items}
-        atomic_write_text(self.path, json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
     def add(self, ref: str, *, text: str, by: str) -> dict[str, Any]:
         """Append a comment; a comment on a resolved thread reopens it."""

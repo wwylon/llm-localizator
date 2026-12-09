@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+### Added
+
+- `badge` command: writes a README coverage badge as an SVG.
+- `export --format review-html`: a single HTML file for a reviewer to work in offline. It is export only; there is no matching import yet.
+- The web editor refreshes when another user saves a change.
+- The website is available in English, German, French, Polish and Arabic, with a page for each catalogue format.
+- Roadmap lists the VS Code extension and the n8n node (both drafts, not published yet).
+- `/api/projects` rows include each project's folder (`root`).
+- `--format sarif` for `validate`, `scan` and `agent-hardcoded`, for GitHub Code Scanning and the VS Code SARIF viewer.
+
+### Changed
+
+- Import and export code moved into `catalog/exchange/`. The old module names still work.
+
+### Fixed
+
+- `GET /api/bundle` returned no texts for projects with one catalogue file per locale. They are now under the `""` namespace.
+- Translation: the per-model register is used for each engine; shortened strings get the locale's typography and grammar rules; cached fragments no longer ignore glossary and register changes.
+- Import: multi-file imports no longer report the total once per file; the zip size limit counts the bytes actually read.
+- Catalogues: layout budgets are written atomically; PO headers are not shared between runs; Qt `.ts` and `.resx` output is checked for well-formed XML before it is written; nested namespaces are reported by `locales_present`; iOS `.stringsdict` keeps `zero` and `one` rules; CSV rows keep their order.
+- Windows: a file lock held by another process now times out instead of waiting forever.
+- Web: live events respect the locales a user may see; a request with a missing field returns 400 instead of 500; regular-expression search has a length cap; marketing pages send security headers.
+
 ## [0.5.4] - 2026-12-07
 
 ### Fixed

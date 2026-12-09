@@ -46,9 +46,7 @@ def bundle_payload(
         from ..catalog.approval import approval_checker
 
         ok = approval_checker(cfg)
-    for ns in namespaces:
-        if not ns:
-            continue
+    for ns in namespaces:  # "" is the namespace of a one-file-per-locale catalogue
         flat = catalog.load(loc, ns)
         if ok is not None:
             src = catalog.load(cfg.source_locale, ns)

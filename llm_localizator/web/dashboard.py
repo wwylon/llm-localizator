@@ -22,8 +22,10 @@ def overview_lite(st: AppState) -> dict:
 
     Uses configured collections only — never ``discover_collections`` (Wave 1).
     """
-    if st._overview_cache is not None:
-        return st._overview_cache
+    with st.cache_lock:
+        if st._overview_cache is not None:
+            return st._overview_cache
+        gen = st._cache_gen
 
     with web_timing.span("overview_lite"):
         with web_timing.span("source_total"):
@@ -52,7 +54,9 @@ def overview_lite(st: AppState) -> dict:
                 "maxPageLimit": MAX_PAGE_LIMIT,
             },
         }
-        st._overview_cache = payload
+        with st.cache_lock:
+            if st._cache_gen == gen:  # a save during the build invalidated this result
+                st._overview_cache = payload
         return payload
 
 

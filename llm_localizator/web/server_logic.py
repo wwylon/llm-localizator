@@ -260,6 +260,8 @@ class AppState:
     _branches_cache: dict | None = None
     _metrics_cache: dict | None = None
     _places_cache: dict | None = None
+    #: Bumped by invalidate_caches: a value computed before a bump is not stored.
+    _cache_gen: int = 0
     #: Request threads share the caches above; every read-modify-write holds this.
     cache_lock: threading.RLock = field(default_factory=threading.RLock, repr=False, compare=False)
     # Single-flight for the dashboard stats: concurrent first loads wait for
@@ -314,6 +316,7 @@ def invalidate_caches(st: AppState) -> None:
     save or ops write never leaves stale coverage cards or collect() results.
     """
     with st.cache_lock:
+        st._cache_gen += 1
         st._overview_cache = None
         st._overview_stats_cache = None
         st._findings_cache = None
@@ -755,8 +758,10 @@ def _message_index(
 
 
 def _source_total(st: AppState) -> tuple[int, dict[str, int]]:
-    if st._source_total_cache is not None:
-        return st._source_total_cache
+    with st.cache_lock:
+        if st._source_total_cache is not None:
+            return st._source_total_cache
+        gen = st._cache_gen
     namespaces = st.namespaces()
     per_ns: dict[str, int] = {}
     total = 0
@@ -767,8 +772,10 @@ def _source_total(st: AppState) -> tuple[int, dict[str, int]]:
         ])
         per_ns[ns] = n
         total += n
-    st._source_total_cache = (total, per_ns)
-    return st._source_total_cache
+    with st.cache_lock:
+        if st._cache_gen == gen:  # a save during the walk invalidated this result
+            st._source_total_cache = (total, per_ns)
+    return total, per_ns
 
 
 def _load_primary_state(primary_cfg: ProjectConfig) -> OrderedDict[str, AppState]:

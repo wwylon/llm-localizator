@@ -189,7 +189,22 @@
     followCtl = null;
   }
 
+  var savedTimer = null;
+
+  // Someone else (another reviewer, an agent, the in-app overlay) saved a string in this
+  // locale: refresh the table so it shows the new value. Never while the user is typing in
+  // the editing pane, and never for the row that is open there (GEN-11 P26).
+  function onSavedEvent(ev) {
+    if (!ev.key || (ev.locale && ev.locale !== state.locale)) return;
+    if (state.row && state.row.key === ev.key && state.row.namespace === ev.namespace) return;
+    var active = document.activeElement;
+    if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT")) return;
+    if (savedTimer) clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () { savedTimer = null; refreshList(); }, 400);
+  }
+
   function onFollowEvent(ev) {
+    if (ev && ev.type === "saved") { onSavedEvent(ev); return; }
     if (!ev || ev.type !== "focus" || ev.source !== "app" || !ev.key) return;
     if (ev.kind === "hover" && !lsFlag(FOLLOW_HOVER_KEY)) return;
     if (state.row && state.row.key === ev.key && (!ev.locale || ev.locale === state.locale)) return;

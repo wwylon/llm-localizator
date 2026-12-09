@@ -56,6 +56,9 @@ class CoherenceIndex:
         self.skipped_groups: list[tuple[str, int]] = []
         #: True when :meth:`fuzzy_conflicts` declined to scan an oversized index.
         self.fuzzy_skipped = False
+        # n-gram -> [(row index, weight)], built on first use (see _row_scores).
+        self._postings: dict[str, list[tuple[int, float]]] | None = None
+        self._dense = False
 
     _VEC_CAP = 4096
 
@@ -71,6 +74,39 @@ class CoherenceIndex:
     def _overlap(self, a: str, b: str) -> float:
         return cosine(self._vec(a), self._vec(b))
 
+    def _row_scores(self, text: str, min_overlap: float) -> dict[int, float] | None:
+        """``{row index: overlap}`` for rows at or above *min_overlap*, via an n-gram index.
+
+        Sparse n-gram vectors only score on shared n-grams, so summing over the
+        postings of the probe's n-grams gives the same cosine as the pairwise scan
+        without touching rows that share nothing (GEN-11 P25). ``None`` when the
+        vectors are dense (transformer) or the threshold admits zero overlap.
+        """
+        if min_overlap <= 0:
+            return None
+        if self._postings is None:
+            postings: dict[str, list[tuple[int, float]]] = {}
+            for i, row in enumerate(self._rows):
+                vec = embed(row[2])
+                if not isinstance(vec, dict):
+                    self._postings = {}
+                    self._dense = True
+                    return None
+                for gram, weight in vec.items():
+                    postings.setdefault(gram, []).append((i, weight))
+            self._postings = postings
+        if self._dense:
+            return None
+        probe = self._vec(text)
+        if not isinstance(probe, dict):
+            return None
+        scores: dict[int, float] = {}
+        for gram, weight in probe.items():
+            for i, other in self._postings.get(gram, ()):
+                scores[i] = scores.get(i, 0.0) + weight * other
+        # small slack for summation order; callers recompute the exact overlap
+        return {i: s for i, s in scores.items() if s >= min_overlap - 1e-9}
+
     def build(
         self,
         entries: list[tuple[str, str, str, str]],
@@ -85,6 +121,8 @@ class CoherenceIndex:
         self._rows = []
         self._by_hash = {}
         self._vecs = {}
+        self._postings = None
+        self._dense = False
         self.skipped_groups = []
         self.fuzzy_skipped = False
         q = quality_ok or (lambda _ns, _key: True)
@@ -135,7 +173,9 @@ class CoherenceIndex:
         if not semantic or not source.strip():
             return []
         scored: list[CoherenceHit] = []
-        for ns, k, en, target, ok in self._rows:
+        near = self._row_scores(source, min_overlap)
+        rows = ((i, self._rows[i]) for i in sorted(near)) if near is not None else enumerate(self._rows)
+        for i, (ns, k, en, target, ok) in rows:
             if exclude and (ns, k) == exclude:
                 continue
             if quality_only and not ok:
@@ -144,7 +184,7 @@ class CoherenceIndex:
                 continue  # exact handled separately
             if not compatible_placeholders(source, en):
                 continue
-            overlap = self._overlap(source, en)
+            overlap = self._overlap(source, en)  # exact value: the index only picks candidates
             if overlap < min_overlap:
                 continue
             scored.append(CoherenceHit(
@@ -217,7 +257,12 @@ class CoherenceIndex:
         for i, (ns_a, key_a, en_a, tgt_a, ok_a) in enumerate(self._rows):
             if key_a in skip:
                 continue
-            for ns_b, key_b, en_b, tgt_b, ok_b in self._rows[i + 1 :]:
+            near = self._row_scores(en_a, min_overlap)
+            if near is not None:
+                later = [(j, self._rows[j]) for j in sorted(near) if j > i]
+            else:
+                later = list(enumerate(self._rows[i + 1 :], start=i + 1))
+            for j, (ns_b, key_b, en_b, tgt_b, ok_b) in later:
                 if key_b in skip:
                     continue
                 if ns_a != ns_b:
@@ -226,7 +271,7 @@ class CoherenceIndex:
                     continue
                 if not compatible_placeholders(en_a, en_b):
                     continue
-                overlap = self._overlap(en_a, en_b)
+                overlap = self._overlap(en_a, en_b)  # exact value: the index only picks candidates
                 if overlap < min_overlap:
                     continue
                 ta, tb = tgt_a.strip(), tgt_b.strip()

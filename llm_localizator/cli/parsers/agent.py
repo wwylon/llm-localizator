@@ -116,8 +116,8 @@ def _add_agent_backlog(sub: argparse._SubParsersAction) -> None:
         parser.add_argument("--limit", "--max-files", dest="limit", type=int, default=None,
                             help="Max source files to read")
         parser.add_argument(
-            "--format", dest="fmt", choices=["prompt", "json"], default="prompt",
-            help="prompt = paste-ready markdown (default); json = machine-readable",
+            "--format", dest="fmt", choices=["prompt", "json", "sarif"], default="prompt",
+            help="prompt = paste-ready markdown (default); json = machine-readable; sarif = SARIF 2.1.0",
         )
         parser.add_argument("--split", choices=["auto"], default=None,
                             help="Write agent-sized parts plus index.md instead of one document")

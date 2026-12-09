@@ -25,9 +25,19 @@ def _path(value: object) -> Path | None:
 
 
 def project_rows(names) -> list[dict[str, Any]]:
-    """``/api/projects`` rows; ``exists`` is false when a registered config file is gone."""
+    """``/api/projects`` rows; ``exists`` is false when a registered config file is gone.
+
+    ``root`` is the project folder, so an editor can match its open folder to a project.
+    """
     registry = load_registry()
-    return [{"name": n, "exists": n not in registry or registry[n].config_path.is_file()} for n in names]
+    return [
+        {
+            "name": n,
+            "exists": n not in registry or registry[n].config_path.is_file(),
+            "root": str(registry[n].root) if n in registry else None,
+        }
+        for n in names
+    ]
 
 
 def pack_download(body: dict[str, Any]) -> dict[str, Any]:

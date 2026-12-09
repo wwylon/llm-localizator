@@ -117,6 +117,10 @@ class ResxCatalog(Catalog):
         path = self.path_for(locale, namespace)
         path.parent.mkdir(parents=True, exist_ok=True)
         text = path.read_text(encoding="utf-8-sig") if path.exists() else _HEADER
+        try:  # never rewrite a file we cannot read
+            xml_fromstring(text)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path} is not valid XML: {exc}") from exc
         pending = dict(messages)
         # Notes also live in the source file when the target has none yet.
         source_notes: dict[str, str] = {}
@@ -147,5 +151,9 @@ class ResxCatalog(Catalog):
                 _render(k, v, source_notes.get(k, "")) for k, v in pending.items()
             )
             text = text[: close.start()] + added + text[close.start():]
+        try:  # the edits are regex splices: never put malformed XML on disk
+            xml_fromstring(text)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path}: refusing to write malformed XML ({exc})") from exc
         atomic_write_text(path, text)
         self._bust_cache(path)

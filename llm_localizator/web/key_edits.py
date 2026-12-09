@@ -142,6 +142,8 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
     with _WRITE_LOCK:
       with project_mutation_lock(st.cfg):
         old_bucket = _coverage_bucket(st, locale, namespace, key)
+        writes_full = full_value is not None and bool(fk) and fk in source
+        old_fk_bucket = _coverage_bucket(st, locale, namespace, fk) if writes_full else None
         existing = st.catalog.load(locale, namespace)
         updates = {key: value}
         if full_value is not None and fk and fk in source:
@@ -257,6 +259,8 @@ def save(st: AppState, locale: str, namespace: str, key: str, value: str,
             patch_caches_after_save(
                 st, locale, namespace, key, old_bucket=old_bucket,
             )
+            if writes_full:  # the full-form key was written too
+                patch_caches_after_save(st, locale, namespace, fk, old_bucket=old_fk_bucket)
     return {"ok": True, "value": value, "status": stamp_status,
             "provider": channel, "model": stamp_model,
             "warnings": [{"id": f.id, "message": f.message} for f in failures]}

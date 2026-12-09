@@ -818,6 +818,15 @@ class _Handler(ResponseMixin, GetRoutesMixin, AuthRoutesMixin, PostRoutesMixin, 
         except ProjectLoadError as exc:
             self._send({"ok": False, "error": str(exc), "hint": exc.hint,
                         "project": exc.project}, 409)
+        except KeyError as exc:
+            sent = locals().get("body")
+            field = exc.args[0] if exc.args else None
+            if isinstance(sent, dict) and isinstance(field, str) and field not in sent:
+                # handlers read required fields as body["x"]: a missing one is the client's error
+                self._send({"ok": False, "error": f"missing field: {field}"}, 400)
+            else:
+                _LOG.exception("POST %s failed", self.path)
+                self._send({"error": f"KeyError: {exc}"}, 500)
         except Exception as exc:
             _LOG.exception("POST %s failed", self.path)
             self._send({"error": f"{type(exc).__name__}: {exc}"}, 500)
@@ -1031,6 +1040,12 @@ class _MarketingHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
         return
+
+    def end_headers(self) -> None:
+        # same hardening headers as the app server (no framing, no sniffing)
+        for key, value in SECURITY_HEADERS.items():
+            self.send_header(key, value)
+        super().end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
         from .marketing import MARKETING_ROUTES, render_public

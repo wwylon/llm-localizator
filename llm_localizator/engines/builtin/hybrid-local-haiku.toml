@@ -1,6 +1,6 @@
 id = "hybrid-local-haiku"
 name = "Local translation, Haiku scoring"
-summary = "aya-expanse:8b translates on your GPU; Claude Haiku 5.5 back-translates and scores (cents per sweep). Not benchmarked yet."
+summary = "aya-expanse:8b translates on your GPU; Claude Haiku 5.5 back-translates and scores (cents per sweep). Not benchmarked yet. Non-commercial model licence (CC-BY-NC 4.0): not for commercial products."
 status = "unbenchmarked"
 evidence = "CLOUD_SCORER_2026-11-14: Haiku BT rates aya output about 0.10 lower than aya BT did"
 

@@ -8,6 +8,7 @@ catalogue count. Fixture test counts stay out of the HTML (W-11).
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from datetime import datetime, timezone
 import json
 from html import escape
@@ -23,13 +24,22 @@ from .marketing_sections import (
     FORMAT_BLURBS, bench_section, builtin_engines, engines_section, roadmap_list,
     shots_section,
 )
-from .static_site import StaticSite, seo_head
+from .marketing_formats import FORMAT_BY_ID, FORMAT_PAGES, format_page_dirs, format_route
+from .static_site import RTL_LOCALES, SITE_LOCALES, StaticSite, seo_head
+
+#: Language of the page being rendered (set by render_public from StaticSite.locale).
+_PAGE_LOCALE: ContextVar[str] = ContextVar("mkt_page_locale", default="en")
+
 
 def _mkt_labels() -> dict[str, str]:
-    """EN UI catalogue; marketing copy lives here so SSR has no prose literals."""
-    from .translator import _load_web_ui_en
+    """UI catalogue in the page language over English; marketing copy lives here so SSR has no prose literals."""
+    from .translator import _load_web_ui_en, _load_web_ui_target
 
-    return dict(_load_web_ui_en())
+    labels = dict(_load_web_ui_en())
+    locale = _PAGE_LOCALE.get()
+    if locale != "en":
+        labels.update({k: v for k, v in _load_web_ui_target(locale).items() if v})
+    return labels
 
 
 def _t(labels: dict[str, str], key: str) -> str:
@@ -43,6 +53,7 @@ _PACKAGED = Path(__file__).resolve().parent / "marketing_content"
 _PACKAGED_PHASES = _PACKAGED / "phases.json"
 BRAND = "llm-localizator"
 GITHUB_URL = "https://github.com/wwylon/llm-localizator"
+LEADERBOARD_URL = "https://huggingface.co/spaces/wwylon/llm_localizator"
 PIP_INSTALL = "pip install llm_localizator"  # PyPI dist name; llm-localize on PyPI is another project
 _GITHUB = GITHUB_URL
 _BRANCH = "main"  # public default branch (the local checkout uses master)
@@ -171,10 +182,35 @@ def app_base(app_port: int = DEFAULT_APP_PORT) -> str:
 PUBLIC_SERVER = "http://your-host:8770"
 
 
+def _html_open(site: StaticSite | None) -> str:
+    """``<html>`` with the page language (and right-to-left for Arabic)."""
+    locale = site.locale if site is not None else "en"
+    rtl = ' dir="rtl"' if locale in RTL_LOCALES else ""
+    return f'<html lang="{escape(locale)}"{rtl}>'
+
+
+def _language_links(site: StaticSite | None, current_id: str) -> str:
+    """Footer links to the same page in the other site languages (export only)."""
+    if site is None:
+        return ""
+    names = {"en": "English", "de": "Deutsch", "fr": "Français", "pl": "Polski", "ar": "العربية"}
+    links = []
+    for loc in SITE_LOCALES:
+        name = escape(names.get(loc, loc))
+        if loc == site.locale:
+            links.append(f'<strong lang="{loc}">{name}</strong>')
+        else:
+            href = site.base_path + site.page_path(current_id, loc)
+            links.append(f'<a lang="{loc}" hreflang="{loc}" href="{escape(href)}">{name}</a>')
+    return f'<nav class="mkt-langs" aria-label="Language">{" · ".join(links)}</nav>'
+
+
 def _page_href(site: StaticSite | None, route_id: str) -> str:
     """Link to a marketing page: marketing-port path in-app, base path in the export."""
     if site is not None:
         return site.page(route_id)
+    if route_id == "formats" or route_id.startswith("format-"):
+        return "/" + format_page_dirs()[route_id].rstrip("/")
     return "/" if route_id == "landing" else f"/{route_id}"
 
 
@@ -235,6 +271,8 @@ def _public_chrome(
         f'<a href="{escape(_page_href(site, "roadmap"))}">{escape(_t(labels, "mkt_roadmap"))}</a>'
         f'<a href="{escape(_page_href(site, "api-docs"))}">{escape(_t(labels, "mkt_api_docs"))}</a>'
         f'<a href="{escape(_page_href(site, "tools"))}">{escape(_t(labels, "mkt_free_tools"))}</a>'
+        f'<a href="{LEADERBOARD_URL}" target="_blank" rel="noopener">'
+        f'{escape(_t(labels, "mkt_nav_leaderboard"))}</a>'
         f'<a href="{escape(_page_href(site, "for-coding-agents"))}">{escape(_t(labels, "mkt_nav_agents"))}</a>'
         f'<a href="{escape(_page_href(site, "hardcoded-strings"))}">{escape(_t(labels, "mkt_nav_hardcoded"))}</a>'
         f'<a href="{escape(_page_href(site, "screenshots"))}">{escape(_t(labels, "mkt_nav_screens"))}</a>'
@@ -267,7 +305,7 @@ def _public_chrome(
         )
     return (
         "<!DOCTYPE html>"
-        '<html lang="en">'
+        f"{_html_open(site)}"
         "<head>"
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -285,6 +323,7 @@ def _public_chrome(
         "</header>"
         f"{main_html}"
         f"{footer}"
+        f"{_language_links(site, current_id)}"
         "</body>"
         "</html>"
     )
@@ -412,9 +451,12 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
 
     format_cells = "".join(
         f'<div class="mkt-format-cell" data-format="{escape(fmt)}">'
-        f'<div class="mkt-format-id">{escape(fmt)}</div>'
-        f'<div class="mkt-format-blurb">{escape(_t(labels, FORMAT_BLURBS[fmt]) if fmt in FORMAT_BLURBS else "")}</div>'
-        "</div>"
+        + (
+            f'<a class="mkt-format-id" href="{escape(_page_href(site, format_route(fmt)))}">{escape(fmt)}</a>'
+            if fmt in FORMAT_BY_ID else f'<div class="mkt-format-id">{escape(fmt)}</div>'
+        )
+        + f'<div class="mkt-format-blurb">{escape(_t(labels, FORMAT_BLURBS[fmt]) if fmt in FORMAT_BLURBS else "")}</div>'
+        + "</div>"
         for fmt in formats
     )
     feature_html = "".join(
@@ -531,6 +573,7 @@ def render_landing(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         '<div class="mkt-wrap">'
         f'<span class="kicker">{escape(_t(labels, "mkt_formats_kicker"))}</span>'
         f'<div class="mkt-format-grid">{format_cells}</div>'
+        f'<p><a href="{escape(_page_href(site, "formats"))}">{escape(_t(labels, "mkt_fp_hub_link"))} →</a></p>'
         f'<p class="lede">{escape(_t(labels, "mkt_formats_lede"))}</p>'
         "</div>"
         "</section>"
@@ -605,7 +648,7 @@ def render_roadmap(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None 
         '<main class="public-main" id="roadmap" data-page="roadmap">'
         f'<h1>{escape(_t(labels, "mkt_roadmap"))}</h1>'
         f'<p class="lede">{escape(_t(labels, "mkt_roadmap_lede"))}</p>'
-        f"{roadmap_list(labels)}"
+        f"{roadmap_list(labels, _PAGE_LOCALE.get())}"
         "</main>"
     )
     return _public_chrome(
@@ -974,7 +1017,93 @@ def render_faq(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = No
     return html.replace("</head>", faq_jsonld(labels) + "</head>", 1)
 
 
+def _fill(text: str, **slots: str) -> str:
+    """Put values into ``{slot}`` places of a catalogue string (str.format would choke on stray braces)."""
+    for name, value in slots.items():
+        text = text.replace("{" + name + "}", value)
+    return text
+
+
+def _format_links(site: StaticSite | None, labels: dict[str, str], skip: str = "") -> str:
+    items = "".join(
+        f'<li><a href="{escape(_page_href(site, format_route(p.fmt)))}">{escape(p.name)}</a> '
+        f'<code>{escape(p.fmt)}</code></li>'
+        for p in FORMAT_PAGES if p.fmt != skip
+    )
+    return f'<ul class="mkt-format-links">{items}</ul>'
+
+
+def render_formats_hub(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+    labels = _mkt_labels()
+    count = str(len(FORMAT_PAGES))
+    title = _t(labels, "mkt_fp_hub_title")
+    main = (
+        '<main class="public-main" id="formats-hub" data-page="formats">'
+        f"<h1>{escape(title)}</h1>"
+        f'<p class="lede">{escape(_fill(_t(labels, "mkt_fp_hub_lede"), count=count))}</p>'
+        f'<section class="card">{_format_links(site, labels)}</section></main>'
+    )
+    return _public_chrome(
+        "formats", title, main, app_port=app_port, site=site,
+        description=_fill(_t(labels, "mkt_fp_hub_meta"), count=count),
+    )
+
+
+def _render_format_page(fmt: str, *, app_port: int, site: StaticSite | None) -> str:
+    labels = _mkt_labels()
+    page = FORMAT_BY_ID[fmt]
+    name = page.name
+    title = _fill(_t(labels, "mkt_fp_title"), name=name)
+    parts = [f'<p class="lede">{escape(_fill(_t(labels, "mkt_fp_lede"), name=name))}</p>']
+    if page.aliases:
+        parts.append(f"<p>{escape(_fill(_t(labels, 'mkt_fp_aliases'), aliases=', '.join(page.aliases)))}</p>")
+    config = f'[catalog]\nformat = "{page.fmt}"\npath = "{page.layout}"'
+    parts.append(
+        f'<section class="card"><h2>{escape(_t(labels, "mkt_fp_setup_h"))}</h2>'
+        f'<p>{escape(_t(labels, "mkt_fp_setup_p"))}</p><pre><code>{escape(config)}</code></pre>'
+        f'<p>{escape(_fill(_t(labels, "mkt_fp_notes_yes" if page.notes_in_file else "mkt_fp_notes_no"), name=name))}</p>'
+        + (f'<p>{escape(_fill(_t(labels, "mkt_fp_plurals"), plurals=page.plurals))}</p>' if page.plurals else "")
+        + "</section>"
+    )
+    parts.append(
+        f'<section class="card"><h2>{escape(_t(labels, "mkt_fp_checks_h"))}</h2>'
+        f'<p>{escape(_t(labels, "mkt_fp_checks_p"))}</p></section>'
+    )
+    commands = (
+        f"{PIP_INSTALL}\nllm-localizator init\n"
+        "llm-localizator translate --locales de,fr\nllm-localizator validate\nllm-localizator web"
+    )
+    parts.append(
+        f'<section class="card"><h2>{escape(_t(labels, "mkt_fp_run_h"))}</h2>'
+        f"<pre><code>{escape(commands)}</code></pre></section>"
+    )
+    parts.append(
+        f'<section class="card"><h2>{escape(_t(labels, "mkt_fp_other_h"))}</h2>'
+        f"{_format_links(site, labels, skip=fmt)}</section>"
+    )
+    parts.append(
+        f'<p><a class="btn btn-primary" href="{escape(_page_href(site, "landing"))}">'
+        f'{escape(_t(labels, "mkt_try_demo"))}</a></p>'
+    )
+    main = (
+        f'<main class="public-main" id="format-{escape(fmt)}" data-page="format">'
+        f"<h1>{escape(title)}</h1>{''.join(parts)}</main>"
+    )
+    return _public_chrome(
+        format_route(fmt), title, main, app_port=app_port, site=site,
+        description=_fill(_t(labels, "mkt_fp_meta"), name=name),
+    )
+
+
+def _format_renderer(fmt: str):
+    def render(*, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None) -> str:
+        return _render_format_page(fmt, app_port=app_port, site=site)
+    return render
+
+
 _RENDERERS = {
+    "formats": render_formats_hub,
+    **{format_route(p.fmt): _format_renderer(p.fmt) for p in FORMAT_PAGES},
     "tools": render_tools,
     "landing": render_landing,
     "how-it-works": render_how_it_works,
@@ -1024,6 +1153,8 @@ MARKETING_ROUTES: dict[str, str] = {
     "/engines": "engines",
     "/guides/nextjs-ollama": "guide-nextjs-ollama",
     "/guides/pseudo-localization": "guide-pseudo-localization",
+    "/formats": "formats",
+    **{f"/formats/{p.fmt}": format_route(p.fmt) for p in FORMAT_PAGES},
 }
 
 
@@ -1031,7 +1162,11 @@ def render_public(
     route_id: str, *, app_port: int = DEFAULT_APP_PORT, site: StaticSite | None = None,
 ) -> str:
     """Render a Public-group page, or raise KeyError."""
-    return _RENDERERS[route_id](app_port=app_port, site=site)
+    token = _PAGE_LOCALE.set(site.locale if site is not None else "en")
+    try:
+        return _RENDERERS[route_id](app_port=app_port, site=site)
+    finally:
+        _PAGE_LOCALE.reset(token)
 
 
 # Touch KNOWN_FORMATS so importers can assert format_ids ⊆ registry.

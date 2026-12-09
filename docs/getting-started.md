@@ -49,6 +49,9 @@ ollama serve                 # leave running
 ollama pull aya-expanse:8b   # or whatever [locales.models] in your .toml says
 ```
 
+**Licence:** `aya-expanse:8b` is CC-BY-NC 4.0 (non-commercial). For a commercial product choose another
+model and check its licence.
+
 If a command says Ollama is not reachable: install from the link above, start
 `ollama serve`, then pull the model. Cloud providers are opt-in
 (`[privacy] allow_cloud`); they are not the default.
