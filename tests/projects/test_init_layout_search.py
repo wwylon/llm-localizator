@@ -41,6 +41,12 @@ def test_test_fixtures_and_lone_files_ignored(tmp_path):
     assert detect_layout(tmp_path) is None
 
 
+def test_lone_source_file_in_a_catalogue_folder_is_found(tmp_path):
+    # A new project has only English so far (VS Code "Create a project from this folder").
+    _json(tmp_path / "locales" / "en.json", {"hello": "Hello"})
+    assert detect_layout(tmp_path)[:2] == ("json-flat", "locales/{locale}.json")
+
+
 def test_most_siblings_wins(tmp_path):
     for loc in ("en", "pl"):
         _json(tmp_path / "a" / f"{loc}.json", {"k": "v"})

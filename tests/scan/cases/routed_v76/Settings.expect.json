@@ -1,0 +1,5 @@
+{"adapter": "source",
+ "must_hit": [
+   {"text": "Changes apply after you sign in again.", "min_conf": "medium"}
+ ],
+ "must_not": ["Open the settings panel", "Saved to your library", "Account settings"]}

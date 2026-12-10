@@ -41,7 +41,7 @@ def test_laravel_and_wordpress():
 """
     assert _keys("resources/views/a.blade.php", php) == [
         ("", "auth.failed"), ("", "cart.items"), ("", "nav.home"),
-        ("my-theme", "Read more"), ("my-theme", "verb\x04Post"),
+        ("my-theme", "Read more"), ("my-theme", "verb\x04Post"), ("my-theme", "%d item"),
     ]
 
 
@@ -54,3 +54,40 @@ def test_unused_matches_full_keys_across_namespace_shapes():
     catalogue = {"auth": ["failed", "throttle"], "": ["nav.home", "nav.unused"]}
     used = {("", "auth.failed"), ("", "nav.home")}
     assert unused_keys(catalogue, used, []) == [("", "nav.unused"), ("auth", "throttle")]
+
+
+def test_ngx_translate_pipe_and_service():
+    html = """<h1>{{ 'home.title' | translate }}</h1><p>{{ "x.y"|translate:params }}</p>"""
+    assert _keys("src/app/a.component.html", html) == [("", "home.title"), ("", "x.y")]
+    ts = "this.translate.instant('errors.save'); translateService.get(\"nav.home\"); other.get('no');"
+    assert _keys("src/app/a.component.ts", ts) == [("", "errors.save"), ("", "nav.home")]
+
+
+def test_lingui_tagged_templates_and_trans_children():
+    text = ('import { t } from "@lingui/core/macro";\n'
+            "t`Open settings`; msg`Saved`; t`Hi ${name}`; <Trans>Welcome  back</Trans> <Trans>{x}</Trans>")
+    assert _keys("src/App.jsx", text) == [("", "Open settings"), ("", "Saved"), ("", "Welcome back")]
+    # Without a Lingui import a tagged template is not a message: html`…`, css`…`, stray backticks.
+    assert _keys("src/a.js", "const x = t`, `;") == []
+
+
+def test_paraglide_message_functions():
+    text = ('import { m } from "./paraglide/messages.js";\n'
+            'm.greeting(); m["nav-home"](); item.m.no(); m.count({ n })')
+    assert _keys("src/App.svelte", text) == [("", "greeting"), ("", "count"), ("", "nav-home")]
+    # Any other ``m`` (a Mithril mount, a Map) is not Paraglide.
+    assert _keys("src/app.js", "m.mount(root); m.setAttribute('x', 1);") == []
+
+
+def test_symfony_twig_and_translator():
+    twig = "{{ 'nav.home'|trans }} {{ 'save'|trans({}, 'admin') }}"
+    assert _keys("templates/a.html.twig", twig) == [("messages", "nav.home"), ("admin", "save")]
+    php = "<?php $translator->trans('flash.ok'); $this->translator->trans('t', ['%n%' => 1], 'admin'); ?>"
+    assert _keys("src/Controller/A.php", php) == [("messages", "flash.ok"), ("admin", "t")]
+
+
+def test_jekyll_data_and_ghost_helper():
+    html = "{{ site.data.i18n[page.lang].nav.home }} {{ site.data.i18n[site.lang].greeting }}"
+    assert _keys("_layouts/default.html", html) == [("", "nav.home"), ("", "greeting")]
+    hbs = """{{t "Read more"}} {{t 'Latest posts'}} {{title}}"""
+    assert _keys("default.hbs", hbs) == [("", "Read more"), ("", "Latest posts")]

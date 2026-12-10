@@ -1,0 +1,5 @@
+{"adapter": "source",
+ "must_hit": [
+   {"text": "Comments are closed for this article.", "min_conf": "medium"}
+ ],
+ "must_not": ["One reply to this post", "%s replies to this post"]}

@@ -8,3 +8,8 @@ msgstr "Read more"
 
 msgid "Posted on %s"
 msgstr "Posted on %s"
+
+msgid "%s comment"
+msgid_plural "%s comments"
+msgstr[0] "%s comment"
+msgstr[1] "%s comments"

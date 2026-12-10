@@ -66,7 +66,7 @@ def _merge_config(existing: str, rendered: str, req: InitRequest) -> str:
     if "scan" not in doc and "scan" in fresh:
         doc["scan"] = fresh["scan"]
     elif req.framework and "scan" in fresh:
-        for key in ("adapter", "src_dirs", "t_functions"):
+        for key in ("adapter", "src_dirs", "t_functions", "exclude"):
             if key in fresh["scan"]:
                 doc["scan"][key] = fresh["scan"][key]
     return tomlkit.dumps(doc)
@@ -186,6 +186,7 @@ def op_init(req: InitRequest) -> OpResult:
             src_dirs=src_dirs,
             t_functions=list(preset.t_functions) if preset else None,
             pending_catalog=pending_catalog,
+            scan_exclude=list(preset.exclude) if preset else None,
         )
         if preset is not None:
             lines.append(f"  scan {', '.join(src_dirs or [])} with the {scanner} scanner")

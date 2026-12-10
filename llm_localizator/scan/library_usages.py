@@ -10,7 +10,10 @@ backreferences and the unused-key check (V41) work for:
 * Laravel: ``__('file.key')``, ``trans('file.key')``, ``trans_choice('file.key', n)``, ``@lang('file.key')``;
 * WordPress: ``__('Text', 'domain')`` and the ``_e``/``_x``/``_n``/``esc_html__`` family (the key is the text, the
   namespace is the text domain, ``_x`` keys carry their context like gettext);
-* Hugo templates: ``{{ T "key" }}``, ``{{ i18n "key" }}``.
+* Hugo templates: ``{{ T "key" }}``, ``{{ i18n "key" }}``;
+* ADR-182: ngx-translate (``'key' | translate``, ``translate.instant``), Lingui (``t`…```, ``<Trans>…</Trans>``),
+  Paraglide (``m.key()``), Symfony (``'key'|trans``, ``->trans()``), Jekyll (``site.data.i18n[…].key``), Ghost
+  (``{{t "…"}}``) and WordPress ``_n`` (the singular is the key).
 
 A key with no known namespace is emitted with namespace ``""`` and the full dotted key; the unused-key check compares
 ``namespace.key`` strings, so ``auth.failed`` matches namespace ``auth`` / key ``failed`` and a single-file
@@ -29,7 +32,7 @@ _Q = r"""(?P<q>["'`])(?P<key>(?:\\.|(?!(?P=q))[^\\\n])+)(?P=q)"""
 
 _JS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro")
 _PHP_SUFFIXES = (".php",)
-_TEMPLATE_SUFFIXES = (".html", ".htm", ".gohtml", ".tmpl")
+_TEMPLATE_SUFFIXES = (".html", ".htm", ".gohtml", ".tmpl", ".twig", ".hbs", ".handlebars", ".liquid")
 
 _I18NEXT_NS = re.compile(r"""\buseTranslation\(\s*\[?\s*["']([\w./-]+)["']""")
 _JS_CALL = re.compile(r"""(?<![\w$.])(?:i18n\.t|i18next\.t|\$t|\$tc|tc|t|\$_)\(\s*""" + _Q)
@@ -44,6 +47,25 @@ _LARAVEL = ("__", "trans", "trans_choice", "@lang")
 
 _HUGO = re.compile(r"""\{\{-?\s*(?:T|i18n)\s+"((?:\\.|[^"\\])+)\"""")
 
+# ngx-translate: {{ 'key' | translate }}, translate.instant('key'); Twig: {{ 'key'|trans }} or |trans({}, 'domain').
+_NGX_PIPE = re.compile(r"""(["'])([\w.\-:]+)\1\s*\|\s*translate\b""")
+_NGX_CALL = re.compile(r"""\btranslate(?:Service)?\.(?:instant|get|stream)\(\s*(["'])([\w.\-:]+)\1""")
+_TWIG = re.compile(r"""(["'])([\w.\-:]+)\1\s*\|\s*trans\b(?:\s*\(\s*\{[^}]*\}\s*,\s*["']([\w.\-]+)["'])?""")
+# Symfony PHP: $translator->trans('key'[, [...], 'domain']).
+_SYMFONY_PHP = re.compile(r"""->trans\(\s*""" + _PHP_STR + r"""(?:\s*,\s*\[[^\]]*\]\s*,\s*""" + _PHP_STR + r""")?""")
+# WordPress plurals: _n('One item', '%s items', $n, 'domain'); the gettext key is the singular.
+_WP_PLURAL = re.compile(r"""(?<![\w>$:])_n\(\s*""" + _PHP_STR + r"""\s*,\s*""" + _PHP_STR
+                        + r"""\s*,[^,()]*(?:\([^()]*\))?[^,()]*,\s*""" + _PHP_STR)
+# Lingui: t`Message`, msg`Message`, <Trans>Message</Trans> (the source message is the key).
+_JS_TAGGED = re.compile(r"""(?<![\w$.])(?:t|msg)`([^`$\\\n]+)`""")
+_JS_TRANS_CHILD = re.compile(r"""<Trans>([^<>{}\n]+)</Trans>""")
+# Paraglide: m.key() or m["key"]().
+_PARAGLIDE = re.compile(r"""(?<![\w$.])m\.([A-Za-z_$][\w$]*)\s*\(""")
+_PARAGLIDE_INDEX = re.compile(r"""(?<![\w$.])m\[\s*["']([^"'\n]+)["']\s*\]\s*\(""")
+# Jekyll data files: {{ site.data.i18n[page.lang].nav.home }}; Ghost: {{t "Read more"}}.
+_JEKYLL = re.compile(r"""\bsite\.data\.i18n\[[^\]\n]+\]\.([\w.\-]+)""")
+_GHOST = re.compile(r"""\{\{\s*t\s+(?:"((?:\\.|[^"\\])+)"|'((?:\\.|[^'\\])+)')""")
+
 
 def _php_text(single: str | None, double: str | None) -> str | None:
     if single is not None:
@@ -57,6 +79,10 @@ def _js_usages(lines: list[str]) -> list[tuple[int, str, str]]:
     namespaces: list[str] = []
     for line in lines:
         namespaces += _I18NEXT_NS.findall(line)
+    # ``m.mount(`` and a stray backtick are everywhere: read these forms only in files that import the library.
+    whole = "\n".join(lines)
+    tagged = (_JS_TAGGED,) if "@lingui" in whole else ()
+    paraglide = (_PARAGLIDE, _PARAGLIDE_INDEX) if "paraglide" in whole else ()
     default_ns = namespaces[0] if len(set(namespaces)) == 1 else None
     out: list[tuple[int, str, str]] = []
     for lineno, line in enumerate(lines, 1):
@@ -72,6 +98,12 @@ def _js_usages(lines: list[str]) -> list[tuple[int, str, str]]:
                     out.append((lineno, default_ns, key))
                 else:
                     out.append((lineno, "", key))
+        for rx in (_NGX_PIPE, _NGX_CALL):
+            out += [(lineno, "", m.group(2)) for m in rx.finditer(line)]
+        for rx in (*tagged, _JS_TRANS_CHILD):
+            out += [(lineno, "", " ".join(m.group(1).split())) for m in rx.finditer(line) if m.group(1).strip()]
+        for rx in paraglide:
+            out += [(lineno, "", m.group(1)) for m in rx.finditer(line)]
     return out
 
 
@@ -91,11 +123,27 @@ def _php_usages(lines: list[str]) -> list[tuple[int, str, str]]:
                 out.append((lineno, third, f"{second}\x04{first}"))
             elif fn in _LARAVEL:
                 out.append((lineno, "", first))
+        for m in _WP_PLURAL.finditer(line):
+            single, domain = _php_text(m.group(1), m.group(2)), _php_text(m.group(5), m.group(6))
+            if single and domain:
+                out.append((lineno, domain, single))
+        for m in _SYMFONY_PHP.finditer(line):
+            key, domain = _php_text(m.group(1), m.group(2)), _php_text(m.group(3), m.group(4))
+            if key:
+                out.append((lineno, domain or "messages", key))
     return out
 
 
 def _template_usages(lines: list[str]) -> list[tuple[int, str, str]]:
-    return [(lineno, "", m.group(1)) for lineno, line in enumerate(lines, 1) for m in _HUGO.finditer(line)]
+    out: list[tuple[int, str, str]] = []
+    for lineno, line in enumerate(lines, 1):
+        out += [(lineno, "", m.group(1)) for m in _HUGO.finditer(line)]
+        out += [(lineno, "", m.group(2)) for m in _NGX_PIPE.finditer(line)]
+        out += [(lineno, m.group(3) or "messages", m.group(2)) for m in _TWIG.finditer(line)]
+        out += [(lineno, "", m.group(1)) for m in _JEKYLL.finditer(line)]
+        for m in _GHOST.finditer(line):
+            out.append((lineno, "", (m.group(1) or m.group(2)).replace('\\"', '"').replace("\\'", "'")))
+    return out
 
 
 def library_usages(rel: str, lines: list[str]) -> list[tuple[int, str, str]]:

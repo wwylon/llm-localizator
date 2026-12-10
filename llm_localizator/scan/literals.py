@@ -30,6 +30,11 @@ __all__ = ["iter_literals", "scan_literal_file", "scan_literal_lines", "scan_uns
 _ROUTED = routed_re("literal_call")
 _ROUTED_ARG = routed_re("literal_arg")
 _ROUTED_SUFFIX = routed_re("literal_suffix")
+#: The plural form, second argument of ``_n('%s comment', '%s comments', $n, 'domain')`` / ``ngettext(…)``.
+_ROUTED_PLURAL = re.compile(
+    r"""(?<![\w$])(?:_n|_nx|_n_noop|ngettext|npgettext)\s*\(\s*(["'])(?:\\.|(?!\1)[^\\])*\1\s*,\s*"""
+    r"""(["'])((?:\\.|(?!\2)[^\\])*)\2"""
+)
 
 
 def _routed_for(scanner):
@@ -219,7 +224,8 @@ def scan_literal_lines(scanner, lang: SourceLanguage, rel: str, lines: list[str]
         routed_here = {
             _UNESCAPE.sub(r"\1", m.group(2) if m.group(2) is not None else m.group(4))
             for m in routed_arg_re.finditer(line)
-        } | {_UNESCAPE.sub(r"\1", m.group(2)) for m in _ROUTED_SUFFIX.finditer(line)}
+        } | {_UNESCAPE.sub(r"\1", m.group(2)) for m in _ROUTED_SUFFIX.finditer(line)} | {
+            _UNESCAPE.sub(r"\1", m.group(3)) for m in _ROUTED_PLURAL.finditer(line)}
         if literal in routed_here:
             continue
         if not own_log and (_LOG_START.match(line) or lineno in logged):

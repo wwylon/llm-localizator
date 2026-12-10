@@ -6,12 +6,49 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-10
+
+### Added
+
+- Drafts of two npm packages for live translations while you develop (not yet on npm):
+  `@llm-localizator/vite` and `@llm-localizator/i18next-backend` (`integrations/`). The page loads strings
+  from your local server through the Vite dev server and updates when a translation changes. Production reads
+  the static files. See docs/integrations.md.
+- Drafts of three more add-ons (not yet published; each ran once in a real app): a next-intl message loader
+  (`@llm-localizator/next`), artisan commands for Laravel (`llm-localizator/laravel`) and a WordPress admin
+  page (`integrations/wordpress`).
+- `init --framework` knows nine more libraries: `nuxt-i18n`, `svelte-i18n`, `angular` (ngx-translate),
+  `lingui`, `paraglide`, `astro`, `symfony`, `jekyll` and `ghost`, each with a sample app in
+  `examples/frameworks/`. Presets that scan the whole folder (Jekyll, Ghost) skip build output.
+- The scanner records which keys code uses for these libraries too (ngx-translate pipe, Lingui, Paraglide,
+  Symfony `|trans`, Jekyll data files, Ghost `{{t}}`, WordPress `_n`), so `validate --unused` works for them.
+
+### Fixed
+
+- Adding a project (`init`, web "add project", VS Code "Create a project from this folder") finds a lone
+  `locales/en.json` (or `i18n/`, `lang/`, `messages/`, `translations/`) before any other language exists.
+- VS Code extension: a failed or cancelled "Create a project" no longer falls back to the server's default
+  project, and an old server's non-JSON answer shows as an error.
+- Scanner v76: Lingui's tagged templates (``t`Open settings` ``) and the plural form of WordPress `_n()` /
+  `ngettext()` are no longer reported as hardcoded text.
+
+### Changed
+
+- CI uses `astral-sh/setup-uv@v7` (was v5).
+- Dependency updates: mcp 2.3.0, pytest 9.2.0, pyyaml 6.0.4, playwright 1.65.3, pyphen 0.19.0, pyjwt 2.15.1,
+  certifi, setuptools.
+
 ## [0.6.3] - 2026-12-10
 
 ### Changed
 
 - Project packs (`.llmpack`) are written with bzip2 instead of deflate: about 20% smaller. Older versions
   still import them. The bundled demo pack is now 1.77 MB (was 2.26 MB).
+
+### Security
+
+- Sample apps in `examples/frameworks/` use current i18next, react-i18next, Next.js, next-intl, Vue and
+  vue-i18n versions (Dependabot alerts). Locked `filelock` 4.4.1 and `opentelemetry-api` 1.46.1.
 
 ## [0.6.2] - 2026-12-09
 

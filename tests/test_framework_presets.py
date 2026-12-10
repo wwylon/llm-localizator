@@ -23,8 +23,17 @@ EXPECTED = {
     "react-i18next": ("json-flat", "Your password must contain at least eight characters.", 2),
     "vue-i18n": ("json-nested", "Your subscription renews automatically every month.", 2),
     "laravel": ("php-array", "Log in to your account", 2),
-    "wordpress": ("po", "Sorry, no posts matched your search criteria.", 2),
+    "wordpress": ("po", "Sorry, no posts matched your search criteria.", 3),
     "hugo": ("toml", "Subscribe to our newsletter for weekly updates.", 2),
+    "nuxt-i18n": ("json-nested", "Your order has been shipped and will arrive soon.", 2),
+    "svelte-i18n": ("json-nested", "Your changes will be lost if you leave this page.", 2),
+    "angular": ("json-nested", "Your session will expire in five minutes.", 2),
+    "lingui": ("po", "Your trial ends in three days.", 2),
+    "paraglide": ("json-flat", "Your download will start in a few seconds.", 2),
+    "astro": ("json-flat", "All talks are recorded and posted the next day.", 2),
+    "symfony": ("yaml", "Your password was changed successfully.", 2),
+    "jekyll": ("yaml", "New posts appear here every Friday morning.", 2),
+    "ghost": ("json-flat", "Thanks for reading, see you next week.", 2),
 }
 
 
@@ -74,6 +83,17 @@ def test_every_key_in_the_sample_app_is_seen_as_used(tmp_path, name):
     findings, note = find_unused(cfg, catalog_for(cfg), None)
     assert note is None
     assert findings == []
+
+
+def test_whole_folder_presets_skip_build_output(tmp_path):
+    app, result = _init(tmp_path, "jekyll")
+    assert result.ok
+    built = app / "_site" / "index.html"
+    built.parent.mkdir()
+    built.write_text("<p>New posts appear here every Friday morning.</p>\n", encoding="utf-8")
+    cfg = load_config(app / ".llm-localize.toml")
+    assert "_site" in cfg.scan_exclude
+    assert [h.file for h in scanner_from_config(cfg).scan().hardcoded] == ["_layouts/default.html"]
 
 
 def test_preset_without_message_files_marks_the_catalogue_pending(tmp_path):

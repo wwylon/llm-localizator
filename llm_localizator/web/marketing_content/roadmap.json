@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09",
+  "updated": "2026-12-10",
   "items": [
     {
       "id": "launch-repo",
@@ -131,7 +131,21 @@
       "id": "d9-framework-presets",
       "area": "Distribution",
       "title": "Framework presets.",
-      "detail": "init --framework sets up next-intl, react-i18next, vue-i18n, Laravel, WordPress and Hugo projects in one step; compile writes the .mo, .l10n.php and script JSON files WordPress loads. Next: Nuxt, Svelte, Angular, Lingui, Symfony, Jekyll, Ghost and Astro, then npm, Composer and WordPress plugin packages.",
+      "detail": "init --framework sets up a project in one step for 15 libraries: next-intl, react-i18next, vue-i18n, Nuxt, Svelte, Angular (ngx-translate), Lingui, Paraglide, Astro, Laravel, Symfony, WordPress, Hugo, Jekyll and Ghost. The scanner knows each library's translate calls, so already-translated text is not reported and unused keys are found. compile writes the .mo, .l10n.php and script JSON files WordPress loads.",
+      "status": "done"
+    },
+    {
+      "id": "d10-vite-i18next",
+      "area": "Distribution",
+      "title": "Vite plugin and i18next backend.",
+      "detail": "Live translations while you develop: edit a string in the review UI and the page shows it without a reload. Works with Vite apps (React, Vue, Svelte, Astro); production reads the static files. Tested in a real Vite app; not yet published to npm.",
+      "status": "in-progress"
+    },
+    {
+      "id": "d11-next-laravel-wp",
+      "area": "Distribution",
+      "title": "Next.js, Laravel and WordPress add-ons.",
+      "detail": "A next-intl loader that shows edited strings on the next page load, artisan commands for Laravel (status, validate, translate), and a WordPress admin page for coverage and pushing theme strings. Drafts: each ran in a real app; not yet published.",
       "status": "in-progress"
     },
     {

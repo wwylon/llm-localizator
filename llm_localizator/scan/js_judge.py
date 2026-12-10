@@ -180,6 +180,8 @@ _TOAST_KINDS = frozenset({
 })
 #: ``{en: "…", pl: "…"}`` — copy translated in the source itself, not a leftover.
 _ELEMENT_FACTORIES = frozenset({"React.createElement", "createElement", "h", "jsx", "_jsx", "jsxs", "_jsxs"})
+#: Template tags that mark a message for translation (Lingui ``t`…```, ``msg`…```).
+_ROUTED_TAGS = frozenset({"t", "msg", "defineMessage"})
 _LOCALE_KEY = re.compile(r"^[a-z]{2}(?:[-_][A-Za-z]{2,4})?$")
 
 
@@ -202,6 +204,8 @@ def judge(lit: JsLiteral, text: str, sinks: dict[str, set[int]] | None = None) -
             return conf, f"{callee}(…) puts this text on screen (helper defined in this file)"
     if is_routed_callee(callee) or base in {"t", "uiT", "$t", "gettext", "formatMessage"}:
         return None
+    if lit.quote in ("tpl", "tpl-text") and (lit.prev in _ROUTED_TAGS or is_routed_callee(lit.prev)):
+        return None  # tagged template: Lingui's t`Open settings`, msg`…`
     if lit.routed_fallback:
         return None
     if callee == "${":

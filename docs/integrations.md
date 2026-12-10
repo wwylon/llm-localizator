@@ -12,6 +12,17 @@
 | `laravel` | `lang/{locale}/{namespace}.php` | `app`, `resources/views` | `__()`, `trans()`, `trans_choice()`, `@lang` |
 | `wordpress` | `languages/{text-domain}-{locale}.po` | the theme or plugin folder | `__()`, `_e()`, `_x()`, `_n()`, `esc_html__()` and the other escaping helpers |
 | `hugo` | `i18n/{locale}.toml` | `layouts`, `themes` | `{{ T "key" }}`, `{{ i18n "key" }}` |
+| `nuxt-i18n` | `i18n/locales/{locale}.json` (nested keys) | `pages`, `components`, `layouts`, `app` | `$t()`, `t()` |
+| `svelte-i18n` | `src/locales/{locale}.json` (nested keys) | `src` | `$_()`, `$t()`, `$format()` |
+| `angular` | `src/assets/i18n/{locale}.json` (ngx-translate) | `src` | `'key' \| translate`, `translate.instant()` |
+| `lingui` | `src/locales/{locale}/messages.po` | `src` | `` t`…` ``, `<Trans>…</Trans>` |
+| `paraglide` | `messages/{locale}.json` | `src` | `m.key()` |
+| `astro` | `messages/{locale}.json` (Paraglide layout) | `src` | `m.key()` |
+| `symfony` | `translations/{domain}.{locale}.yaml` | `templates`, `src` | `'key'\|trans`, `$translator->trans()` |
+| `jekyll` | `_data/i18n/{locale}.yml` | the site folder | `{{ site.data.i18n[page.lang].key }}` |
+| `ghost` | `locales/{locale}.json` (sentences as keys) | the theme folder | `{{t "Read more"}}` |
+
+For Angular's built-in i18n (XLIFF), use `init --format xliff --path 'src/locale/messages.{locale}.xlf'` instead.
 
 ```
 llm-localizator init --framework laravel --targets pl,de
@@ -19,8 +30,8 @@ llm-localizator init --framework laravel --targets pl,de
 
 Text that already goes through one of those helpers is not reported as hardcoded. WordPress reads compiled files:
 after translating, run `llm-localizator compile` (writes `.mo`, `.l10n.php` and the script JSON files). Small sample apps for every preset are in
-`examples/frameworks/`. More libraries (Nuxt, Svelte, Angular, Lingui, Symfony, Jekyll, Ghost, Astro) are on
-the [roadmap](https://llm-localizator.dev/roadmap/).
+`examples/frameworks/`. The scanner also records which keys the code uses, so `validate --unused` works for
+every preset.
 
 ## Add-ons for your local server
 
@@ -67,6 +78,38 @@ machine as the server, or reach it through a tunnel you set up.
 | Get Bundle | `GET /api/bundle` | Reads the compiled bundle. |
 
 Credentials are the server's base URL (default `http://127.0.0.1:8770`) and the startup token.
+
+### Vite plugin and i18next backend (drafts)
+
+Live translations in your app while you develop. Source: `integrations/vite/` and `integrations/i18next-backend/`.
+
+- `@llm-localizator/vite` serves `/__llm-localizator/bundle/<locale>/<namespace>` from the Vite dev server by
+  reading `GET /api/bundle`. The browser never calls the local server directly. When a translation changes in the
+  review UI, the plugin sends the HMR event `llm-localizator:update`. It can also push your source file to
+  `POST /api/push-strings` on save. That needs the token in `LLM_LOCALIZATOR_TOKEN`, and the token is never sent
+  to the browser.
+- `@llm-localizator/i18next-backend` loads from that route in dev, and from `/locales/{{lng}}/{{ns}}.json` in
+  production.
+
+Both do nothing in `vite build`. Both accept only loopback addresses (ADR-181). Both ran once in a real Vite 7 + React app: a changed translation showed in the page
+without a reload. Neither is published to npm yet.
+
+### Next.js, Laravel and WordPress (drafts)
+
+Details and status are in each folder's README (ADR-183).
+
+- **`@llm-localizator/next`** (`integrations/next/`) is a next-intl message loader. In development it reads
+  `GET /api/bundle` from the Next.js server, so an edited string shows on the next page load. In production it
+  uses your static files. Ran once in a real Next.js 15 app.
+- **`llm-localizator/laravel`** (`integrations/laravel/`) adds artisan commands: `llm:status`, `llm:validate`,
+  `llm:translate`, and `llm <args>` for everything else. They run the `llm-localizator` command in your app
+  folder.
+- **WordPress plugin** (`integrations/wordpress/`) adds a Tools page: coverage, checks, and pushing strings from
+  a `.pot` file to your local server. After translating, run `llm-localizator compile`.
+
+The two PHP packages only work when PHP runs on the same computer as llm-localizator (LocalWP, MAMP, Herd,
+Valet, `php artisan serve`), not inside Docker. Both ran once in real apps (WordPress, Laravel 13). None of the three is
+published yet.
 
 ## Code Scanning (SARIF)
 

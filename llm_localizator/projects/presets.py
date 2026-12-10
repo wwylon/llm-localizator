@@ -21,6 +21,8 @@ class Preset:
     src_dirs: tuple[str, ...]
     t_functions: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default_factory=tuple)
+    #: ``[scan] exclude`` globs: build output and dependencies when the preset scans the whole folder.
+    exclude: tuple[str, ...] = ()
 
 
 _WP_FUNCTIONS = (
@@ -44,6 +46,37 @@ PRESETS: dict[str, Preset] = {p.name: p for p in (
             ".mo, .l10n.php and script JSON files WordPress loads.",)),
     Preset("hugo", "Hugo (static sites and blogs)", "toml", "i18n/{locale}.toml",
            "source", ("layouts", "themes"), ("i18n", "T")),
+    Preset("nuxt-i18n", "@nuxtjs/i18n (Nuxt)", "json-nested", "i18n/locales/{locale}.json",
+           "source", ("pages", "components", "layouts", "app"), ("t", "$t", "tc", "$tc")),
+    Preset("svelte-i18n", "svelte-i18n (Svelte, SvelteKit)", "json-nested", "src/locales/{locale}.json",
+           "source", ("src",), ("$_", "$t", "$format")),
+    Preset("angular", "Angular with ngx-translate", "json-nested", "src/assets/i18n/{locale}.json",
+           "source", ("src",), ("translate", "instant"),
+           ("Angular's built-in i18n uses XLIFF instead: run init with --format xliff "
+            "--path 'src/locale/messages.{locale}.xlf'.",)),
+    Preset("lingui", "Lingui (React)", "po", "src/locales/{locale}/messages.po",
+           "source", ("src",), ("t", "Trans"),
+           ("The key is the source message, as Lingui writes it. Run `lingui extract` first, then translate, "
+            "then `lingui compile`.",)),
+    Preset("paraglide", "Paraglide JS (inlang)", "json-flat", "messages/{locale}.json",
+           "source", ("src",), ("m",),
+           ("Leave out the `$schema` line from message files you want translated, or keep it in the source "
+            "file only.",)),
+    Preset("astro", "Astro (with Paraglide messages)", "json-flat", "messages/{locale}.json",
+           "source", ("src",), ("m",),
+           ("Astro's own i18n routing has no message files; this preset uses the Paraglide layout Astro "
+            "recommends.",)),
+    Preset("symfony", "Symfony (Twig, translator)", "yaml", "translations/{namespace}.{locale}.yaml",
+           "source", ("templates", "src"), ("trans",),
+           ("{namespace} is the translation domain (`messages` by default).",)),
+    Preset("jekyll", "Jekyll (data files)", "yaml", "_data/i18n/{locale}.yml",
+           "source", (".",), (),
+           ("Templates read strings as {{ site.data.i18n[page.lang].key }}.",),
+           ("_site", ".jekyll-cache", "vendor", "node_modules")),
+    Preset("ghost", "Ghost theme", "json-flat", "locales/{locale}.json",
+           "source", (".",), ("t",),
+           ("Ghost keys are the English sentences: {{t \"Read more\"}}.",),
+           ("assets/built", "node_modules")),
 )}
 
 #: ``detect_framework`` names (from package.json) -> preset name.

@@ -38,11 +38,26 @@ async function api(token: string, path: string, body?: unknown): Promise<any> {
 		headers: { 'Content-Type': 'application/json', 'X-LLM-Token': token },
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
-	return res.json();
+	const text = await res.text();
+	try {
+		return JSON.parse(text);
+	} catch {
+		// An older server answers unknown routes with a page, not JSON: say so instead of failing silently.
+		return { ok: false, error: `HTTP ${res.status} from ${path}${res.status === 404 ? ' (restart or update the server)' : ''}` };
+	}
 }
 
 // Register the open folder as a new project: preview first, then ask, then write.
 async function createProject(token: string, directory: string): Promise<string | undefined> {
+	try {
+		return await createProjectSteps(token, directory);
+	} catch (e) {
+		vscode.window.showErrorMessage(`Cannot reach the llm-localizator server at ${baseUrl()}: ${(e as Error).message}`);
+		return undefined;
+	}
+}
+
+async function createProjectSteps(token: string, directory: string): Promise<string | undefined> {
 	const preview = await api(token, '/api/projects/add', { directory });
 	if (!preview.ok) {
 		vscode.window.showErrorMessage(`Cannot create a project here: ${preview.error ?? 'unknown error'}`);
@@ -95,11 +110,15 @@ async function chooseProject(ctx: vscode.ExtensionContext, token: string, force 
 			placeHolder: folder ? `No project matches ${folder.name}. Pick one or create it.` : 'Pick a project',
 		});
 		if (pick === create && folder) {
-			chosen = await createProject(token, folder.uri.fsPath);
-		} else {
-			chosen = pick;
+			// A failed or cancelled create stops here: falling back to the default project would scan the wrong one.
+			return await createProject(token, folder.uri.fsPath).then(async (name) => {
+				if (name) {
+					await ctx.workspaceState.update(PROJECT_KEY, name);
+				}
+				return name;
+			});
 		}
-		chosen = chosen ?? (force ? undefined : fallback);
+		chosen = pick ?? (force ? undefined : fallback);
 	}
 	if (chosen) {
 		await ctx.workspaceState.update(PROJECT_KEY, chosen);

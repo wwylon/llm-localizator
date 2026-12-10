@@ -210,6 +210,7 @@ def render_init_config(
     src_dirs: list[str] | None = None,
     t_functions: list[str] | None = None,
     pending_catalog: bool | None = None,
+    scan_exclude: list[str] | None = None,
 ) -> str:
     """A commented starter config holding only the essentials.
 
@@ -267,6 +268,8 @@ def render_init_config(
            if src_dirs else "")
         + (f"t_functions = [{', '.join(_toml_str(f) for f in t_functions)}]   # translate helpers the code calls\n"
            if t_functions else "")
+        + (f"exclude = [{', '.join(_toml_str(e) for e in scan_exclude)}]   # build output and dependencies\n"
+           if scan_exclude else "")
         + "\n[apply]\n"
         "# How a scan result you accept reaches the catalogue (llm-localizator scan-decide):\n"
         "#   manual  = recorded only; you run `llm-localizator apply --confirm`\n"
@@ -389,12 +392,17 @@ def fluent_paths(root: Path, *, limit: int = 20) -> list[str]:
     return out
 
 
+_CATALOGUE_DIR_NAMES = frozenset({"locales", "locale", "i18n", "lang", "langs", "messages", "translations"})
+
+
 def _json_candidate(here: Path, filenames: list[str], source_locale: str):
     names = {f for f in filenames if f.endswith(".json")}
     if f"{source_locale}.json" not in names:
         return None
     siblings = sum(1 for f in names if _LOCALE_STEM.match(f[:-5]) and f[:-5] != source_locale)
-    if siblings < 1:
+    # A lone en.json counts only in a folder named for catalogues: a new project has no other language yet,
+    # but config/en.json elsewhere is usually settings, not texts.
+    if siblings < 1 and here.name.lower() not in _CATALOGUE_DIR_NAMES:
         return None
     try:
         data = json.loads((here / f"{source_locale}.json").read_text(encoding="utf-8-sig"))
