@@ -1,5 +1,5 @@
 {
   "name": "next-intl-sample",
   "private": true,
-  "dependencies": { "next": "^15.0.0", "next-intl": "^4.0.0", "react": "^19.0.0" }
+  "dependencies": { "next": "^16.5.1", "next-intl": "^4.17.1", "react": "^19.3.1" }
 }

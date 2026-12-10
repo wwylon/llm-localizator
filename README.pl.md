@@ -158,7 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wwylon/llm-localizator@v0.6.2
+      - uses: wwylon/llm-localizator@v0.6.3
 ```
 
 Repozytorium potrzebuje pliku `.llm-localize.toml` (`llm-localizator init`). Zadanie kończy się błędem przy błędach

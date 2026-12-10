@@ -32,6 +32,11 @@ def test_pack_holds_nothing_private() -> None:
         assert any(n.endswith(".webp") for n in names)
 
 
+def test_pack_stays_under_two_megabytes() -> None:
+    # It ships inside the wheel; repo audits flag committed files over 2 MB.
+    assert DEMO_PACK.stat().st_size < 2_000_000, "slim the demo data before rebuilding the pack"
+
+
 @pytest.mark.parametrize("locale", ["en", "pl", "de", "ar", "fr"])
 def test_pack_is_not_older_than_the_ui_catalogues(locale: str) -> None:
     rel = f"llm_localizator/web/locales/{locale}.json"

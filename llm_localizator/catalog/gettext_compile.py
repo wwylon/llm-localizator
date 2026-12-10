@@ -75,7 +75,9 @@ def mo_bytes(header: str, items: list[Compiled]) -> bytes:
     key_table_at = 7 * 4
     value_table_at = key_table_at + n * 8
     data_at = value_table_at + n * 8
-    key_table, value_table, data = [], [], b""
+    key_table: list[tuple[int, int]] = []
+    value_table: list[tuple[int, int]] = []
+    data = b""
     for blob, table in ((ids, key_table), (strs, value_table)):
         for b in blob:
             table.append((len(b), data_at + len(data)))

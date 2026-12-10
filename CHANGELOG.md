@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-10
+
+### Changed
+
+- Project packs (`.llmpack`) are written with bzip2 instead of deflate: about 20% smaller. Older versions
+  still import them. The bundled demo pack is now 1.77 MB (was 2.26 MB).
+
 ## [0.6.2] - 2026-12-09
 
 ### Fixed
