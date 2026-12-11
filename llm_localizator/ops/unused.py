@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..catalog import Catalog
+from ..catalog.laravel import JSON_NAMESPACE as LARAVEL_JSON_NAMESPACE
 from ..core.keyglob import key_glob_matches
 from ..pipeline.validate import SEVERITY_WARNING, Finding
 from ..projects import ProjectConfig
@@ -38,7 +39,9 @@ def unused_keys(
     out: list[tuple[str, str]] = []
     for ns in sorted(catalogue):
         for key in catalogue[ns]:
-            if any((ns, base) in used or (f"{ns}.{base}" if ns else base) in full for base in _bases(key)):
+            # Laravel's lang/{locale}.json (namespace "_json") is used by its bare sentence: __('Welcome back').
+            bare = not ns or ns == LARAVEL_JSON_NAMESPACE
+            if any((ns, base) in used or (base if bare else f"{ns}.{base}") in full for base in _bases(key)):
                 continue
             if any(key_glob_matches(g, ns, key) for g in allow):
                 continue

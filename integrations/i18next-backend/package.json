@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "description": "i18next backend: live translations from llm-localizator in dev, static files in production (draft, not published).",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

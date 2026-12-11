@@ -37,9 +37,9 @@ PRESETS: dict[str, Preset] = {p.name: p for p in (
            "source", ("src",), ("t", "i18n.t")),
     Preset("vue-i18n", "vue-i18n (Vue, Nuxt)", "json-nested", "src/locales/{locale}.json",
            "source", ("src",), ("t", "$t", "tc", "$tc")),
-    Preset("laravel", "Laravel", "php-array", "lang/{locale}/{namespace}.php",
+    Preset("laravel", "Laravel", "laravel", "lang/{locale}/{namespace}.php",
            "source", ("app", "resources/views"), ("__", "trans", "trans_choice", "@lang"),
-           ("Laravel also reads lang/{locale}.json (sentence keys); add it as a second project if you use it.",)),
+           ("lang/{locale}.json (sentence keys) is read too, as the namespace `_json`.",)),
     Preset("wordpress", "WordPress theme or plugin", "po", "languages/{namespace}-{locale}.po",
            "source", (".",), _WP_FUNCTIONS,
            ("{namespace} is the text domain. After translating, run `llm-localizator compile`: it writes the "
@@ -60,8 +60,7 @@ PRESETS: dict[str, Preset] = {p.name: p for p in (
             "then `lingui compile`.",)),
     Preset("paraglide", "Paraglide JS (inlang)", "json-flat", "messages/{locale}.json",
            "source", ("src",), ("m",),
-           ("Leave out the `$schema` line from message files you want translated, or keep it in the source "
-            "file only.",)),
+           ("The `$schema` line is kept and copied into new language files; it is never translated.",)),
     Preset("astro", "Astro (with Paraglide messages)", "json-flat", "messages/{locale}.json",
            "source", ("src",), ("m",),
            ("Astro's own i18n routing has no message files; this preset uses the Paraglide layout Astro "

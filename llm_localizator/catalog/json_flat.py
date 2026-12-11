@@ -22,6 +22,11 @@ from .io import atomic_write_text, load_json_object
 __all__ = ["JsonFlatCatalog"]
 
 
+def _is_meta(key: str) -> bool:
+    """JSON metadata such as ``$schema`` (inlang/Paraglide message files): never a message to translate."""
+    return key.startswith("$")
+
+
 class JsonFlatCatalog(Catalog):
     def __init__(self, root, path_template: str, source_locale: str = "en") -> None:
         super().__init__(root, path_template, source_locale)
@@ -36,17 +41,23 @@ class JsonFlatCatalog(Catalog):
     @staticmethod
     def _parse(path: Path) -> FlatMessages:
         raw = load_json_object(path)
-        return {k: v for k, v in raw.items() if isinstance(v, str)}
+        return {k: v for k, v in raw.items() if isinstance(v, str) and not _is_meta(k)}
 
     def save(self, locale: str, namespace: str | None, messages: FlatMessages) -> None:
         path = self.path_for(locale, namespace)
         path.parent.mkdir(parents=True, exist_ok=True)
+        messages = {k: v for k, v in messages.items() if not _is_meta(k)}
         data: dict = dict(messages)
         old = load_json_object(path) if path.exists() else {}
-        if any(not isinstance(v, str) for v in old.values()):
-            # Numbers, arrays and objects are not messages: keep them, in place.
-            data = {k: v if not isinstance(v, str) else messages[k]
-                    for k, v in old.items() if not isinstance(v, str) or k in messages}
+        if not old and locale != self.source_locale:
+            # A new language file gets the source file's metadata ("$schema" for Paraglide/inlang).
+            source = self.path_for(self.source_locale, namespace)
+            if source.exists():
+                old = {k: v for k, v in load_json_object(source).items() if _is_meta(k)}
+        if any(not isinstance(v, str) or _is_meta(k) for k, v in old.items()):
+            # Numbers, arrays, objects and "$" metadata keys are not messages: keep them, in place.
+            data = {k: v if not isinstance(v, str) or _is_meta(k) else messages[k]
+                    for k, v in old.items() if not isinstance(v, str) or _is_meta(k) or k in messages}
             data.update({k: v for k, v in messages.items()})
         payload = json.dumps(data, ensure_ascii=False, indent=2)
         atomic_write_text(path, payload + "\n")

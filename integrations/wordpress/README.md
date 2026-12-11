@@ -1,4 +1,4 @@
-# LLM Localizator for WordPress (draft)
+# LLM Localizator for WordPress
 
 A small admin page (Tools → LLM Localizator) for a theme or plugin you are developing. It talks to the
 llm-localizator server running on the **same computer** (`llm-localizator web`), and nowhere else.
@@ -29,4 +29,5 @@ Draft 0.1.0: **tested once in a real WordPress** (2026-12-10, WordPress on PHP 8
 so the plugin saw a loopback server). Coverage, Check translations and Push worked; Push kept msgctxt and
 multi-line strings, and a `.pot` path outside `wp-content` was refused. Security checks were done by hand: `manage_options` capability, nonce on every action,
 escaped output, the token never echoed, loopback-only server address, `.pot` path kept inside `wp-content`.
-Not on wordpress.org; the owner publishes it.
+The official Plugin Check (with low-severity and experimental checks) reports no errors (2026-12-10). Ready to
+submit to wordpress.org: `readme.txt` is in the plugin folder; build the zip from `llm-localizator/`.

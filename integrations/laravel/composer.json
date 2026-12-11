@@ -1,8 +1,21 @@
 {
     "name": "llm-localizator/laravel",
-    "description": "Artisan commands for llm-localizator: coverage, checks and local-LLM translation of lang/ files (draft, not published).",
+    "description": "Artisan commands for llm-localizator: translation coverage, checks and local-LLM translation of Laravel lang/ files.",
+    "keywords": [
+        "laravel",
+        "i18n",
+        "localization",
+        "translation",
+        "llm",
+        "artisan"
+    ],
+    "homepage": "https://github.com/wwylon/llm-localizator",
     "type": "library",
     "license": "MIT",
+    "support": {
+        "issues": "https://github.com/wwylon/llm-localizator/issues",
+        "source": "https://github.com/wwylon/llm-localizator-laravel"
+    },
     "require": {
         "php": "^8.1",
         "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
@@ -10,11 +23,15 @@
         "illuminate/support": "^10.0|^11.0|^12.0|^13.0"
     },
     "autoload": {
-        "psr-4": { "LlmLocalizator\\Laravel\\": "src/" }
+        "psr-4": {
+            "LlmLocalizator\\Laravel\\": "src/"
+        }
     },
     "extra": {
         "laravel": {
-            "providers": ["LlmLocalizator\\Laravel\\LlmLocalizatorServiceProvider"]
+            "providers": [
+                "LlmLocalizator\\Laravel\\LlmLocalizatorServiceProvider"
+            ]
         }
     }
 }

@@ -24,7 +24,7 @@ from tests.conftest import setup_project
 
 
 # Dispatch-only ops used by Settings / dedicated APIs (not always in carousel).
-_DISPATCH_ONLY = ("push-strings", "workflow")
+_DISPATCH_ONLY = ("push-strings", "workflow", "compile")
 
 # Ops exercised here via body dict only (no *Request parity entry required).
 _BODY_DICT_ONLY = frozenset({
@@ -130,6 +130,7 @@ def _safe_body(name: str, tmp: Path) -> dict:
             "dry_run": True,
         },
         "workflow": {"route_only": True, "dry_run": True, "locales": ["pl"]},
+        "compile": {},
         # Real arguments instead of the bare dry-run default (each one is a read or a dry run).
         "verify": {"profile": "quick", "locales": ["pl"], "fmt": "json", "dry_run": True},
         "projects": {"action": "list", "fmt": "json"},

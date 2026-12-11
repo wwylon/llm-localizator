@@ -268,7 +268,9 @@ Admin assigns a role. Role denials from `ops/` match on CLI and
 `POST /api/ops/<command>` (exit code 77). Translator locale chips restrict
 save and message reads. A localhost POST with a valid startup token and no
 user session still runs as Admin. `POST /api/push-strings` may update source
-(Admin/Developer) but does not translate (ADR-40). Optional
+(Admin/Developer) but does not translate (ADR-40). `POST /api/ops/compile` (Admin/Developer) writes `.mo`,
+`.l10n.php` and script JSON from a gettext project's `.po` files, like the `compile` command; body
+`{locales?, wordpress: auto|yes|no, include_source?}`. Optional
 `[notify] webhook` posts a summary after a *mutating* op (read-only ops such as
 `status` and `validate` send nothing and write no JSON log line); delivery runs
 on a background thread and a failure does not fail the op. The body is an envelope

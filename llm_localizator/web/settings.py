@@ -41,6 +41,7 @@ _OP_CATEGORIES = {
     "import": "Data",
     "migrate-state": "Data",
     "push-strings": "Delivery",
+    "compile": "Delivery",
     "workflow": "Delivery",
     "term-report": "Delivery",
     "release-freeze": "Delivery",

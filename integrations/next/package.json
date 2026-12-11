@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "description": "next-intl message loader: live translations from a local llm-localizator server in dev (draft, not published).",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

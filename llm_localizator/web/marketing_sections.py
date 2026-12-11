@@ -32,6 +32,7 @@ FORMAT_BLURBS: dict[str, str] = {
     "json-nested": "mkt_fmt_json_nested",
     "multilang-json": "mkt_fmt_multilang_json",
     "php-array": "mkt_fmt_php_array",
+    "laravel": "mkt_fmt_php_array",  # Laravel lang/ (PHP arrays + JSON, ADR-184)
     "po": "mkt_fmt_po",
     "properties": "mkt_fmt_properties",
     "qt-ts": "mkt_fmt_qt_ts",

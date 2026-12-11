@@ -54,7 +54,7 @@ class StandardInfo:
 ICU_ONLY_FORMATS = frozenset({"po", "android-xml"})
 FLEXIBLE_FORMATS = frozenset({
     "json-nested", "json-flat", "yaml", "arb",
-    "multilang-json", "csv", "php-array", "go-i18n",
+    "multilang-json", "csv", "php-array", "laravel", "go-i18n",
 })
 
 _STANDARDS: tuple[StandardInfo, ...] = (

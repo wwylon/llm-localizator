@@ -32,4 +32,4 @@ Sail or another Docker setup, llm-localizator must be installed inside the conta
 ## Status
 
 Draft 0.1.0: **tested once in a real Laravel 13 app** (2026-12-10, in Docker): Composer installs it, the commands
-register on their own, and `llm:status` and `llm:validate` ran the real CLI on `lang/`. Supports Laravel 10 to 13. Not on Packagist; the owner publishes it.
+register on their own, and `llm:status` and `llm:validate` ran the real CLI on `lang/`. Supports Laravel 10 to 13. On Packagist: `composer require llm-localizator/laravel` (source: github.com/wwylon/llm-localizator-laravel).

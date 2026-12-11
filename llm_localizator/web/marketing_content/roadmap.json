@@ -138,8 +138,8 @@
       "id": "d10-vite-i18next",
       "area": "Distribution",
       "title": "Vite plugin and i18next backend.",
-      "detail": "Live translations while you develop: edit a string in the review UI and the page shows it without a reload. Works with Vite apps (React, Vue, Svelte, Astro); production reads the static files. Tested in a real Vite app; not yet published to npm.",
-      "status": "in-progress"
+      "detail": "Live translations while you develop: edit a string in the review UI and the page shows it without a reload. Works with Vite apps (React, Vue, Svelte, Astro); production reads the static files. On npm: @llm-localizator/vite and @llm-localizator/i18next-backend.",
+      "status": "done"
     },
     {
       "id": "d11-next-laravel-wp",

@@ -23,7 +23,8 @@ what the file on disk actually looks like.
 | `xliff` | `xlf` | `i18n/{namespace}.{locale}.xlf` (1.2 or 2.0 per file) | **yes** (`<note>`) |
 | `resx` | `dotnet` | `Resources/{namespace}.{locale}.resx` | **yes** |
 | `properties` | | `src/main/resources/{namespace}_{locale}.properties` | no |
-| `php-array` | `laravel` | `lang/{locale}/{namespace}.php` | no |
+| `php-array` | `laravel-array` | `lang/{locale}/{namespace}.php` | no |
+| `laravel` | | `lang/{locale}/{namespace}.php`, plus `lang/{locale}.json` as the namespace `_json` (ADR-184) | no |
 | `go-i18n` | | `active.{locale}.json` | no |
 | `toml` | `hugo` | `i18n/{locale}.toml` (Hugo; plural tables `one` / `other`, `description` kept) | no |
 | `csv` | | `i18n/{namespace}.csv` | no |

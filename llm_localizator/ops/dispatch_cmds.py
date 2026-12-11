@@ -1077,6 +1077,20 @@ def _cmd_explain_skip(cfg: ProjectConfig, body: dict, report: Reporter | None) -
     )).to_dict()
 
 
+def _cmd_compile(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
+    from .compile import CompileRequest, op_compile
+
+    locales = body.get("locales")
+    if isinstance(locales, str):
+        locales = [p.strip() for p in locales.split(",") if p.strip()]
+    wordpress = str(body.get("wordpress") or "auto")
+    return op_compile(cfg, CompileRequest(
+        locales=[str(x) for x in locales] if locales else None,
+        wordpress=wordpress if wordpress in ("auto", "yes", "no") else "auto",
+        include_source=bool(body.get("include_source")),
+    )).to_dict()
+
+
 def _cmd_push_strings(cfg: ProjectConfig, body: dict, report: Reporter | None) -> dict:
     from .push_strings import PushStringsRequest, op_push_strings
 
@@ -1176,6 +1190,7 @@ _REGISTRY: dict[str, Callable[[ProjectConfig, dict, Reporter | None], dict]] = {
     "migrate_state": _cmd_migrate_state,
     "documents": _cmd_documents,
     "push_strings": _cmd_push_strings,
+    "compile": _cmd_compile,
     "workflow": _cmd_workflow,
     "explain_skip": _cmd_explain_skip,
 }

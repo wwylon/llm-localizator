@@ -33,5 +33,5 @@ A 404 is reported without retry; a 5xx or a network error asks i18next to retry.
 
 Build and test: `npm install && npm test`.
 
-Status: draft 0.1.0. It builds, its unit tests pass, and it ran once in a real Vite 7 + React app with the
-Vite plugin (live load and reload on change). Not published to npm; the owner publishes it.
+Status: 0.1.0, on npm (`npm install @llm-localizator/i18next-backend`). It builds, its unit tests pass, and it ran once in a real Vite 7 + React app with the
+Vite plugin (live load and reload on change). 

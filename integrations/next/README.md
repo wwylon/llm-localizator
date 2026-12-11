@@ -30,6 +30,6 @@ becomes next-intl namespaces.
 
 Build and test: `npm install && npm test`.
 
-Status: draft 0.1.0. It builds and its unit tests pass. It ran in a real Next.js 15 + next-intl 4 app
+Status: 0.1.0, on npm (`npm install @llm-localizator/next`). It builds and its unit tests pass. It ran in a real Next.js 15 + next-intl 4 app
 (2026-12-10): server texts won, missing keys came from the static file, an edit showed on the next page load,
-and with the server stopped the page used the static files. Not on npm; the owner publishes it.
+and with the server stopped the page used the static files. 

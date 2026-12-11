@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-11
+
+### Added
+
+- The VS Code extension is on the Visual Studio Marketplace (publisher `wwylon`).
+- `@llm-localizator/vite`, `@llm-localizator/i18next-backend` and `@llm-localizator/next` 0.1.0 are on npm, and `llm-localizator/laravel` 0.1.0 is on Packagist. The WordPress plugin is submitted to wordpress.org (in review).
+
 ## [0.6.4] - 2026-12-10
 
 ### Added
@@ -25,6 +32,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `compile` is also a web operation (`POST /api/ops/compile`, Admin and Developer). The WordPress plugin uses it
+  for a **Write language files** button (task I6).
+- Laravel: the `laravel` format (and `init --framework laravel`) reads `lang/{locale}.json`, the sentence-key
+  file, as the namespace `_json`, next to the PHP files. Before, it needed a second project (ADR-184).
+- Paraglide/inlang message files: the `$schema` line is no longer offered for translation; it is kept, and
+  copied into new language files.
 - Adding a project (`init`, web "add project", VS Code "Create a project from this folder") finds a lone
   `locales/en.json` (or `i18n/`, `lang/`, `messages/`, `translations/`) before any other language exists.
 - VS Code extension: a failed or cancelled "Create a project" no longer falls back to the server's default

@@ -17,6 +17,7 @@ from .json_flat import JsonFlatCatalog
 from .json_nested import JsonNestedCatalog, flatten_messages, unflatten_messages
 from .multilang_json import MultilangJsonCatalog
 from .php_array import PhpArrayCatalog
+from .laravel import LaravelCatalog
 from .properties import PropertiesCatalog
 from .resx import ResxCatalog
 from .chrome_messages import ChromeMessagesCatalog
@@ -71,6 +72,7 @@ __all__ = [
     "Message",
     "MultilangJsonCatalog",
     "PhpArrayCatalog",
+    "LaravelCatalog",
     "PropertiesCatalog",
     "ResxCatalog",
     "ScoreStore",
@@ -107,6 +109,7 @@ _ADAPTERS: dict[str, type[Catalog]] = {
     "multilang-json": MultilangJsonCatalog, # single file, all locales inline
     "csv": CsvCatalog,                     # spreadsheet / CSV export
     "php-array": PhpArrayCatalog,          # Laravel / Symfony PHP arrays
+    "laravel": LaravelCatalog,             # Laravel lang/: PHP arrays + lang/{locale}.json as namespace "_json"
     "go-i18n": GoI18nCatalog,             # go-i18n v2 JSON
     "toml": HugoTomlCatalog,               # Hugo i18n/<locale>.toml (go-i18n v2 in TOML)
     "ios-strings": IosStringsCatalog,      # Apple Localizable.strings
@@ -132,7 +135,6 @@ _ALIASES: dict[str, str] = {
     "android": "android-xml",
     "yml": "yaml",
     "glossary": "multilang-json",
-    "laravel": "php-array",
     "hugo": "toml",
     "laravel-array": "php-array",
     "spring": "properties",

@@ -119,3 +119,22 @@ def test_compile_command_on_the_wordpress_sample(tmp_path, capsys):
     assert (app / "languages" / "sample-theme-pl.l10n.php").is_file()
     assert not (app / "languages" / "sample-theme-en.mo").exists()
     assert "1 message(s)" in capsys.readouterr().out
+
+
+def test_compile_web_op_on_the_wordpress_sample(tmp_path):
+    from llm_localizator.ops import dispatch_op
+    from llm_localizator.ops.init import op_init
+    from llm_localizator.ops.types import InitRequest
+    from llm_localizator.projects import load_config
+
+    app = tmp_path / "wp"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "examples" / "frameworks" / "wordpress", app)
+    (app / "languages" / "sample-theme-pl.po").write_text(
+        'msgid ""\nmsgstr ""\n"Language: pl\n"\n\nmsgid "Read more"\nmsgstr "Czytaj dalej"\n', encoding="utf-8")
+    assert op_init(InitRequest(directory=str(app), framework="wordpress", no_register=True)).ok
+    cfg = load_config(app / ".llm-localize.toml")
+    res = dispatch_op(cfg, "compile", {}, actor_role="Admin")
+    assert res["ok"] and res["command"] == "compile"
+    assert res["data"]["wordpress"] is True
+    assert (app / "languages" / "sample-theme-pl.l10n.php").is_file()
+    assert res["data"]["files"][0]["entries"] == 1

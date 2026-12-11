@@ -63,7 +63,7 @@ String, Open Review UI.
 
 ## Status
 
-Draft 0.1.0, not yet published to the Marketplace (the owner publishes it; this needs a publisher account).
+Version 0.1.0 is on the Visual Studio Marketplace (publisher `wwylon`, published 2026-12-10). Install it from the Extensions view: search for "LLM Localizator".
 
 ## For developers
 

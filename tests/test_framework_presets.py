@@ -22,7 +22,7 @@ EXPECTED = {
     "next-intl": ("json-nested", "Your account settings were saved successfully.", 2),
     "react-i18next": ("json-flat", "Your password must contain at least eight characters.", 2),
     "vue-i18n": ("json-nested", "Your subscription renews automatically every month.", 2),
-    "laravel": ("php-array", "Log in to your account", 2),
+    "laravel": ("laravel", "Log in to your account", 3),
     "wordpress": ("po", "Sorry, no posts matched your search criteria.", 3),
     "hugo": ("toml", "Subscribe to our newsletter for weekly updates.", 2),
     "nuxt-i18n": ("json-nested", "Your order has been shipped and will arrive soon.", 2),

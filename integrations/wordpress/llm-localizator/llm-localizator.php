@@ -1,12 +1,15 @@
 <?php
 /**
- * Plugin Name:       LLM Localizator (local)
- * Description:       Check translation coverage and push theme or plugin strings to your own local llm-localizator server. Draft.
+ * Plugin Name:       LLM Localizator
+ * Plugin URI:        https://github.com/wwylon/llm-localizator
+ * Description:       Check translation coverage and push theme or plugin strings to your own llm-localizator server running on this computer.
  * Version:           0.1.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
- * Author:            llm-localizator
+ * Author:            wwylon
+ * Author URI:        https://github.com/wwylon
  * License:           MIT
+ * License URI:       https://opensource.org/licenses/MIT
  * Text Domain:       llm-localizator
  *
  * Talks only to a loopback address (127.0.0.1, localhost, ::1): the llm-localizator server on the same computer.
@@ -176,7 +179,7 @@ function llm_localizator_handle_post() {
 		return array( array( 'success', __( 'Settings saved.', 'llm-localizator' ) ) );
 	}
 
-	if ( in_array( $action, array( 'status', 'validate' ), true ) ) {
+	if ( in_array( $action, array( 'status', 'validate', 'compile' ), true ) ) {
 		$r = llm_localizator_post( '/api/ops/' . $action, array() );
 		if ( ! $r['ok'] && empty( $r['body']['summary'] ) ) {
 			return array( array( 'error', $r['error'] ) );
@@ -251,11 +254,12 @@ function llm_localizator_page() {
 				<button class="button" name="llm_localizator_action" value="validate"><?php esc_html_e( 'Check translations', 'llm-localizator' ); ?></button>
 				<button class="button" name="llm_localizator_action" value="push"><?php esc_html_e( 'Push strings from .pot', 'llm-localizator' ); ?></button>
 			</p>
-		</form>
 
-		<h2><?php esc_html_e( 'After translating', 'llm-localizator' ); ?></h2>
-		<p><?php esc_html_e( 'Write the files WordPress loads (.mo, .l10n.php and the script JSON files) with:', 'llm-localizator' ); ?></p>
-		<code>llm-localizator compile</code>
+			<h2><?php esc_html_e( 'After translating', 'llm-localizator' ); ?></h2>
+			<p><?php esc_html_e( 'Write the files WordPress loads (.mo, .l10n.php and the script JSON files) into the project folder:', 'llm-localizator' ); ?></p>
+			<p><button class="button" name="llm_localizator_action" value="compile"><?php esc_html_e( 'Write language files', 'llm-localizator' ); ?></button></p>
+			<p class="description"><?php esc_html_e( 'The same as running llm-localizator compile in a terminal.', 'llm-localizator' ); ?></p>
+		</form>
 	</div>
 	<?php
 }

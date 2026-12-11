@@ -39,6 +39,6 @@ Use it with [`@llm-localizator/i18next-backend`](../i18next-backend/README.md), 
 
 Build and test: `npm install && npm test`.
 
-Status: draft 0.1.0. It builds, its unit tests pass, and it ran once in a real Vite 7 app (React + i18next):
+Status: 0.1.0, on npm (`npm install -D @llm-localizator/vite`). It builds, its unit tests pass, and it ran once in a real Vite 7 app (React + i18next):
 translations loaded through the plugin, a changed translation showed without a page reload, and `pushSource` sent
-the source file on save (the token is in the server's `web.token` file). Not published to npm; the owner publishes it.
+the source file on save (the token is in the server's `web.token` file). 

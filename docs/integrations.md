@@ -9,7 +9,7 @@
 | `next-intl` | `messages/{locale}/{namespace}.json` | `app`, `src`, `components` | `useTranslations`, `t()` |
 | `react-i18next` | `public/locales/{locale}/{namespace}.json` | `src` | `t()`, `i18n.t()` |
 | `vue-i18n` | `src/locales/{locale}.json` (nested keys) | `src` | `t()`, `$t()`, `tc()`, `$tc()` |
-| `laravel` | `lang/{locale}/{namespace}.php` | `app`, `resources/views` | `__()`, `trans()`, `trans_choice()`, `@lang` |
+| `laravel` | `lang/{locale}/{namespace}.php` and `lang/{locale}.json` (namespace `_json`) | `app`, `resources/views` | `__()`, `trans()`, `trans_choice()`, `@lang` |
 | `wordpress` | `languages/{text-domain}-{locale}.po` | the theme or plugin folder | `__()`, `_e()`, `_x()`, `_n()`, `esc_html__()` and the other escaping helpers |
 | `hugo` | `i18n/{locale}.toml` | `layouts`, `themes` | `{{ T "key" }}`, `{{ i18n "key" }}` |
 | `nuxt-i18n` | `i18n/locales/{locale}.json` (nested keys) | `pages`, `components`, `layouts`, `app` | `$t()`, `t()` |
@@ -35,8 +35,8 @@ every preset.
 
 ## Add-ons for your local server
 
-Two small add-ons talk to your own `llm-localizator web` server. Both are drafts: they are built and tested
-against the server, but not yet published to a store. Nothing leaves your computer: the server listens on the
+Two small add-ons talk to your own `llm-localizator web` server. Both are on npm (`@llm-localizator/vite`,
+`@llm-localizator/i18next-backend`). Nothing leaves your computer: the server listens on the
 loopback address (`127.0.0.1`).
 
 Start the server and copy the session token it prints:
@@ -79,7 +79,7 @@ machine as the server, or reach it through a tunnel you set up.
 
 Credentials are the server's base URL (default `http://127.0.0.1:8770`) and the startup token.
 
-### Vite plugin and i18next backend (drafts)
+### Vite plugin and i18next backend (on npm)
 
 Live translations in your app while you develop. Source: `integrations/vite/` and `integrations/i18next-backend/`.
 
@@ -94,7 +94,7 @@ Live translations in your app while you develop. Source: `integrations/vite/` an
 Both do nothing in `vite build`. Both accept only loopback addresses (ADR-181). Both ran once in a real Vite 7 + React app: a changed translation showed in the page
 without a reload. Neither is published to npm yet.
 
-### Next.js, Laravel and WordPress (drafts)
+### Next.js (npm), Laravel (Packagist) and WordPress (in review)
 
 Details and status are in each folder's README (ADR-183).
 
@@ -108,8 +108,7 @@ Details and status are in each folder's README (ADR-183).
   a `.pot` file to your local server. After translating, run `llm-localizator compile`.
 
 The two PHP packages only work when PHP runs on the same computer as llm-localizator (LocalWP, MAMP, Herd,
-Valet, `php artisan serve`), not inside Docker. Both ran once in real apps (WordPress, Laravel 13). None of the three is
-published yet.
+Valet, `php artisan serve`), not inside Docker. Both ran once in real apps (WordPress, Laravel 13). `@llm-localizator/next` is on npm and `llm-localizator/laravel` on Packagist; the WordPress plugin is waiting for review on wordpress.org.
 
 ## Code Scanning (SARIF)
 
