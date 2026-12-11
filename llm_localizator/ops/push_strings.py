@@ -29,11 +29,6 @@ class PushStringsRequest:
 def op_push_strings(cfg: ProjectConfig, req: PushStringsRequest) -> OpResult:
     """Add or update source keys. Does not call a model (ADR-40)."""
     namespace = (req.namespace or "").strip()
-    if not namespace:
-        return OpResult(
-            ok=False, exit_code=64, command="push-strings",
-            summary="namespace is required",
-        )
     if not isinstance(req.strings, dict):
         return OpResult(
             ok=False, exit_code=64, command="push-strings",
@@ -43,6 +38,12 @@ def op_push_strings(cfg: ProjectConfig, req: PushStringsRequest) -> OpResult:
     catalog = build_catalog(
         cfg.catalog_format, cfg.root, cfg.catalog_path, cfg.source_locale,
     )
+    # A flat catalogue (one file per locale) has the single namespace "" (same rule as web scope checks).
+    if not namespace and "" not in catalog.namespaces():
+        return OpResult(
+            ok=False, exit_code=64, command="push-strings",
+            summary="namespace is required",
+        )
     source = dict(catalog.load(cfg.source_locale, namespace))
     added = 0
     updated = 0

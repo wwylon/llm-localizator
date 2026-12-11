@@ -3803,7 +3803,8 @@ html[data-theme="dark"] .ui-chrome-item.is-open .ui-chrome-btn {
 .mkt-body .install-cmd code { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .mkt-header .public-nav, .mkt-header .mkt-gh { display: none; }
-  .mkt-header { justify-content: space-between; padding-inline: var(--space-4); }
+  .mkt-header { justify-content: space-between; flex-wrap: wrap; padding-inline: var(--space-4); }
+  .mkt-langs.mkt-langs-top { flex-basis: 100%; }
   .mkt-section, .mkt-hero { padding-inline: var(--space-4); }
   .mkt-wrap { padding-inline: 0; }
   .mkt-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -5250,3 +5251,4 @@ html[data-theme="dark"] .ui-chrome-item.is-open .ui-chrome-btn {
 .mkt-format-links li { padding: 6px 0; break-inside: avoid; }
 .mkt-format-links code { opacity: 0.65; margin-inline-start: 6px; font-size: 0.85em; }
 .mkt-langs { text-align: center; padding: 12px 16px 24px; font-size: 0.92rem; }
+.mkt-header .mkt-langs-top { padding: 0; font-size: 0.85rem; white-space: nowrap; }

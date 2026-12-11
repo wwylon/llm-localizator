@@ -94,5 +94,6 @@ chrome-messages, csv.
 - Scanners: docs/scanners.md
 - Web: docs/web.md
 - Moving projects (pack / unpack, built-in demo via `demo --web`): docs/moving-projects.md
-- CI: docs/ci.md
+- CI (incl. `--format sarif` for Code Scanning): docs/ci.md
+- VS Code extension and n8n node (drafts): docs/integrations.md
 - Roadmap: https://llm-localizator.dev/roadmap/

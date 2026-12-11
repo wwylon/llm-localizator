@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-11
+
+### Fixed
+
+- `push-strings` (CLI, web and the n8n node) now works on catalogues with one file per language: an empty namespace is accepted there, as the web editor already did.
+
+### Changed
+
+- The MCP tool `list_approaches` describes how it picks its recommendation and how the choice is recorded.
+- Website: language links in the page header; the roadmap is up to date and lists 8 new planned items.
+- The n8n node was run in a real n8n 3.5 (status, validate, push strings, get bundle). Its README explains how to reach the local server from n8n in Docker.
+
 ## [0.6.5] - 2026-12-11
 
 ### Added

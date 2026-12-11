@@ -33,11 +33,13 @@ body.public-body,body.mkt-body{height: auto; min-height: 100%; overflow-x: hidde
 .pipeline-step{padding: var(--space-4); border: 1px solid var(--color-divider); background: var(--color-panel);}
 .pipeline-step h2,.pipeline-step h3{font-size: 1.15385rem; margin: 0 0 var(--space-2); font-family: var(--font-heading);}
 .roadmap-list{list-style: none; padding: 0; margin: var(--space-4) 0;}
-.roadmap-row{display: grid; grid-template-columns: 4rem 1fr 5rem; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--color-divider); align-items: center;}
+.roadmap-row{display: grid; grid-template-columns: 9rem 1fr 7rem; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--color-divider); align-items: center;}
 .roadmap-row.is-done .roadmap-status{color: var(--color-accent-700);}
 .roadmap-row.is-todo .roadmap-status{color: var(--color-neutral-500);}
-.roadmap-id{font-family: ui-monospace, monospace; font-size: 0.92308rem;}
-.api-hero{background: var(--color-text, #111); color: #fff; padding: var(--space-6) 0;}
+.roadmap-id{font-family: ui-monospace, monospace; font-size: 0.92308rem; overflow-wrap: anywhere;}
+@media (max-width: 640px){.roadmap-row{grid-template-columns: 1fr auto;}
+.roadmap-row .roadmap-id{grid-column: 1 / -1;}
+}.api-hero{background: var(--color-text, #111); color: #fff; padding: var(--space-6) 0;}
 .api-hero h1{margin: 0 0 var(--space-2); color: #fff; font-family: var(--font-heading); font-size: 1.53846rem; letter-spacing: .04em; text-transform: uppercase;}
 .api-hero .lede{color: var(--color-neutral-400); max-width: 64ch;}
 .api-chips{display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4);}
@@ -151,7 +153,8 @@ html[data-theme="dark"],:root[data-theme="dark"]{color-scheme: dark; --color-bg:
 .mkt-install-grid > *,.hero-grid > *,.mkt-sup-grid > *{min-width: 0;}
 .mkt-body .install-cmd code{white-space: pre-wrap; overflow-wrap: anywhere;}
 @media (max-width: 760px){.mkt-header .public-nav,.mkt-header .mkt-gh{display: none;}
-.mkt-header{justify-content: space-between; padding-inline: var(--space-4);}
+.mkt-header{justify-content: space-between; flex-wrap: wrap; padding-inline: var(--space-4);}
+.mkt-langs.mkt-langs-top{flex-basis: 100%;}
 .mkt-section,.mkt-hero{padding-inline: var(--space-4);}
 .mkt-wrap{padding-inline: 0;}
 .mkt-stats-grid{grid-template-columns: repeat(2, minmax(0, 1fr));}
@@ -206,4 +209,5 @@ html[data-theme="dark"],:root[data-theme="dark"]{color-scheme: dark; --color-bg:
 .mkt-format-links li{padding: 6px 0; break-inside: avoid;}
 .mkt-format-links code{opacity: 0.65; margin-inline-start: 6px; font-size: 0.85em;}
 .mkt-langs{text-align: center; padding: 12px 16px 24px; font-size: 0.92rem;}
+.mkt-header .mkt-langs-top{padding: 0; font-size: 0.85rem; white-space: nowrap;}
 :root{--font-body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-heading:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-mono:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace}

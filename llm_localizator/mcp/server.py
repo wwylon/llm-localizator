@@ -242,8 +242,11 @@ def build_server():
     def list_approaches(project: Project) -> str:
         """List the ways this project can be localized (local, cloud, agent, human, hybrid) with a recommendation.
 
-        Use this before the first translation: show the options to the user and let them choose
-        (agent guide rule 2). Read-only. Returns JSON with data.approaches and data.recommended.
+        Call it before the first translation, or when the user asks how translation will be done.
+        Show every option with the recommendation and its reason, then let the user choose (agent guide
+        rule 2); never pick for them. The recommendation comes from quick local checks: a configured cloud
+        provider wins, then a running Ollama, otherwise "agent". It pings the local Ollama URL once and calls
+        no model. Recording the choice is a separate step the user approves: `llm-localizator approach --set <id>`.
         """
         return _run("list_approaches", project)
 

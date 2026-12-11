@@ -189,20 +189,24 @@ def _html_open(site: StaticSite | None) -> str:
     return f'<html lang="{escape(locale)}"{rtl}>'
 
 
-def _language_links(site: StaticSite | None, current_id: str) -> str:
-    """Footer links to the same page in the other site languages (export only)."""
+def _language_links(site: StaticSite | None, current_id: str, *, short: bool = False) -> str:
+    """Links to the same page in the other site languages (export only).
+
+    ``short`` is the header form (EN DE …); the footer spells the names out."""
     if site is None:
         return ""
     names = {"en": "English", "de": "Deutsch", "fr": "Français", "pl": "Polski", "ar": "العربية"}
     links = []
     for loc in SITE_LOCALES:
-        name = escape(names.get(loc, loc))
+        full = escape(names.get(loc, loc))
+        name = loc.upper() if short else full
         if loc == site.locale:
-            links.append(f'<strong lang="{loc}">{name}</strong>')
+            links.append(f'<strong lang="{loc}" title="{full}">{name}</strong>')
         else:
             href = site.base_path + site.page_path(current_id, loc)
-            links.append(f'<a lang="{loc}" hreflang="{loc}" href="{escape(href)}">{name}</a>')
-    return f'<nav class="mkt-langs" aria-label="Language">{" · ".join(links)}</nav>'
+            links.append(f'<a lang="{loc}" hreflang="{loc}" title="{full}" href="{escape(href)}">{name}</a>')
+    cls = "mkt-langs mkt-langs-top" if short else "mkt-langs"
+    return f'<nav class="{cls}" aria-label="Language">{" · ".join(links)}</nav>'
 
 
 def _page_href(site: StaticSite | None, route_id: str) -> str:
@@ -320,6 +324,7 @@ def _public_chrome(
         f'target="_blank" rel="noopener">{escape(_t(labels, "mkt_github"))}</a>'
         f'<a class="btn btn-primary public-open" href="{escape(editor_href)}">'
         f'{escape(_t(labels, editor_key))}</a>'
+        f"{_language_links(site, current_id, short=True)}"
         "</header>"
         f"{main_html}"
         f"{footer}"

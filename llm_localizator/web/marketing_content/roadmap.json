@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "items": [
     {
       "id": "launch-repo",
@@ -110,21 +110,21 @@
       "id": "d6-mcp-dirs",
       "area": "Distribution",
       "title": "MCP directory listings.",
-      "detail": "Publish the existing mcp subcommand to mcp.so, glama, smithery, and awesome-mcp lists.",
-      "status": "planned"
+      "detail": "Listed in the official MCP registry and on glama.ai; mcp.so, smithery and the awesome-mcp lists are still to do.",
+      "status": "partial"
     },
     {
       "id": "d7-vscode",
       "area": "Distribution",
       "title": "VS Code extension.",
-      "detail": "Hardcoded-string list with click-to-open and next/previous, status and validate, project picker. Draft: not yet run in a second window or published to the Marketplace.",
-      "status": "in-progress"
+      "detail": "Hardcoded-string list with click-to-open and next/previous, status and validate, project picker. On the Visual Studio Marketplace.",
+      "status": "done"
     },
     {
       "id": "d8-n8n",
       "area": "Distribution",
       "title": "n8n node.",
-      "detail": "Run operations, push source strings and read bundles from n8n workflows against your own local server. Draft: not yet run in n8n or published to npm.",
+      "detail": "Run operations, push source strings and read bundles from n8n workflows against your own local server. Tested in n8n; not yet published to npm.",
       "status": "in-progress"
     },
     {
@@ -145,8 +145,8 @@
       "id": "d11-next-laravel-wp",
       "area": "Distribution",
       "title": "Next.js, Laravel and WordPress add-ons.",
-      "detail": "A next-intl loader that shows edited strings on the next page load, artisan commands for Laravel (status, validate, translate), and a WordPress admin page for coverage and pushing theme strings. Drafts: each ran in a real app; not yet published.",
-      "status": "in-progress"
+      "detail": "A next-intl loader (on npm), artisan commands for Laravel (on Packagist) and a WordPress admin page for coverage and pushing theme strings. The WordPress plugin is waiting for review on wordpress.org.",
+      "status": "partial"
     },
     {
       "id": "p1-sarif-lsp",
@@ -279,6 +279,62 @@
       "area": "Governance",
       "title": "Gender and formality variants.",
       "detail": "Extend beyond current [prompt] register for du/Sie and similar pairs.",
+      "status": "planned"
+    },
+    {
+      "id": "n1-django-flask",
+      "area": "Product",
+      "title": "Django and Flask preset.",
+      "detail": "One-step setup for Python web apps, with tracking of their translate calls.",
+      "status": "planned"
+    },
+    {
+      "id": "n2-symfony-bundle",
+      "area": "Distribution",
+      "title": "Symfony bundle.",
+      "detail": "Status, validate and translate as Symfony console commands, like the Laravel add-on.",
+      "status": "planned"
+    },
+    {
+      "id": "n3-wordpress-posts",
+      "area": "Product",
+      "title": "WordPress post and page translation.",
+      "detail": "Translate posts and pages, not only theme and plugin strings.",
+      "status": "planned"
+    },
+    {
+      "id": "n4-blog-ci",
+      "area": "Distribution",
+      "title": "CI example for blogs.",
+      "detail": "A GitHub Action that translates Hugo, Jekyll and Astro content.",
+      "status": "planned"
+    },
+    {
+      "id": "n5-jetbrains",
+      "area": "Distribution",
+      "title": "JetBrains plugin.",
+      "detail": "The hardcoded-string list and checks in PhpStorm, PyCharm and WebStorm.",
+      "status": "planned"
+    },
+    {
+      "id": "n6-gitlab-ci",
+      "area": "Distribution",
+      "title": "GitLab CI component.",
+      "detail": "The same checks as the GitHub Action, for GitLab users.",
+      "status": "planned"
+    },
+    {
+      "id": "n7-os-packages",
+      "area": "Distribution",
+      "title": "winget, Scoop and AUR packages.",
+      "detail": "Install on Windows and Arch Linux with one command.",
+      "status": "planned"
+    },
+    {
+      "id": "n8-docker",
+      "area": "Distribution",
+      "title": "Docker image.",
+      "detail": "Run the review server in a container, for example next to n8n.",
       "status": "planned"
     }
   ]

@@ -11,4 +11,11 @@ Operations: **Run Operation** (`POST /api/ops/<command>`, e.g. `status`, `valida
 server prints.
 
 Install: n8n Settings, Community Nodes, `n8n-nodes-llm-localizator`. Build from source: `npm install && npm run build`.
-Status: draft 0.1.0, not yet published to npm and not run inside n8n; the owner publishes it.
+**n8n in Docker:** the server accepts only requests addressed to `127.0.0.1` / `localhost` (DNS-rebinding guard), so
+`http://host.docker.internal:8770` answers 403 "host not allowed". Use host networking where Docker supports it, or a
+small port forward inside the container from `127.0.0.1:8770` to `host.docker.internal:8770`, and keep the Base URL
+`http://127.0.0.1:8770`. The token changes when the server restarts: update the credential then.
+
+For a catalogue with one file per language (`messages/{locale}.json`), leave **Namespace** empty.
+
+Status: 0.1.0, tested in n8n 3.5.6 (all three operations, 2026-12-11); not yet on npm, the owner publishes it.

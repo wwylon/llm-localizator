@@ -19,6 +19,8 @@ def test_every_language_gets_every_page_with_hreflang(tmp_path) -> None:
             assert canonical == f"https://llm-localizator.dev/{prefix}{rel}"
             langs = set(re.findall(r'<link rel="alternate" hreflang="([^"]+)"', html))
             assert langs == set(SITE_LOCALES) | {"x-default"}
+            header = re.search(r'<header .*?</header>', html, re.S).group(0)
+            assert header.count('hreflang=') == len(SITE_LOCALES) - 1, (loc, rid)
     assert 'dir="rtl"' in (tmp_path / "ar" / "index.html").read_text(encoding="utf-8")
 
 
