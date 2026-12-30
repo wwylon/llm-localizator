@@ -113,7 +113,7 @@ and `--confirm` brings the old texts back. What people changed later stays. Both
 | V03 | error | plural forms missing for the language (Polish needs one, few, many, other) |
 | V04 | error | a forbidden glossary variant was used, or a whole label lacks its approved word |
 | V13 | warning | an approved glossary term is missing from a sentence (warning) |
-| V43 | error | the translation is wrapped in quotes |
+| V43 | error | the translation is wrapped in quotes, or holds a note copied from the prompt |
 | V46 | error | a short label got a long sentence back (the model echoed its instructions) |
 | V47 | error | the ICU structure changed (a `select` became a `plural`, or a branch is gone) |
 | V48 | warning | one glossary term is translated several ways across the app |
@@ -166,7 +166,7 @@ Every row goes through the same checks as `set`, stamped as a human edit.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.6.15
+- uses: wwylon/llm-localizator/.github/actions/check@v0.6.16
   with:
     # fail-on-hardcoded: "true"
     # hardcoded-args: "--changed-only --format json"
@@ -177,7 +177,7 @@ Every row goes through the same checks as `set`, stamped as a human edit.
 ```yaml
 repos:
   - repo: https://github.com/wwylon/llm-localizator
-    rev: v0.6.15
+    rev: v0.6.16
     hooks:
       - id: llm-localizator-validate
       # - id: llm-localizator-hardcoded   # --changed-only; needs git

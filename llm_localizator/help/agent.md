@@ -239,7 +239,7 @@ entry or a context note (`context-note`) to the user.
 | V04 | error | forbidden glossary variant, or a whole label lacks its approved word | `set` the approved term |
 | V13 | warning | approved glossary term absent (warning) | `set` if the term belongs; else leave it |
 | V27 | error | HTML tag structure differs from the source | `set` with the source tags |
-| V43 | error | translation wrapped in quotes | `cycle --repair`, or `set` without the quotes |
+| V43 | error | wrapped in quotes, or a note copied from the prompt | `cycle --repair`, or `set` a clean text |
 | V46 | error | leaked prompt text: a long answer to a short source | `cycle --repair`; `set` a label |
 | V47 | error | ICU structure changed (`select` became `plural`, a branch lost) | `cycle --repair`; `set` the source structure |
 | V48 | warning | one glossary term rendered several ways | `set` the approved rendering everywhere |

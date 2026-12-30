@@ -31,3 +31,5 @@ The commands run where `php bin/console` runs, so llm-localizator (and a local m
 Draft 0.1.0, **not on Packagist yet**. Tested 2026-12-11 in a fresh Symfony 8.2 app in Docker: Composer installs it
 and every command passes its arguments to the CLI (a stand-in script took the place of the CLI). Supports Symfony
 6.4 to 8.
+
+Made by [wwylon.com](https://wwylon.com).

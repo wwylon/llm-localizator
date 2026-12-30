@@ -1140,7 +1140,7 @@ wheels = [
 
 [[package]]
 name = "llm-localizator"
-version = "0.6.15"
+version = "0.6.16"
 source = { editable = "." }
 dependencies = [
     { name = "pyyaml" },

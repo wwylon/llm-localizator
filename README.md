@@ -170,7 +170,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wwylon/llm-localizator@v0.6.15
+      - uses: wwylon/llm-localizator@v0.6.16
 ```
 
 The repository needs a `.llm-localize.toml` (`llm-localizator init`). The job fails on catalogue errors and
@@ -267,7 +267,7 @@ hermetic (no model, no GPU, no network): `uv run pytest`.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Made by [wwylon.com](https://wwylon.com).
 
 ## Verify
 

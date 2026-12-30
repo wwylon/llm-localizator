@@ -104,6 +104,11 @@ def check_wrong_language(source: str, translated: str, locale: str) -> str | Non
         if stray:
             return f"wrong language for {locale}: Chinese/Japanese/Korean text {''.join(stray[:8])!r}"
 
+    if base == "ko":  # Korean is written in Hangul; Chinese characters are a model slip
+        han = [c for c in translated if "\u4e00" <= c <= "\u9fff" and c not in source]
+        if han:
+            return f"wrong language for {locale}: Chinese characters {''.join(han[:8])!r}"
+
     if translated.strip() == source.strip():
         return None  # an untranslated copy is reported as "identical", not as V53
 

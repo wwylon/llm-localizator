@@ -145,3 +145,8 @@ def test_pages_workflow_builds_the_site() -> None:
     assert "python scripts/build_site.py" in text
     assert "upload-pages-artifact" in text
     assert "deploy-pages" in text
+
+
+def test_every_page_links_to_the_owners_page(built) -> None:
+    for page_id, html in _pages(built[0]).items():
+        assert 'href="https://wwylon.com"' in html, page_id

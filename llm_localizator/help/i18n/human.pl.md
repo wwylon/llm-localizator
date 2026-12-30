@@ -111,7 +111,7 @@ polecenia są też w aplikacji webowej.
 | V03 | błąd | brak form liczby mnogiej dla języka (polski potrzebuje one, few, many, other) |
 | V04 | błąd | użyto zakazanego wariantu z glosariusza albo całej etykiecie brakuje zatwierdzonego słowa |
 | V13 | ostrzeżenie | w zdaniu brakuje zatwierdzonego terminu z glosariusza |
-| V43 | błąd | tłumaczenie jest ujęte w cudzysłów |
+| V43 | błąd | tłumaczenie jest ujęte w cudzysłów albo zawiera notatkę skopiowaną z polecenia dla modelu |
 | V46 | błąd | krótka etykieta dostała w odpowiedzi długie zdanie (model powtórzył instrukcje) |
 | V47 | błąd | zmieniła się struktura ICU (`select` stał się `plural` albo zniknęła gałąź) |
 | V48 | ostrzeżenie | jeden termin glosariusza jest tłumaczony w aplikacji na kilka sposobów |
@@ -162,7 +162,7 @@ Każdy wiersz przechodzi te same sprawdzenia co `set` i jest oznaczany jako edyc
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.6.15
+- uses: wwylon/llm-localizator/.github/actions/check@v0.6.16
   with:
     # fail-on-hardcoded: "true"
     # hardcoded-args: "--changed-only --format json"
@@ -173,7 +173,7 @@ Każdy wiersz przechodzi te same sprawdzenia co `set` i jest oznaczany jako edyc
 ```yaml
 repos:
   - repo: https://github.com/wwylon/llm-localizator
-    rev: v0.6.15
+    rev: v0.6.16
     hooks:
       - id: llm-localizator-validate
       # - id: llm-localizator-hardcoded   # --changed-only; needs git

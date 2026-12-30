@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 
+from .copied_notes import strip_copied_notes
 from .icu import read_branches
 from .locales import profile
 
@@ -182,6 +183,10 @@ def normalize_candidate(source: str, text: str, locale: str) -> tuple[str, list[
         if first and explained and first.count("{") == first.count("}"):
             out = first
             steps.append("first_line")
+    noted = strip_copied_notes(source, out)
+    if noted != out:
+        out = noted
+        steps.append("copied_notes")
     stripped = _strip_wrapper(source, out)
     if stripped != out:
         out = stripped

@@ -62,6 +62,8 @@ _DOCS = f"{_GITHUB}/blob/{_BRANCH}/docs"
 DEFAULT_APP_PORT = 8770
 
 # One-page landing scroll targets (match index.dc.html).
+#: The owner's page, linked from every published project.
+HOMEPAGE_URL = "https://wwylon.com"
 _LANDING_NAV = (
     ("#how", "mkt_nav_how"),
     ("#agents", "mkt_nav_supervise"),
@@ -288,6 +290,7 @@ def _public_chrome(
         '<div class="mkt-wrap mkt-footer-bar">'
         f"<span>{escape(_t(labels, 'mkt_footer_copyright').format(year=year, brand=BRAND))} "
         f"{escape(_t(labels, 'mkt_mit_license'))}.</span>"
+        f'<a href="{HOMEPAGE_URL}" target="_blank" rel="noopener">{HOMEPAGE_URL.removeprefix("https://")}</a>'
         f'<a href="{escape(editor_href)}">{escape(_t(labels, editor_key))}</a>'
         "</div>"
         "</footer>"

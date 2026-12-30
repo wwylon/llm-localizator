@@ -63,6 +63,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .. import __version__
 from ..catalog import Catalog, StateStore, is_structurally_stale, needs_translation
 
 if TYPE_CHECKING:
@@ -610,6 +611,7 @@ def _run_validation(
     flags_sig = json.dumps([
         check_expansion, check_semantic, check_script, check_digraphs,
         check_length_semantic, check_layout, check_numbers,
+        __version__,  # a new version may have new checks: look at unchanged texts again
     ])
 
     want_script = check_semantic or check_script

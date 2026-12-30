@@ -115,7 +115,7 @@ existent aussi dans l’application web.
 | V03 | erreur | formes plurielles manquantes pour la langue (le polonais demande one, few, many, other) |
 | V04 | erreur | une variante interdite du glossaire est utilisée, ou un libellé entier n’a pas son mot approuvé |
 | V13 | avertissement | un terme approuvé du glossaire manque dans une phrase |
-| V43 | erreur | la traduction est entourée de guillemets |
+| V43 | erreur | la traduction est entourée de guillemets ou contient une note copiée de la consigne donnée au modèle |
 | V46 | erreur | un libellé court a reçu une longue phrase (le modèle a répété ses consignes) |
 | V47 | erreur | la structure ICU a changé (un `select` est devenu `plural`, ou une branche a disparu) |
 | V48 | avertissement | un même terme du glossaire est traduit de plusieurs façons dans l’application |
@@ -169,7 +169,7 @@ humaine.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.6.15
+- uses: wwylon/llm-localizator/.github/actions/check@v0.6.16
   with:
     # fail-on-hardcoded: "true"
     # hardcoded-args: "--changed-only --format json"
@@ -180,7 +180,7 @@ humaine.
 ```yaml
 repos:
   - repo: https://github.com/wwylon/llm-localizator
-    rev: v0.6.15
+    rev: v0.6.16
     hooks:
       - id: llm-localizator-validate
       # - id: llm-localizator-hardcoded   # --changed-only; needs git

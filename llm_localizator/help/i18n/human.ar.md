@@ -106,7 +106,7 @@ llm-localizator review-risk <project> --locale pl # the translations to read fir
 | V03 | خطأ | صيغ الجمع ناقصة في اللغة (البولندية تحتاج one وfew وmany وother) |
 | V04 | خطأ | استُخدمت صيغة ممنوعة من المسرد، أو تفتقد تسمية كاملة كلمتها المعتمدة |
 | V13 | تحذير | مصطلح معتمد من المسرد غائب عن جملة |
-| V43 | خطأ | الترجمة محاطة بعلامات اقتباس |
+| V43 | خطأ | الترجمة محاطة بعلامات اقتباس أو تحتوي على ملاحظة منسوخة من التعليمات المعطاة للنموذج |
 | V46 | خطأ | تسمية قصيرة عادت بجملة طويلة (كرّر النموذج تعليماته) |
 | V47 | خطأ | تغيّرت بنية ICU (صار `select` إلى `plural`، أو اختفى فرع) |
 | V48 | تحذير | مصطلح واحد من المسرد يُترجم بأكثر من طريقة في التطبيق |
@@ -156,7 +156,7 @@ llm-localizator import-review <project> review.csv --locale pl
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: wwylon/llm-localizator/.github/actions/check@v0.6.15
+- uses: wwylon/llm-localizator/.github/actions/check@v0.6.16
   with:
     # fail-on-hardcoded: "true"
     # hardcoded-args: "--changed-only --format json"
@@ -167,7 +167,7 @@ llm-localizator import-review <project> review.csv --locale pl
 ```yaml
 repos:
   - repo: https://github.com/wwylon/llm-localizator
-    rev: v0.6.15
+    rev: v0.6.16
     hooks:
       - id: llm-localizator-validate
       # - id: llm-localizator-hardcoded   # --changed-only; needs git

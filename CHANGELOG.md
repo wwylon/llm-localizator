@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.16] - 2026-12-30
+
+### Fixed
+
+- **Notes copied from the prompt no longer pass as a translation.** Models add them to the text in the target language (`[clé : …]`,
+  `[klucz: …]`, `(core.legalTitle)`), and check V43 only knew the English word. It now also finds message names, invented braces and
+  the same words repeated over and over. On a list of 913 such texts from a real project, 290 passed before and 4 pass now. A fresh
+  translation that ends in such a note keeps its text and loses the note.
+- **Chinese characters in Korean text are rejected** (V53) when the source does not have them.
+
+### Changed
+
+- The README and the footer of the public pages link to https://wwylon.com.
+- `validate` can report more errors for existing files after this update. `cycle --repair` retranslates them.
+  `validate --changed-only` checks every text once more after an update of the tool.
+
 ## [0.6.15] - 2026-12-26
 
 ### Fixed

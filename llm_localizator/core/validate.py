@@ -18,6 +18,7 @@ from functools import lru_cache
 
 from .wrong_language import check_wrong_language
 from .cldr import required_plural_categories
+from .copied_notes import COPIED, check_copied_notes, check_loop
 from .dnt_spans import check_dnt_spans
 from .locales import profile
 from .icu import quoted_placeholders, satisfied_categories
@@ -473,6 +474,8 @@ def classify_failure(reason: str) -> str:
     """
     if reason.startswith("wrong language"):
         return "V53"
+    if reason.startswith(COPIED):
+        return "V43"
     if "leaked prompt text" in reason:
         return "V46"
     if "leaked project description" in reason:
@@ -511,7 +514,7 @@ def check_agent_artifacts(en_val: str, translated: str) -> str | None:
         return "translation ends with a [key_name] trailer (do not echo message keys)"
     if _WRAPPED_QUOTES_RE.match(tr) and not _WRAPPED_QUOTES_RE.match(en):
         return "translation is wrapped in quotes (strip model quoting)"
-    return None
+    return check_copied_notes(en_val, translated)
 
 
 _ICU_HEAD_ANY_RE = re.compile(r"\{\s*(\w+)\s*,\s*(plural|select|selectordinal)\s*,")
@@ -786,7 +789,7 @@ def validate_translation(
       6. glossary violations
       7. HTML tag integrity (when source has tags, or ``check_html=True``)
       8. another language than the target (V53, ADR-173)
-      9. agent artefacts (``[key:]`` trailer / whole-value quotes — V43)
+      9. agent artefacts (prompt notes, message keys, invented braces, loops, whole-value quotes — V43)
     """
     if not translated or not str(translated).strip():
         return False, "empty or whitespace-only translation"
@@ -840,7 +843,8 @@ def validate_translation(
         return False, leak
     for extra in (check_domain_leak(en_val, translated, prompt_text),
                   check_invented_markup(en_val, translated),
-                  check_leading_symbol(en_val, translated)):
+                  check_leading_symbol(en_val, translated),
+                  check_loop(en_val, translated)):
         if extra:
             return False, extra
     if "\n" in translated and "\n" not in en_val:
